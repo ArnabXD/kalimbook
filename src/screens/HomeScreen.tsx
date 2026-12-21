@@ -1,0 +1,706 @@
+import { useNavigation } from "@react-navigation/native";
+import { SymbolView } from "expo-symbols";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+
+import { KalimbaEmblem } from "../components/KalimbaDiagram";
+import { NotationGuideModal } from "../components/NotationGuideModal";
+import {
+  FILTERS,
+  type FilterKey,
+  type Song,
+  byId,
+  haystack,
+  needs,
+  songs,
+  statusOf,
+  subtitleOf,
+} from "../songs";
+import { useLibraryState } from "../storage";
+import { FONTS, type Palette, usePalette } from "../theme";
+
+// SF Symbol on iOS; the old glyph elsewhere (expo-symbols is iOS-only here).
+function Icon({
+  name,
+  glyph,
+  size,
+  color,
+}: {
+  name: "chevron.right" | "star.fill" | "questionmark.circle";
+  glyph: string;
+  size: number;
+  color: string;
+}) {
+  return (
+    <SymbolView
+      name={name}
+      size={size}
+      tintColor={color}
+      fallback={<Text style={{ color, fontSize: size }}>{glyph}</Text>}
+    />
+  );
+}
+
+const Separator = () => <View style={styles.separator} />;
+
+const readySongs = songs.filter(FILTERS.ready.test);
+
+const FILTER_ORDER: FilterKey[] = ["ready", "all", "saved", "tuned"];
+
+const FILTER_LABEL: Record<FilterKey, string> = {
+  ready: "Ready in C",
+  all: "All",
+  saved: "Saved",
+  tuned: "Needs tuning",
+  skipped: "Skips notes",
+};
+
+const FILTER_HELPER: Record<FilterKey, string> = {
+  ready: "Playable on standard C tuning with no missing notes.",
+  all: "Every song in the library, sorted alphabetically.",
+  saved: "Songs you bookmarked for quick practice.",
+  tuned: "Retune 1–2 tines by a half step before playing.",
+  skipped: "Contains a few out-of-range notes marked ×.",
+};
+
+export default function HomeScreen() {
+  const navigation = useNavigation();
+  const c = usePalette();
+  const { favorites, lastSongId, isFavorite } = useLibraryState();
+
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<FilterKey>("ready");
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [pickIndex, setPickIndex] = useState(() =>
+    Math.floor(Math.random() * readySongs.length),
+  );
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerSearchBarOptions: {
+        placeholder: "Song, film, singer or lyrics",
+        autoCapitalize: "none",
+        onChangeText: (e: { nativeEvent: { text: string } }) =>
+          setQuery(e.nativeEvent.text),
+      },
+      headerRight: () => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="How to read kalimba tabs"
+          onPress={() => setGuideOpen(true)}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.helpBtn,
+            {
+              backgroundColor: c.accentSoft,
+              borderColor: c.border,
+              opacity: pressed ? 0.65 : 1,
+            },
+          ]}
+        >
+          <Icon
+            name="questionmark.circle"
+            glyph="?"
+            size={18}
+            color={c.accent}
+          />
+        </Pressable>
+      ),
+    });
+  }, [navigation, c]);
+
+  const q = query.trim().toLowerCase();
+  const favSet = useMemo(() => new Set(favorites), [favorites]);
+
+  const counts = useMemo<Record<FilterKey, number>>(
+    () => ({
+      all: songs.length,
+      ready: readySongs.length,
+      saved: favorites.length,
+      tuned: songs.filter(FILTERS.tuned.test).length,
+      skipped: songs.filter(FILTERS.skipped.test).length,
+    }),
+    [favorites.length],
+  );
+
+  const matchesFilter = useCallback(
+    (s: Song, f: FilterKey) =>
+      f === "saved" ? favSet.has(s.id) : FILTERS[f].test(s),
+    [favSet],
+  );
+
+  const found = useMemo(
+    () =>
+      songs.filter(
+        (s, i) => matchesFilter(s, filter) && (!q || haystack[i].includes(q)),
+      ),
+    [filter, q, matchesFilter],
+  );
+
+  const totalMatchesAll = useMemo(() => {
+    if (!q) return songs.length;
+    let n = 0;
+    for (let i = 0; i < songs.length; i++) {
+      if (haystack[i].includes(q)) n++;
+    }
+    return n;
+  }, [q]);
+
+  const lastSong = useMemo(
+    () => (lastSongId !== null ? byId(lastSongId) : undefined),
+    [lastSongId],
+  );
+
+  const spotlightSong = lastSong ?? readySongs[pickIndex % readySongs.length];
+
+  const handleShuffle = useCallback(() => {
+    setPickIndex((prev) => {
+      if (readySongs.length <= 1) return prev;
+      let next = prev;
+      while (next === prev) {
+        next = Math.floor(Math.random() * readySongs.length);
+      }
+      return next;
+    });
+  }, []);
+
+  const openSong = useCallback(
+    (id: number) => navigation.navigate("Song", { id }),
+    [navigation],
+  );
+
+  // Only status filters carry a dot; "all" and "saved" have none.
+  const dotColorForFilter = (f: FilterKey) =>
+    f === "ready"
+      ? c.ok
+      : f === "tuned"
+        ? c.accent
+        : f === "skipped"
+          ? c.warn
+          : null;
+
+  return (
+    <>
+      <FlatList
+        style={{ backgroundColor: c.bg }}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        data={found}
+        keyExtractor={(s) => String(s.id)}
+        contentContainerStyle={styles.list}
+        ItemSeparatorComponent={Separator}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            {!q && spotlightSong && (
+              <SpotlightCard
+                song={spotlightSong}
+                isResume={Boolean(lastSong)}
+                c={c}
+                onOpen={() => openSong(spotlightSong.id)}
+                onShuffle={lastSong ? undefined : handleShuffle}
+              />
+            )}
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filters}
+            >
+              {FILTER_ORDER.map((f) => {
+                const on = f === filter;
+                const dot = dotColorForFilter(f);
+                return (
+                  <Pressable
+                    key={f}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setFilter(f)}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      {
+                        backgroundColor: on ? c.accent : c.card,
+                        borderColor: on ? c.accent : c.border,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}
+                  >
+                    {dot && (
+                      <View
+                        style={[
+                          styles.chipDot,
+                          { backgroundColor: on ? c.onAccent : dot },
+                        ]}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: on ? c.onAccent : c.text },
+                      ]}
+                    >
+                      {FILTER_LABEL[f]}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.chipCount,
+                        { color: on ? c.onAccent : c.subtle },
+                      ]}
+                    >
+                      {counts[f]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.metaRow}>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[styles.helperText, { color: c.muted }]}
+              >
+                {q
+                  ? `${found.length} match${found.length === 1 ? "" : "es"} in ${FILTER_LABEL[filter]}`
+                  : FILTER_HELPER[filter]}
+              </Text>
+              {q && filter !== "all" && totalMatchesAll > found.length && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setFilter("all")}
+                  hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+                >
+                  <Text style={[styles.linkAction, { color: c.accent }]}>
+                    See all {totalMatchesAll}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        }
+        ListEmptyComponent={
+          <View
+            style={[
+              styles.empty,
+              { backgroundColor: c.card, borderColor: c.border },
+            ]}
+          >
+            <Text style={[styles.emptyTitle, { color: c.text }]}>
+              {filter === "saved" && !q
+                ? "No saved songs yet"
+                : "No songs found"}
+            </Text>
+            <Text style={[styles.emptyBody, { color: c.muted }]}>
+              {filter === "saved" && !q
+                ? "Tap the star inside any song to keep your favorites handy here."
+                : q && totalMatchesAll > 0
+                  ? `No matches in “${FILTER_LABEL[filter]}”, but ${totalMatchesAll} match across all songs.`
+                  : q
+                    ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
+                    : "Try switching to another filter above."}
+            </Text>
+            {filter !== "all" &&
+              (q ? totalMatchesAll > 0 : filter === "saved") && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setFilter(q ? "all" : "ready")}
+                  style={[styles.emptyBtn, { backgroundColor: c.accentSoft }]}
+                >
+                  <Text style={[styles.emptyBtnText, { color: c.accent }]}>
+                    {q
+                      ? `Show all ${totalMatchesAll} matches`
+                      : "Browse Ready in C"}
+                  </Text>
+                </Pressable>
+              )}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <SongRow
+            song={item}
+            saved={isFavorite(item.id)}
+            c={c}
+            onPress={() => openSong(item.id)}
+          />
+        )}
+      />
+
+      <NotationGuideModal
+        visible={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        c={c}
+      />
+    </>
+  );
+}
+
+function SpotlightCard({
+  song,
+  isResume,
+  c,
+  onOpen,
+  onShuffle,
+}: {
+  song: Song;
+  isResume: boolean;
+  c: Palette;
+  onOpen: () => void;
+  onShuffle?: () => void;
+}) {
+  const sub = subtitleOf(song);
+  const status = statusOf(song);
+  const statusColor =
+    status === "ready" ? c.ok : status === "tuned" ? c.accent : c.warn;
+  const statusLabel =
+    status === "ready"
+      ? "Standard C"
+      : status === "tuned"
+        ? `Tune ${song.tuning.length}`
+        : `×${song.skipped} skip`;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${isResume ? "Continue playing" : "Ready to play"} ${song.title}. ${needs(song)}`}
+      onPress={onOpen}
+      style={({ pressed }) => [
+        styles.spotlight,
+        {
+          backgroundColor: c.card,
+          borderColor: c.border,
+          shadowColor: c.shadow,
+          opacity: pressed ? 0.88 : 1,
+          transform: [{ scale: pressed ? 0.99 : 1 }],
+        },
+      ]}
+    >
+      <View style={styles.spotlightTop}>
+        <View style={styles.spotlightCopy}>
+          <Text
+            style={[styles.spotlightTitle, { color: c.text }]}
+            numberOfLines={2}
+          >
+            {song.title}
+          </Text>
+          {!!sub && (
+            <Text
+              style={[styles.spotlightSub, { color: c.muted }]}
+              numberOfLines={1}
+            >
+              {sub}
+            </Text>
+          )}
+        </View>
+        <KalimbaEmblem c={c} />
+      </View>
+
+      <View style={[styles.spotlightFooter, { borderTopColor: c.border }]}>
+        <View style={styles.spotlightMeta}>
+          <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+          <Text style={[styles.spotlightStatus, { color: statusColor }]}>
+            {statusLabel}
+          </Text>
+          <Text style={[styles.spotlightCta, { color: c.muted }]}>
+            · Open tabs
+          </Text>
+        </View>
+        {onShuffle && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Pick another song"
+            hitSlop={12}
+            onPress={onShuffle}
+            style={({ pressed }) => [
+              styles.shuffleBtn,
+              { backgroundColor: c.well, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Text style={[styles.shuffleText, { color: c.text }]}>Shuffle</Text>
+          </Pressable>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+function SongRow({
+  song,
+  saved,
+  c,
+  onPress,
+}: {
+  song: Song;
+  saved: boolean;
+  c: Palette;
+  onPress: () => void;
+}) {
+  const sub = subtitleOf(song);
+  const status = statusOf(song);
+  const tone =
+    status === "skipped" ? c.warn : status === "tuned" ? c.accent : c.ok;
+  const badgeBg =
+    status === "skipped"
+      ? c.warnSoft
+      : status === "tuned"
+        ? c.accentSoft
+        : c.okSoft;
+  const badgeLabel =
+    status === "skipped"
+      ? `×${song.skipped}`
+      : status === "tuned"
+        ? `Tune ${song.tuning.length}`
+        : null;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${song.title}. ${sub ? `${sub}. ` : ""}${needs(song)}${saved ? ". Saved." : ""}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          backgroundColor: pressed ? c.surfaceMuted : c.card,
+          borderColor: c.border,
+        },
+      ]}
+    >
+      <View style={[styles.rowDot, { backgroundColor: tone }]} />
+
+      <View style={styles.rowBody}>
+        <Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
+          {song.title}
+        </Text>
+        {!!sub && (
+          <Text style={[styles.subtitle, { color: c.muted }]} numberOfLines={1}>
+            {sub}
+          </Text>
+        )}
+      </View>
+
+      <View style={styles.rowTrail}>
+        {saved && (
+          <View accessibilityElementsHidden>
+            <Icon name="star.fill" glyph="★" size={15} color={c.accent} />
+          </View>
+        )}
+        {badgeLabel && (
+          <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+            <Text style={[styles.badgeText, { color: tone }]}>
+              {badgeLabel}
+            </Text>
+          </View>
+        )}
+        <Icon name="chevron.right" glyph="›" size={14} color={c.subtle} />
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 36,
+    maxWidth: 640,
+    width: "100%",
+    alignSelf: "center",
+  },
+  header: {
+    gap: 12,
+    marginBottom: 12,
+  },
+  helpBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  spotlight: {
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 15,
+    paddingBottom: 12,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  spotlightTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  spotlightCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  spotlightTitle: {
+    fontFamily: FONTS.serif,
+    fontSize: 22,
+    lineHeight: 27,
+    fontWeight: "700",
+  },
+  spotlightSub: {
+    fontSize: 14,
+  },
+  spotlightFooter: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  spotlightMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  spotlightStatus: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  spotlightCta: {
+    fontSize: 13,
+  },
+  shuffleBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  shuffleText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  filters: {
+    flexDirection: "row",
+    gap: 8,
+    paddingVertical: 2,
+  },
+  chip: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  chipDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  chipText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  chipCount: {
+    fontSize: 12,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 2,
+  },
+  helperText: {
+    flex: 1,
+    fontSize: 13,
+  },
+  linkAction: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  separator: {
+    height: 8,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 68,
+    borderRadius: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  rowDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  rowBody: {
+    flex: 1,
+    paddingVertical: 13,
+    gap: 2,
+  },
+  title: {
+    fontSize: 16.5,
+    lineHeight: 22,
+    fontWeight: "600",
+  },
+  subtitle: {
+    fontSize: 13.5,
+    lineHeight: 18,
+  },
+  rowTrail: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  empty: {
+    alignItems: "center",
+    gap: 8,
+    padding: 28,
+    marginTop: 12,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  emptyTitle: {
+    fontFamily: FONTS.serif,
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  emptyBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  emptyBtn: {
+    marginTop: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  emptyBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+});

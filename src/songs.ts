@@ -1,0 +1,379 @@
+import type { Line, Tab } from "../scripts/convert";
+import data from "../songs.json";
+
+export type Song = Tab & { id: number; title: string; url: string };
+// Songs that drop notes (×) are hidden; they stay in songs.json.
+export const songs = (data as Song[]).filter((s) => !s.skipped);
+export const byId = (id: number) => songs.find((s) => s.id === id);
+
+/** Standard 17-key C kalimba tines laid out physically from left to right. */
+export const KALIMBA_TINES = [
+  "2°°",
+  "7°",
+  "5°",
+  "3°",
+  "1°",
+  "6",
+  "4",
+  "2",
+  "1",
+  "3",
+  "5",
+  "7",
+  "2°",
+  "4°",
+  "6°",
+  "1°°",
+  "3°°",
+] as const;
+
+export const TINE_LETTER: Record<string, string> = {
+  "1": "C",
+  "2": "D",
+  "3": "E",
+  "4": "F",
+  "5": "G",
+  "6": "A",
+  "7": "B",
+};
+
+/** Traditional painted/marked guide tines on a 17-key kalimba. */
+export const GUIDE_TINES = new Set(["2°°", "5°", "6", "1", "7", "6°", "3°°"]);
+
+export function tineLetter(label: string): string {
+  return TINE_LETTER[label[0]] ?? "";
+}
+
+/** Normalized relative height (0..1) so center tines are tallest in a V shape. */
+export function tineHeight(index: number): number {
+  const center = 8;
+  const dist = Math.abs(index - center);
+  return 1 - dist * 0.068;
+}
+
+export type TuningChange = {
+  raw: string;
+  label: string;
+  from: string;
+  to: string;
+  direction: "sharp" | "flat";
+};
+
+export function parseTuning(tuning: string[]): TuningChange[] {
+  return tuning.map((raw) => {
+    const m = raw.match(/^([^:]+):\s*([A-G])\s*→\s*([A-G][♯♭#b]?)$/);
+    if (!m) {
+      return {
+        raw,
+        label: raw,
+        from: "",
+        to: raw,
+        direction: raw.includes("♭") ? "flat" : "sharp",
+      };
+    }
+    return {
+      raw,
+      label: m[1].trim(),
+      from: m[2],
+      to: m[3],
+      direction: m[3].includes("♭") || m[3].includes("b") ? "flat" : "sharp",
+    };
+  });
+}
+
+export function usedTines(song: Song): Set<string> {
+  const used = new Set<string>();
+  for (const line of song.lines) {
+    if (!line.notes) continue;
+    for (const token of tokenizeNoteLine(line.text)) {
+      if (token.type === "note") used.add(token.value);
+    }
+  }
+  return used;
+}
+
+export const FILTERS = {
+  all: {
+    label: "All songs",
+    short: "All",
+    test: (_s: Song) => true,
+  },
+  ready: {
+    label: "Ready in C",
+    short: "Ready in C",
+    test: (s: Song) => !s.skipped && !s.tuning.length,
+  },
+  tuned: {
+    label: "Needs tuning",
+    short: "Needs tuning",
+    test: (s: Song) => !s.skipped && s.tuning.length > 0,
+  },
+  skipped: {
+    label: "Skips notes",
+    short: "Skips notes",
+    test: (s: Song) => s.skipped > 0,
+  },
+} as const;
+
+export type FilterKey = keyof typeof FILTERS | "saved";
+
+// Precomputed search index covering titles, credits, and lyrics.
+export const haystack = songs.map((s) =>
+  (s.title + "\n" + s.lines.map((l) => l.text).join("\n")).toLowerCase(),
+);
+
+/** One-line "what you must do before playing this" (used for accessibility & summaries). */
+export const needs = (s: Song) =>
+  [
+    s.tuning.length ? `Tune ${s.tuning.join(", ")}` : "Standard C tuning",
+    s.skipped
+      ? `${s.skipped} unplayable note${s.skipped > 1 ? "s" : ""}, marked ×`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+export type SongStatus = "ready" | "tuned" | "skipped";
+
+export const statusOf = (s: Song): SongStatus =>
+  s.skipped > 0 ? "skipped" : s.tuning.length > 0 ? "tuned" : "ready";
+
+const CREDIT = /^(singers?|lyrics|music|movie|film|album)\s*:?$/i;
+const HEADING = /^[A-Z][A-Z0-9 ]*:$/;
+export const isHeading = (t: string) =>
+  HEADING.test(t.trim().replace(/\s+:$/, ":"));
+
+const BOILERPLATE_INTRO =
+  /^sargam\s+(for|of|notations?\s+for)\b/i;
+
+export type SongBlock =
+  | { type: "heading"; text: string }
+  | { type: "phrase"; lyric?: string; notes: string; suspect?: boolean }
+  | { type: "text"; text: string };
+
+/** Splits the scraped header ("Singer:", "Lata", ...) from the playable body. */
+export function parseSong(s: Song): {
+  credits: [string, string][];
+  body: Line[];
+} {
+  const credits: [string, string][] = [];
+  let i = 0;
+  for (; i < s.lines.length; i++) {
+    const l = s.lines[i];
+    const t = l.text.trim();
+    if (l.notes || isHeading(t) || s.lines[i + 1]?.notes) break;
+    if (CREDIT.test(t) && s.lines[i + 1]) {
+      const key = t.replace(/\s*:$/, "").trim();
+      const normalized =
+        key.charAt(0).toUpperCase() + key.slice(1).toLowerCase();
+      credits.push([normalized, s.lines[++i].text.trim()]);
+    }
+  }
+  return { credits, body: s.lines.slice(i) };
+}
+
+/** Groups parsed song lines into headings, paired lyric+tab phrases, and prose notes. */
+export function parseSongBlocks(s: Song): {
+  credits: [string, string][];
+  blocks: SongBlock[];
+} {
+  const { credits, body } = parseSong(s);
+  const blocks: SongBlock[] = [];
+  let pendingLyric: string | undefined;
+
+  for (let i = 0; i < body.length; i++) {
+    const line = body[i];
+    const trimmed = line.text.trim();
+    if (!trimmed) continue;
+
+    if (line.notes) {
+      blocks.push({
+        type: "phrase",
+        lyric: pendingLyric,
+        notes: line.text,
+        suspect: line.suspect,
+      });
+      pendingLyric = undefined;
+      continue;
+    }
+
+    if (isHeading(trimmed)) {
+      if (pendingLyric) {
+        blocks.push({ type: "text", text: pendingLyric });
+        pendingLyric = undefined;
+      }
+      blocks.push({
+        type: "heading",
+        text: trimmed.replace(/\s*:$/, ""),
+      });
+      continue;
+    }
+
+    // Flush any previous pending non-note text before buffering the next line.
+    if (pendingLyric) {
+      blocks.push({ type: "text", text: pendingLyric });
+      pendingLyric = undefined;
+    }
+
+    const next = body[i + 1];
+    if (next?.notes) {
+      pendingLyric = trimmed;
+    } else if (i === 0 && BOILERPLATE_INTRO.test(trimmed) && credits.length > 0) {
+      continue;
+    } else {
+      blocks.push({ type: "text", text: trimmed });
+    }
+  }
+
+  if (pendingLyric) {
+    blocks.push({ type: "text", text: pendingLyric });
+  }
+
+  return { credits, blocks };
+}
+
+const metaCache = new Map<
+  number,
+  { movie?: string; singer?: string; music?: string; year?: string }
+>();
+
+export function metaOf(s: Song) {
+  const cached = metaCache.get(s.id);
+  if (cached) return cached;
+
+  const { credits } = parseSong(s);
+  const movie = credits.find(([k]) => /movie|film|album/i.test(k))?.[1];
+  const singer = credits.find(([k]) => /singer/i.test(k))?.[1];
+  const music = credits.find(([k]) => /music/i.test(k))?.[1];
+  const yearMatch = movie?.match(/\b(19|20)\d{2}\b/);
+  const result = {
+    movie: movie?.replace(/\s*\((?:19|20)\d{2}\)\s*$/, "").trim(),
+    year: yearMatch?.[0],
+    singer,
+    music,
+  };
+  metaCache.set(s.id, result);
+  return result;
+}
+
+export function subtitleOf(s: Song): string {
+  const m = metaOf(s);
+  if (m.movie && m.year) return `${m.movie} · ${m.year}`;
+  if (m.movie) return m.movie;
+  if (m.singer) return m.singer;
+  if (m.music) return m.music;
+  return "";
+}
+
+export type NoteTokenType = "note" | "skip" | "repeat" | "bar" | "hold" | "other";
+export type NoteToken = { type: NoteTokenType; value: string };
+
+/**
+ * Tokenizes a converted tab line so unplayable skips (×), repeats ((x2)),
+ * bar lines (|), and holds (…) can be styled distinctly from playable digits.
+ */
+export function tokenizeNoteLine(line: string): NoteToken[] {
+  const tokens: NoteToken[] = [];
+  let i = 0;
+
+  const push = (type: NoteTokenType, value: string) => {
+    if (!value) return;
+    const prev = tokens[tokens.length - 1];
+    if (type === "other" && prev?.type === "other") {
+      prev.value += value;
+    } else {
+      tokens.push({ type, value });
+    }
+  };
+
+  while (i < line.length) {
+    const ch = line[i];
+
+    // Parenthesized repeat marker like (x2), (x 3), (×2)
+    if (ch === "(") {
+      const m = line.slice(i).match(/^\(\s*[x×]\s*\d+\s*\)/i);
+      if (m) {
+        push("repeat", m[0]);
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    // ASCII repeat marker like x2, x3, x 9
+    if (
+      (ch === "x" || ch === "X") &&
+      (i === 0 || /[\s|।)}\]]/.test(line[i - 1]))
+    ) {
+      const m = line.slice(i).match(/^[xX]\s*\d+(?![°\d])/);
+      if (m) {
+        push("repeat", m[0]);
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    // Rare `{...}×3` repeat marker right after a closing bracket
+    if (ch === "×" && i > 0 && (line[i - 1] === "}" || line[i - 1] === ")")) {
+      const m = line.slice(i).match(/^×\s*\d+(?![°\d])/);
+      if (m) {
+        push("repeat", m[0]);
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    // Unplayable note placeholder
+    if (ch === "×") {
+      push("skip", ch);
+      i += 1;
+      continue;
+    }
+
+    // Bar divider
+    if (ch === "|" || ch === "।") {
+      push("bar", ch);
+      i += 1;
+      continue;
+    }
+
+    // Hold / sustain / slide
+    if (ch === "…" || ch === "~") {
+      const m = line.slice(i).match(/^[…~]+/);
+      const val = m ? m[0] : ch;
+      push("hold", val);
+      i += val.length;
+      continue;
+    }
+    if (ch === "." && line[i + 1] === ".") {
+      const m = line.slice(i).match(/^\.{2,}/);
+      const val = m ? m[0] : "..";
+      push("hold", val);
+      i += val.length;
+      continue;
+    }
+
+    // Playable tine number 1-7 with optional octave dots (° / °°)
+    if (ch >= "1" && ch <= "7") {
+      let end = i + 1;
+      while (line[end] === "°") end += 1;
+      push("note", line.slice(i, end));
+      i = end;
+      continue;
+    }
+
+    push("other", ch);
+    i += 1;
+  }
+
+  return tokens;
+}
+
+/** Counts how many playable note tokens appear in a song (for compact display). */
+const noteCountCache = new Map<number, number>();
+export function phraseCountOf(s: Song): number {
+  const cached = noteCountCache.get(s.id);
+  if (cached !== undefined) return cached;
+  const count = s.lines.reduce((acc, l) => acc + (l.notes ? 1 : 0), 0);
+  noteCountCache.set(s.id, count);
+  return count;
+}
