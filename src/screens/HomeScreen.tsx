@@ -107,6 +107,8 @@ export default function HomeScreen() {
   const [pickIndex, setPickIndex] = useState(() =>
     Math.floor(Math.random() * readySongs.length),
   );
+  // Set when Shuffle is pressed; stops mattering once lastSongId changes (a song was opened).
+  const [shuffledFrom, setShuffledFrom] = useState<{ id: number | null } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -203,18 +205,22 @@ export default function HomeScreen() {
     [lastSongId],
   );
 
-  const spotlightSong = lastSong ?? readySongs[pickIndex % readySongs.length];
+  const shuffled = shuffledFrom !== null && shuffledFrom.id === lastSongId;
+  const isResume = Boolean(lastSong) && !shuffled;
+  const spotlightSong = isResume
+    ? lastSong
+    : readySongs[pickIndex % readySongs.length];
 
   const handleShuffle = useCallback(() => {
-    setPickIndex((prev) => {
-      if (readySongs.length <= 1) return prev;
-      let next = prev;
-      while (next === prev) {
-        next = Math.floor(Math.random() * readySongs.length);
-      }
-      return next;
-    });
-  }, []);
+    if (readySongs.length <= 1) return;
+    let next = pickIndex;
+    // Never land on the song already shown (the resume song is not at pickIndex).
+    while (readySongs[next].id === spotlightSong?.id) {
+      next = Math.floor(Math.random() * readySongs.length);
+    }
+    setPickIndex(next);
+    setShuffledFrom({ id: lastSongId });
+  }, [pickIndex, spotlightSong, lastSongId]);
 
   const openSong = useCallback(
     (id: number) => navigation.navigate("Song", { id }),
@@ -250,11 +256,11 @@ export default function HomeScreen() {
             {!q && spotlightSong && (
               <SpotlightCard
                 song={spotlightSong}
-                isResume={Boolean(lastSong)}
+                isResume={isResume}
                 reduceMotion={reduceMotion}
                 c={c}
                 onOpen={() => openSong(spotlightSong.id)}
-                onShuffle={lastSong ? undefined : handleShuffle}
+                onShuffle={handleShuffle}
               />
             )}
 
