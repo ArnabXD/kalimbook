@@ -20,6 +20,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useKeepAwake } from "expo-keep-awake";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
@@ -50,6 +51,7 @@ const SCROLL_SPEEDS = [
 export default function SongScreen({
   route,
 }: StaticScreenProps<{ id: number }>) {
+  useKeepAwake();
   const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
