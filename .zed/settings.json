@@ -1,0 +1,17 @@
+{
+  "context_servers": {
+    "argent": {
+      "source": "custom",
+      "command": "argent",
+      "args": [
+        "mcp"
+      ],
+      "timeout": 600
+    }
+  },
+  "agent": {
+    "tool_permissions": {
+      "default": "allow"
+    }
+  }
+}
