@@ -117,10 +117,17 @@ export const FILTERS = {
 
 export type FilterKey = keyof typeof FILTERS | "saved";
 
-// Precomputed search index covering titles, credits, and lyrics.
-export const haystack = songs.map((s) =>
-  (s.title + "\n" + s.lines.map((l) => l.text).join("\n")).toLowerCase(),
-);
+// Lazily computed search index covering titles, credits, and lyrics so startup
+// avoids concatenating and lowercasing all 965 songs before the first frame.
+let haystackCache: string[] | null = null;
+export function getHaystack(): string[] {
+  if (!haystackCache) {
+    haystackCache = songs.map((s) =>
+      (s.title + "\n" + s.lines.map((l) => l.text).join("\n")).toLowerCase(),
+    );
+  }
+  return haystackCache;
+}
 
 /** One-line "what you must do before playing this" (used for accessibility & summaries). */
 export const needs = (s: Song) =>
