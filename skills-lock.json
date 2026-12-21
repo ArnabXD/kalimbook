@@ -47,6 +47,13 @@
       "skillPath": "packages/skills/skills/argent-ui-testing/SKILL.md",
       "source": "software-mansion/argent",
       "sourceType": "github"
+    },
+    "rozenite": {
+      "commit": "bc4b7e7fbe038dcb33c129eac0c8be8521ca8cce",
+      "computedHash": "4d2c8855b95e1a7bc061ffc4b6c21b29b52cac4f87d4f537601cc8c85d379386",
+      "skillPath": "packages/cli/skills/rozenite/SKILL.md",
+      "source": "callstackincubator/rozenite",
+      "sourceType": "github"
     }
   },
   "version": 2
