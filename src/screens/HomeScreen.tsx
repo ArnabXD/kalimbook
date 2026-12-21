@@ -97,7 +97,7 @@ export default function HomeScreen() {
   const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
-  const { favorites, lastSongId, isFavorite } = useLibraryState();
+  const { favorites, lastSongId } = useLibraryState();
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -225,6 +225,13 @@ export default function HomeScreen() {
   const openSong = useCallback(
     (id: number) => navigation.navigate("Song", { id }),
     [navigation],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Song }) => (
+      <SongRow song={item} saved={favSet.has(item.id)} c={c} onSelect={openSong} />
+    ),
+    [favSet, c, openSong],
   );
 
   // Only status filters carry a dot; "all" and "saved" have none.
@@ -377,14 +384,11 @@ export default function HomeScreen() {
               )}
           </View>
         }
-        renderItem={({ item }) => (
-          <SongRow
-            song={item}
-            saved={isFavorite(item.id)}
-            c={c}
-            onSelect={openSong}
-          />
-        )}
+        renderItem={renderItem}
+        initialNumToRender={12}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews
       />
 
       <NotationGuideModal
