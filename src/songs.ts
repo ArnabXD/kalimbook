@@ -104,28 +104,12 @@ export function usedTines(song: Song): Set<string> {
   return used;
 }
 
+// Songs that skip notes never get here; see `songs` above.
 export const FILTERS = {
-  all: {
-    label: "All songs",
-    short: "All",
-    test: (_s: Song) => true,
-  },
-  ready: {
-    label: "Ready in C",
-    short: "Ready in C",
-    test: (s: Song) => !s.skipped && !s.tuning.length,
-  },
-  tuned: {
-    label: "Needs tuning",
-    short: "Needs tuning",
-    test: (s: Song) => !s.skipped && s.tuning.length > 0,
-  },
-  skipped: {
-    label: "Skips notes",
-    short: "Skips notes",
-    test: (s: Song) => s.skipped > 0,
-  },
-} as const;
+  all: (_s: Song) => true,
+  ready: (s: Song) => s.tuning.length === 0,
+  tuned: (s: Song) => s.tuning.length > 0,
+};
 
 export type FilterKey = keyof typeof FILTERS | "saved";
 
@@ -169,11 +153,6 @@ export const needs = (s: Song) =>
   ]
     .filter(Boolean)
     .join(" · ");
-
-export type SongStatus = "ready" | "tuned" | "skipped";
-
-export const statusOf = (s: Song): SongStatus =>
-  s.skipped > 0 ? "skipped" : s.tuning.length > 0 ? "tuned" : "ready";
 
 const CREDIT = /^(singers?|lyrics|music|movie|film|album)\s*:?$/i;
 const HEADING = /^[A-Z][A-Z0-9 ]*:$/;

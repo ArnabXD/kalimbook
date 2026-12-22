@@ -157,36 +157,6 @@ export function KalimbaDiagram({
   );
 }
 
-/** Tiny decorative kalimba emblem used in the Home masthead. */
-export function KalimbaEmblem({ c }: { c: Palette }) {
-  const bars = [14, 19, 24, 29, 24, 19, 14];
-  return (
-    <View
-      accessible={false}
-      style={[
-        styles.emblem,
-        { backgroundColor: c.wood, borderColor: c.woodBorder },
-      ]}
-    >
-      <View style={[styles.emblemBridge, { backgroundColor: c.woodDark }]} />
-      <View style={styles.emblemRow}>
-        {bars.map((h, i) => (
-          <View
-            key={i}
-            style={[
-              styles.emblemTine,
-              {
-                height: h,
-                backgroundColor: i === 3 ? c.accent : c.emblemTine,
-              },
-            ]}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   board: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -250,32 +220,5 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     opacity: 0.45,
     zIndex: -1,
-  },
-  emblem: {
-    width: 48,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 6,
-    paddingTop: 6,
-    alignItems: "center",
-  },
-  emblemBridge: {
-    width: "100%",
-    height: 3,
-    borderRadius: 1.5,
-    marginBottom: 1.5,
-  },
-  emblemRow: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 2,
-  },
-  emblemTine: {
-    flex: 1,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
   },
 });
