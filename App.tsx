@@ -11,6 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import HomeScreen from "./src/screens/HomeScreen";
 import SongScreen from "./src/screens/SongScreen";
+import TunerScreen from "./src/screens/TunerScreen";
 import { FONTS, usePalette } from "./src/theme";
 
 const RootStack = createNativeStackNavigator({
@@ -35,6 +36,14 @@ const RootStack = createNativeStackNavigator({
     Song: {
       screen: SongScreen,
       options: {
+        headerBackButtonDisplayMode: "minimal",
+        headerShadowVisible: false,
+      },
+    },
+    Tuner: {
+      screen: TunerScreen,
+      options: {
+        title: "Tuner",
         headerBackButtonDisplayMode: "minimal",
         headerShadowVisible: false,
       },

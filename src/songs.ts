@@ -44,6 +44,12 @@ export function tineLetter(label: string): string {
   return TINE_LETTER[label[0]] ?? "";
 }
 
+/** The standard C tine that plays this note ("C", 5 is "1°"), if there is one. */
+export const tineFor = (name: string, octave: number) =>
+  KALIMBA_TINES.find(
+    (label) => tineLetter(label) === name && label.length - 1 === octave - 4,
+  );
+
 /** Normalized relative height (0..1) so center tines are tallest in a V shape. */
 export function tineHeight(index: number): number {
   const center = 8;

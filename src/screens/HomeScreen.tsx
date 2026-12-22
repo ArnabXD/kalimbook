@@ -38,7 +38,7 @@ import {
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 
-type IconName = "chevron.right" | "star.fill" | "questionmark.circle";
+type IconName = "chevron.right" | "star.fill" | "questionmark.circle" | "tuningfork";
 
 const MATERIAL_ICON: Record<
   IconName,
@@ -47,6 +47,7 @@ const MATERIAL_ICON: Record<
   "chevron.right": "chevron-right",
   "star.fill": "star",
   "questionmark.circle": "help-outline",
+  tuningfork: "graphic-eq",
 };
 
 // SF Symbol on iOS; MaterialIcons elsewhere.
@@ -68,6 +69,41 @@ function Icon({
         <MaterialIcons name={MATERIAL_ICON[name]} size={size} color={color} />
       }
     />
+  );
+}
+
+function HeaderButton({
+  icon,
+  label,
+  c,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  c: Palette;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [
+        Platform.OS === "ios"
+          ? styles.helpBtnIos
+          : [
+              styles.helpBtn,
+              {
+                backgroundColor: c.accentSoft,
+                borderColor: c.border,
+              },
+            ],
+        { opacity: pressed ? 0.65 : 1 },
+      ]}
+    >
+      <Icon name={icon} size={18} color={c.accent} />
+    </Pressable>
   );
 }
 
@@ -134,26 +170,23 @@ export default function HomeScreen() {
           setQuery(e.nativeEvent.text),
       },
       headerRight: () => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="How to read kalimba tabs"
-          onPress={() => setGuideOpen(true)}
-          hitSlop={8}
-          style={({ pressed }) => [
-            Platform.OS === "ios"
-              ? styles.helpBtnIos
-              : [
-                  styles.helpBtn,
-                  {
-                    backgroundColor: c.accentSoft,
-                    borderColor: c.border,
-                  },
-                ],
-            { opacity: pressed ? 0.65 : 1 },
-          ]}
-        >
-          <Icon name="questionmark.circle" size={18} color={c.accent} />
-        </Pressable>
+        <View style={styles.headerButtons}>
+          {/* The audio library has no microphone recorder on web. */}
+          {Platform.OS !== "web" && (
+            <HeaderButton
+              icon="tuningfork"
+              label="Tuner"
+              c={c}
+              onPress={() => navigation.navigate("Tuner")}
+            />
+          )}
+          <HeaderButton
+            icon="questionmark.circle"
+            label="How to read kalimba tabs"
+            c={c}
+            onPress={() => setGuideOpen(true)}
+          />
+        </View>
       ),
     });
   }, [navigation, c]);
@@ -592,6 +625,10 @@ const styles = StyleSheet.create({
   header: {
     gap: 12,
     marginBottom: 12,
+  },
+  headerButtons: {
+    flexDirection: "row",
+    gap: 16,
   },
   helpBtnIos: {
     width: 34,
