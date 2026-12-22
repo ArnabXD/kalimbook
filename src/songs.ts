@@ -113,9 +113,10 @@ const PITCH_ORDER = [
   "3°°",
 ] as const;
 
-const usedTinesCache = new Map<number, Set<string>>();
+// Keyed by song object: a lowered song shares its id with the original.
+const usedTinesCache = new WeakMap<Song, Set<string>>();
 export function usedTines(song: Song): Set<string> {
-  const cached = usedTinesCache.get(song.id);
+  const cached = usedTinesCache.get(song);
   if (cached) return cached;
   const used = new Set<string>();
   for (const line of song.lines) {
@@ -124,19 +125,58 @@ export function usedTines(song: Song): Set<string> {
       if (token.type === "note") used.add(token.value);
     }
   }
-  usedTinesCache.set(song.id, used);
+  usedTinesCache.set(song, used);
   return used;
 }
 
-const keysUsedCache = new Map<number, string[]>();
+const keysUsedCache = new WeakMap<Song, string[]>();
 /** Distinct tines used in a song, ordered from lowest pitch (1) to highest (3°°). */
 export function keysUsedOf(song: Song): readonly string[] {
-  const cached = keysUsedCache.get(song.id);
+  const cached = keysUsedCache.get(song);
   if (cached) return cached;
   const used = usedTines(song);
   const keys = PITCH_ORDER.filter((k) => used.has(k));
-  keysUsedCache.set(song.id, keys);
+  keysUsedCache.set(song, keys);
   return keys;
+}
+
+const semitone = (key: string) =>
+  [0, 2, 4, 5, 7, 9, 11][Number(key[0]) - 1] + 12 * (key.length - 1);
+
+/** The song moved down as far as the tines allow without extra retuning, or null if it can't move. */
+export function lowerOf(song: Song): { song: Song; octave: boolean } | null {
+  const used = keysUsedOf(song);
+  const octave = used.every((k) => k.includes("°"));
+  // Less than an octave would land retuned notes on different tines.
+  if (!octave && song.tuning.length > 0) return null;
+
+  for (let drop = octave ? 12 : 11; drop > 0; drop--) {
+    const lowered = new Map(
+      used.map((k) => [
+        k,
+        PITCH_ORDER.find((t) => semitone(t) === semitone(k) - drop),
+      ]),
+    );
+    if ([...lowered.values()].includes(undefined)) continue;
+    return {
+      octave,
+      song: {
+        ...song,
+        tuning: song.tuning.map((t) => t.replace("°", "")),
+        lines: song.lines.map((line) =>
+          line.notes
+            ? {
+                ...line,
+                text: tokenizeNoteLine(line.text)
+                  .map((t) => (t.type === "note" ? lowered.get(t.value) : t.value))
+                  .join(""),
+              }
+            : line,
+        ),
+      },
+    };
+  }
+  return null;
 }
 
 // Songs that skip notes never get here; see `songs` above.

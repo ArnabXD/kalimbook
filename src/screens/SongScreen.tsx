@@ -31,6 +31,7 @@ import { NotationGuideModal } from "../components/NotationGuideModal";
 import { NoteLine } from "../components/NoteLine";
 import {
   byId,
+  lowerOf,
   parseSongBlocks,
   parseTuning,
   usedTines,
@@ -58,7 +59,10 @@ export default function SongScreen({
   const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
-  const song = byId(route.params.id);
+  const original = byId(route.params.id);
+  const lower = useMemo(() => (original ? lowerOf(original) : null), [original]);
+  const [playLower, setPlayLower] = useState(false);
+  const song = playLower && lower ? lower.song : original;
   const { isFavorite, toggleFavorite } = useLibraryState();
 
   const [sizeIdx, setSizeIdx] = useState(() =>
@@ -350,6 +354,42 @@ export default function SongScreen({
                 of 17-key range. Skip or hum where marked.
               </Text>
             </View>
+          )}
+
+          {lower && (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel={
+                lower.octave ? "Play an octave lower" : "Play in a lower key"
+              }
+              accessibilityState={{ checked: playLower }}
+              onPress={() => setPlayLower((v) => !v)}
+              style={({ pressed }) => [
+                styles.lowerRow,
+                { borderTopColor: c.border, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text style={[styles.lowerHint, { color: c.muted }]}>
+                {lower.octave
+                  ? "Same tune, one octave down"
+                  : "Same tune in a lower key"}
+              </Text>
+              <View
+                style={[
+                  styles.lowerPill,
+                  { backgroundColor: playLower ? c.accent : c.accentSoft },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tuningPillText,
+                    { color: playLower ? c.onAccent : c.accent },
+                  ]}
+                >
+                  Lower
+                </Text>
+              </View>
+            </Pressable>
           )}
 
           {showTines && (
@@ -758,6 +798,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "600",
+  },
+  lowerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    minHeight: Platform.OS === "android" ? 48 : 44,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  lowerHint: {
+    flex: 1,
+    fontSize: 13,
+  },
+  lowerPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
   },
   diagramWrap: {
     paddingHorizontal: 12,

@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { keysUsedOf, noteRuns, searchSongs, songs, tokenizeNoteLine } from '../songs';
+import { keysUsedOf, lowerOf, noteRuns, searchSongs, songs, tokenizeNoteLine } from '../songs';
 
 const titles = (query: string) => searchSongs(query).map((s) => s.title);
 const TERA = 'Tera Ban Jaunga (Kabir Singh)';
@@ -38,4 +38,39 @@ test('noteRuns joins neighboring notes and never changes the text', () => {
     const joined = noteRuns(text).map((t) => t.value).join('');
     assert.equal(joined, tokenizeNoteLine(text).map((t) => t.value).join(''));
   }
+});
+
+test('lowerOf moves every note down by the same amount, or not at all', () => {
+  const semitones = (text: string, tuning: string[]) =>
+    tokenizeNoteLine(text)
+      .filter((t) => t.type === 'note')
+      .map(({ value }) => {
+        const change = tuning.find((t) => t.startsWith(`${value}:`));
+        const bend = !change ? 0 : change.endsWith('♯') ? 1 : -1;
+        return [0, 2, 4, 5, 7, 9, 11][Number(value[0]) - 1] + 12 * (value.length - 1) + bend;
+      });
+  const rest = (text: string) =>
+    tokenizeNoteLine(text).filter((t) => t.type !== 'note').map((t) => t.value).join('');
+
+  let count = 0;
+  let octaves = 0;
+  for (const song of songs) {
+    const lower = lowerOf(song);
+    if (!lower) continue;
+    count++;
+    if (lower.octave) octaves++;
+    const drops = new Set<number>();
+    song.lines.forEach((line, i) => {
+      const moved = lower.song.lines[i];
+      if (!line.notes) return assert.equal(moved, line);
+      assert.equal(rest(moved.text), rest(line.text));
+      const to = semitones(moved.text, lower.song.tuning);
+      semitones(line.text, song.tuning).forEach((from, j) => drops.add(from - to[j]));
+    });
+    assert.equal(drops.size, 1, song.title);
+    const [drop] = drops;
+    assert.ok(lower.octave ? drop === 12 : drop > 0 && drop < 12, song.title);
+    assert.equal(lower.song.tuning.length, song.tuning.length);
+  }
+  assert.ok(octaves > 0 && count > octaves); // both kinds were checked
 });
