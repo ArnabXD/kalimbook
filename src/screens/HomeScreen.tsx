@@ -429,6 +429,8 @@ export default function HomeScreen() {
               extraData={renderRow}
               getItemType={(row) => (typeof row === "string" ? row : "song")}
               recycleItems
+              // The default of 250 leaves blank gaps on hard flings.
+              drawDistance={1000}
               renderScrollComponent={renderScroll}
               onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
             />
