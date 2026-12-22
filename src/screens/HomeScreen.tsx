@@ -1,32 +1,36 @@
 import { useNavigation } from "@react-navigation/native";
 import {
   memo,
-  startTransition,
   useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useOptimistic,
   useRef,
   useState,
 } from "react";
 import {
   AccessibilityInfo,
+  Animated,
   FlatList,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
-  type ViewStyle,
   useWindowDimensions,
 } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  FILTER_LABEL,
+  FilterTabs,
+  useFilterSwipe,
+} from "../components/FilterTabs";
 import { HeaderButton, Icon } from "../components/Icon";
 import { NotationGuideModal } from "../components/NotationGuideModal";
+import { StickyHeader } from "../components/StickyHeader";
 import {
   FILTERS,
   type FilterKey,
@@ -41,21 +45,20 @@ import {
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 
-function Separator() {
+/** The list's rows: the sticky tab strip, a line about the results, then the songs. */
+type Row = Song | "tabs" | "summary";
+
+function Separator({ leadingItem }: { leadingItem?: Row }) {
   const c = usePalette();
+  // The tab strip draws its own bottom border.
+  if (leadingItem === "tabs") return null;
   return <View style={[styles.separator, { backgroundColor: c.border }]} />;
 }
 
 const readySongs = songs.filter(FILTERS.ready);
 
-const FILTER_ORDER: FilterKey[] = ["ready", "all", "saved", "tuned"];
-
-const FILTER_LABEL: Record<FilterKey, string> = {
-  ready: "Ready in C",
-  all: "All",
-  saved: "Saved",
-  tuned: "Needs tuning",
-};
+// The tab strip is the first row; index 0 is the list header above it.
+const STICKY_INDICES = [1];
 
 const TUNED_HELPER = "Retune 1–2 tines by a half step before playing.";
 
@@ -73,7 +76,14 @@ export default function HomeScreen() {
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const [filter, setFilter] = useState<FilterKey>("ready");
+  const {
+    filter,
+    changeFilter,
+    position,
+    slideStyle,
+    swipe,
+    entered,
+  } = useFilterSwipe(width);
   const [guideOpen, setGuideOpen] = useState(false);
   const [pickIndex, setPickIndex] = useState(() =>
     Math.floor(Math.random() * readySongs.length),
@@ -126,16 +136,55 @@ export default function HomeScreen() {
     () => matches.filter((s) => matchesFilter(s, filter)),
     [matches, filter, matchesFilter],
   );
+  const hasSummary = Boolean(q) || filter === "tuned";
+  const rows = useMemo<Row[]>(
+    () => ["tabs", ...(hasSummary ? (["summary"] as const) : []), ...found],
+    [hasSummary, found],
+  );
   const matchSummary = `${found.length} match${found.length === 1 ? "" : "es"} in ${FILTER_LABEL[filter]}`;
 
   const topInset = insets.top;
-  const listRef = useRef<FlatList<Song>>(null);
+  const listRef = useRef<FlatList<Row>>(null);
   useEffect(() => {
     if (!q) return;
     // iOS adds the top inset outside the content, so its top is a negative offset.
     const offset = Platform.OS === "ios" ? -topInset : 0;
     listRef.current?.scrollToOffset({ offset, animated: false });
   }, [q, topInset]);
+
+  // A new tab starts at its first rows, with the tab strip pinned above them.
+  const scrollY = useRef(0);
+  const [stripY, setStripY] = useState(0);
+  const [listHeight, setListHeight] = useState(0);
+  // On iOS the list also runs under the status bar and the collapsed title bar.
+  const covered = Platform.OS === "ios" ? topInset + 54 : 0;
+  const pinnedOffset = Math.max(0, stripY - covered);
+  const [pinned, setPinned] = useState(false);
+  // iOS adds room below the content for the home indicator and, from iOS 26, the search bar.
+  const bottomRoom =
+    Platform.OS === "ios"
+      ? insets.bottom + (parseInt(Platform.Version, 10) >= 26 ? 52 : 0)
+      : 0;
+  // With a search the keyboard covers the middle, so that message stays near the top.
+  const centerEmpty = found.length === 0 && !q;
+  const largeTitle = Platform.OS === "ios" ? 52 : 0;
+  // Pinned: enough to keep the strip in place when changing to a short tab.
+  // Otherwise: an empty tab fills the screen exactly, so it does not scroll.
+  const minHeight = pinned
+    ? listHeight - bottomRoom + pinnedOffset
+    : centerEmpty
+      ? listHeight - bottomRoom - covered - largeTitle
+      : undefined;
+  useLayoutEffect(() => {
+    if (scrollY.current > pinnedOffset) {
+      listRef.current?.scrollToOffset({
+        offset: pinnedOffset,
+        animated: false,
+      });
+    }
+    // Only a tab change should move the list, not a new layout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entered]);
 
   // accessibilityLiveRegion is Android only. The delay waits for a pause in typing.
   useEffect(() => {
@@ -174,146 +223,185 @@ export default function HomeScreen() {
     [navigation],
   );
 
-  const renderItem = useCallback(
-    ({ item }: { item: Song }) => (
-      <SongRow
-        song={item}
-        saved={favSet.has(item.id)}
-        titleLines={titleLines}
-        leftPad={leftPad}
-        rightPad={rightPad}
-        wideColumn={wideColumn}
-        c={c}
-        onSelect={openSong}
-      />
+  const renderSong = useCallback(
+    (item: Song) => (
+      <Animated.View style={slideStyle}>
+        <SongRow
+          song={item}
+          saved={favSet.has(item.id)}
+          titleLines={titleLines}
+          leftPad={leftPad}
+          rightPad={rightPad}
+          wideColumn={wideColumn}
+          c={c}
+          onSelect={openSong}
+        />
+      </Animated.View>
     ),
-    [favSet, titleLines, leftPad, rightPad, wideColumn, c, openSong],
+    [
+      slideStyle,
+      favSet,
+      titleLines,
+      leftPad,
+      rightPad,
+      wideColumn,
+      c,
+      openSong,
+    ],
+  );
+
+  const tabStrip = (
+    <View
+      style={[
+        styles.tabStripWrap,
+        { backgroundColor: c.bg, borderBottomColor: c.border },
+        !wideColumn && {
+          marginLeft: -leftPad,
+          marginRight: -rightPad,
+        },
+      ]}
+    >
+      <FilterTabs
+        filter={filter}
+        position={position}
+        onChange={changeFilter}
+        contentStyle={
+          wideColumn
+            ? styles.tabsWide
+            : { paddingLeft: leftPad, paddingRight: rightPad }
+        }
+        c={c}
+      />
+    </View>
+  );
+
+  const summary = (
+    <View style={styles.metaRow}>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={[styles.helperText, { color: c.muted }]}
+      >
+        {q ? matchSummary : TUNED_HELPER}
+      </Text>
+      {q && filter !== "all" && matches.length > found.length && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => changeFilter("all")}
+          hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+        >
+          <Text style={[styles.linkAction, { color: c.accent }]}>
+            See all {matches.length}
+          </Text>
+        </Pressable>
+      )}
+    </View>
   );
 
   return (
     <>
-      <FlatList
-        ref={listRef}
-        scrollToOverflowEnabled
-        style={{ backgroundColor: c.bg }}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        data={found}
-        keyExtractor={(s) => String(s.id)}
-        contentContainerStyle={[
-          styles.list,
-          {
-            paddingLeft: leftPad,
-            paddingRight: rightPad,
-            paddingBottom:
-              Platform.OS === "ios"
-                ? Math.max(88, insets.bottom + 72)
-                : Math.max(24, insets.bottom + 16),
-          },
-        ]}
-        ItemSeparatorComponent={Separator}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            {!q && spotlightSong && (
-              <SpotlightCard
-                song={spotlightSong}
-                isResume={isResume}
-                titleLines={titleLines}
-                c={c}
-                onOpen={() => openSong(spotlightSong.id)}
-                onShuffle={handleShuffle}
-              />
-            )}
-
-            <View style={styles.listControls}>
+      <GestureDetector gesture={swipe}>
+        <View style={styles.root}>
+          <FlatList
+            ref={listRef}
+            scrollToOverflowEnabled
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              const { y } = e.nativeEvent.contentOffset;
+              scrollY.current = y;
+              // Offsets are rounded to pixels, so allow a point of slack.
+              setPinned(y >= pinnedOffset - 1);
+            }}
+            style={{ backgroundColor: c.bg }}
+            contentInsetAdjustmentBehavior="automatic"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            data={rows}
+            keyExtractor={(row) => (typeof row === "string" ? row : String(row.id))}
+            contentContainerStyle={[
+              styles.list,
+              {
+                paddingLeft: leftPad,
+                paddingRight: rightPad,
+                minHeight,
+                paddingBottom:
+                  Platform.OS === "ios"
+                    ? centerEmpty
+                      ? 0
+                      : Math.max(88, insets.bottom + 72)
+                    : Math.max(24, insets.bottom + 16),
+              },
+            ]}
+            ItemSeparatorComponent={Separator}
+            ListHeaderComponent={
+              // The strip starts where this header ends.
               <View
-                style={[
-                  styles.tabStripWrap,
-                  { borderBottomColor: c.border },
-                  !wideColumn && {
-                    marginLeft: -leftPad,
-                    marginRight: -rightPad,
-                  },
-                ]}
+                onLayout={(e) =>
+                  setStripY(styles.list.paddingTop + e.nativeEvent.layout.height)
+                }
               >
-                <FilterTabs
-                  filter={filter}
-                  onChange={setFilter}
-                  contentStyle={
-                    wideColumn
-                      ? styles.tabsWide
-                      : { paddingLeft: leftPad, paddingRight: rightPad }
-                  }
-                  c={c}
-                />
+                {!q && spotlightSong && (
+                  <SpotlightCard
+                    song={spotlightSong}
+                    isResume={isResume}
+                    titleLines={titleLines}
+                    c={c}
+                    onOpen={() => openSong(spotlightSong.id)}
+                    onShuffle={handleShuffle}
+                  />
+                )}
               </View>
-
-              {(q || filter === "tuned") && (
-                <>
-                  <View style={styles.metaRow}>
-                    <Text
-                      accessibilityLiveRegion="polite"
-                      style={[styles.helperText, { color: c.muted }]}
-                    >
-                      {q ? matchSummary : TUNED_HELPER}
-                    </Text>
-                    {q && filter !== "all" && matches.length > found.length && (
+            }
+            ListFooterComponentStyle={centerEmpty && styles.emptyCentered}
+            ListFooterComponent={
+              found.length > 0 ? undefined : (
+                <Animated.View style={[styles.empty, slideStyle]}>
+                  <Text style={[styles.emptyTitle, { color: c.text }]}>
+                    {filter === "saved" && !q
+                      ? "No saved songs yet"
+                      : "No songs found"}
+                  </Text>
+                  <Text style={[styles.emptyBody, { color: c.muted }]}>
+                    {filter === "saved" && !q
+                      ? "Tap the star inside any song to keep your favorites handy here."
+                      : q && matches.length > 0
+                        ? `No matches in “${FILTER_LABEL[filter]}”, but ${matches.length} match across all songs.`
+                        : q
+                          ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
+                          : "Try switching to another filter above."}
+                  </Text>
+                  {filter !== "all" &&
+                    (q ? matches.length > 0 : filter === "saved") && (
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => setFilter("all")}
-                        hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+                        onPress={() => changeFilter(q ? "all" : "ready")}
+                        style={[styles.emptyBtn, { backgroundColor: c.accentSoft }]}
                       >
-                        <Text style={[styles.linkAction, { color: c.accent }]}>
-                          See all {matches.length}
+                        <Text style={[styles.emptyBtnText, { color: c.accent }]}>
+                          {q
+                            ? `Show all ${matches.length} matches`
+                            : "Browse Ready in C"}
                         </Text>
                       </Pressable>
                     )}
-                  </View>
-                  {found.length > 0 && <Separator />}
-                </>
-              )}
-            </View>
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={[styles.emptyTitle, { color: c.text }]}>
-              {filter === "saved" && !q
-                ? "No saved songs yet"
-                : "No songs found"}
-            </Text>
-            <Text style={[styles.emptyBody, { color: c.muted }]}>
-              {filter === "saved" && !q
-                ? "Tap the star inside any song to keep your favorites handy here."
-                : q && matches.length > 0
-                  ? `No matches in “${FILTER_LABEL[filter]}”, but ${matches.length} match across all songs.`
-                  : q
-                    ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
-                    : "Try switching to another filter above."}
-            </Text>
-            {filter !== "all" &&
-              (q ? matches.length > 0 : filter === "saved") && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setFilter(q ? "all" : "ready")}
-                  style={[styles.emptyBtn, { backgroundColor: c.accentSoft }]}
-                >
-                  <Text style={[styles.emptyBtnText, { color: c.accent }]}>
-                    {q
-                      ? `Show all ${matches.length} matches`
-                      : "Browse Ready in C"}
-                  </Text>
-                </Pressable>
-              )}
-          </View>
-        }
-        renderItem={renderItem}
-        initialNumToRender={12}
-        maxToRenderPerBatch={8}
-        windowSize={5}
-        removeClippedSubviews
-      />
+                </Animated.View>
+              )
+            }
+            renderItem={({ item }) => {
+              if (item === "tabs") return tabStrip;
+              if (item === "summary") return summary;
+              return renderSong(item);
+            }}
+            stickyHeaderIndices={STICKY_INDICES}
+            StickyHeaderComponent={StickyHeader}
+            onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
+            initialNumToRender={12}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            // Clipping goes by layout position, so it would drop the pinned tab strip.
+            removeClippedSubviews={false}
+          />
+        </View>
+      </GestureDetector>
 
       <NotationGuideModal
         visible={guideOpen}
@@ -321,73 +409,6 @@ export default function HomeScreen() {
         c={c}
       />
     </>
-  );
-}
-
-/** Marks the pressed tab at once; the list below follows as a transition. */
-function FilterTabs({
-  filter,
-  onChange,
-  contentStyle,
-  c,
-}: {
-  filter: FilterKey;
-  onChange: (f: FilterKey) => void;
-  contentStyle: ViewStyle;
-  c: Palette;
-}) {
-  const [shown, setShown] = useOptimistic(filter);
-  const select = (f: FilterKey) =>
-    startTransition(() => {
-      setShown(f);
-      onChange(f);
-    });
-
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[styles.tabs, contentStyle]}
-    >
-      {FILTER_ORDER.map((f) => {
-        const on = f === shown;
-        return (
-          <Pressable
-            key={f}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            onPress={() => select(f)}
-            android_ripple={{ color: c.well }}
-            style={({ pressed }) => [
-              styles.tab,
-              {
-                opacity: pressed && Platform.OS === "ios" ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                {
-                  color: on ? c.accent : c.muted,
-                  fontWeight: on ? "700" : "600",
-                },
-              ]}
-            >
-              {FILTER_LABEL[f]}
-            </Text>
-            <View
-              style={[
-                styles.tabIndicator,
-                {
-                  backgroundColor: on ? c.accent : "transparent",
-                },
-              ]}
-            />
-          </Pressable>
-        );
-      })}
-    </ScrollView>
   );
 }
 
@@ -605,6 +626,9 @@ const SongRow = memo(function SongRow({
 });
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   list: {
     paddingTop: 8,
     paddingBottom: 36,
@@ -612,18 +636,13 @@ const styles = StyleSheet.create({
     width: "100%",
     alignSelf: "center",
   },
-  header: {
-    gap: 12,
-  },
-  listControls: {
-    gap: 0,
-  },
   headerButtons: {
     flexDirection: "row",
     alignItems: "center",
     gap: Platform.OS === "ios" ? 12 : 0,
   },
   spotlight: {
+    marginBottom: 12,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
@@ -701,27 +720,8 @@ const styles = StyleSheet.create({
   tabStripWrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  tabs: {
-    flexDirection: "row",
-    gap: 16,
-  },
   tabsWide: {
     paddingHorizontal: 0,
-  },
-  tab: {
-    minHeight: Platform.OS === "android" ? 48 : 44,
-    justifyContent: "space-between",
-    paddingHorizontal: 4,
-    paddingTop: 12,
-  },
-  tabText: {
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  tabIndicator: {
-    height: 2.5,
-    borderRadius: 1.5,
-    marginTop: 8,
   },
   metaRow: {
     flexDirection: "row",
@@ -799,6 +799,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
+  },
+  emptyCentered: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   empty: {
     alignItems: "center",

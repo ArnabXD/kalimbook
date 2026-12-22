@@ -7,6 +7,7 @@ import {
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import HomeScreen from "./src/screens/HomeScreen";
@@ -80,9 +81,11 @@ export default function App() {
     },
   };
   return (
-    <SafeAreaProvider>
-      <Navigation theme={theme} />
-      <StatusBar style={isDark ? "light" : "dark"} />
-    </SafeAreaProvider>
+    <GestureHandlerRootView>
+      <SafeAreaProvider>
+        <Navigation theme={theme} />
+        <StatusBar style={isDark ? "light" : "dark"} />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
