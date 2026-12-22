@@ -1,5 +1,12 @@
 import { useAnimatedHeaderHeight } from "@react-navigation/native-stack";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   Animated,
   type LayoutChangeEvent,
@@ -7,9 +14,13 @@ import {
   StyleSheet,
 } from "react-native";
 
+/** How far down the content the part that stays on screen starts. */
+export const StickyFrom = createContext(0);
+
 /**
  * `StickyHeaderComponent` for a list that runs under the iOS title bar.
  * React Native's own one pins to the top edge of the list, which that bar covers.
+ * What comes before `StickyFrom` scrolls away; the rest of the header stays.
  */
 export function StickyHeader({
   children,
@@ -21,7 +32,7 @@ export function StickyHeader({
   scrollAnimatedValue: Animated.Value;
 }) {
   const titleBarHeight = useAnimatedHeaderHeight();
-  const [y, setY] = useState(0);
+  const y = use(StickyFrom);
 
   const translateY = useMemo(() => {
     const visibleTop = Animated.add(
@@ -55,10 +66,7 @@ export function StickyHeader({
       passthroughAnimatedPropExplicitValues={{
         style: { transform: [{ translateY: settledY }] },
       }}
-      onLayout={(e) => {
-        setY(e.nativeEvent.layout.y);
-        onLayout(e);
-      }}
+      onLayout={onLayout}
       style={[styles.sticky, { transform: [{ translateY }] }]}
     >
       {children}

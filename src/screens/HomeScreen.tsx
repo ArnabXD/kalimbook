@@ -1,3 +1,4 @@
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
 import {
   memo,
@@ -12,9 +13,9 @@ import {
 import {
   AccessibilityInfo,
   Animated,
-  FlatList,
   Platform,
   Pressable,
+  type ScrollViewProps,
   StyleSheet,
   Text,
   View,
@@ -31,7 +32,7 @@ import {
 import { HeaderButton, Icon } from "../components/Icon";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import { SettingsModal } from "../components/SettingsModal";
-import { StickyHeader } from "../components/StickyHeader";
+import { StickyFrom, StickyHeader } from "../components/StickyHeader";
 import {
   FILTERS,
   type FilterKey,
@@ -46,20 +47,27 @@ import {
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 
-/** The list's rows: the sticky tab strip, a line about the results, then the songs. */
-type Row = Song | "tabs" | "summary";
+/** The list's rows: a line about the results, then the songs. */
+type Row = Song | "summary";
 
-function Separator({ leadingItem }: { leadingItem?: Row }) {
+function Separator() {
   const c = usePalette();
-  // The tab strip draws its own bottom border.
-  if (leadingItem === "tabs") return null;
   return <View style={[styles.separator, { backgroundColor: c.border }]} />;
 }
 
 const readySongs = songs.filter(FILTERS.ready);
 
-// The tab strip is the first row; index 0 is the list header above it.
+// Legend List's own sticky rows lose their place when the list jumps or its header resizes
+// (LegendApp/legend-list#650, #564), so React Native pins the list header instead.
+// Legend List puts one view of its own before the header.
 const STICKY_INDICES = [1];
+const renderScroll = (props: ScrollViewProps) => (
+  <Animated.ScrollView
+    {...props}
+    stickyHeaderIndices={STICKY_INDICES}
+    StickyHeaderComponent={StickyHeader}
+  />
+);
 
 const TUNED_HELPER = "Retune 1–2 tines by a half step before playing.";
 
@@ -142,13 +150,23 @@ export default function HomeScreen() {
   );
   const hasSummary = Boolean(q) || filter === "tuned";
   const rows = useMemo<Row[]>(
-    () => ["tabs", ...(hasSummary ? (["summary"] as const) : []), ...found],
+    () => [...(hasSummary ? (["summary"] as const) : []), ...found],
     [hasSummary, found],
   );
   const matchSummary = `${found.length} match${found.length === 1 ? "" : "es"} in ${FILTER_LABEL[filter]}`;
 
   const topInset = insets.top;
-  const listRef = useRef<FlatList<Row>>(null);
+  const listRef = useRef<LegendListRef>(null);
+  // iOS adds room below the content for the home indicator and, from iOS 26, the search bar.
+  const bottomRoom =
+    Platform.OS === "ios"
+      ? insets.bottom + (parseInt(Platform.Version, 10) >= 26 ? 52 : 0)
+      : 0;
+  // The list limits scrollToOffset to the insets it knows, and iOS does not report automatic ones.
+  useLayoutEffect(() => {
+    if (Platform.OS !== "ios") return;
+    listRef.current?.reportContentInset({ top: topInset, bottom: bottomRoom });
+  }, [topInset, bottomRoom]);
   useEffect(() => {
     if (!q) return;
     // iOS adds the top inset outside the content, so its top is a negative offset.
@@ -164,11 +182,6 @@ export default function HomeScreen() {
   const covered = Platform.OS === "ios" ? topInset + 54 : 0;
   const pinnedOffset = Math.max(0, stripY - covered);
   const [pinned, setPinned] = useState(false);
-  // iOS adds room below the content for the home indicator and, from iOS 26, the search bar.
-  const bottomRoom =
-    Platform.OS === "ios"
-      ? insets.bottom + (parseInt(Platform.Version, 10) >= 26 ? 52 : 0)
-      : 0;
   // With a search the keyboard covers the middle, so that message stays near the top.
   const centerEmpty = found.length === 0 && !q;
   const largeTitle = Platform.OS === "ios" ? 52 : 0;
@@ -305,118 +318,121 @@ export default function HomeScreen() {
     </View>
   );
 
+  const renderRow = ({ item }: { item: Row }) => {
+    if (item === "summary") return summary;
+    return renderSong(item);
+  };
+
   return (
     <>
       <GestureDetector gesture={swipe}>
         <View style={styles.root}>
-          <FlatList
-            ref={listRef}
-            scrollToOverflowEnabled
-            scrollEventThrottle={16}
-            onScroll={(e) => {
-              const { y } = e.nativeEvent.contentOffset;
-              scrollY.current = y;
-              // Offsets are rounded to pixels, so allow a point of slack.
-              setPinned(y >= pinnedOffset - 1);
-            }}
-            style={{ backgroundColor: c.bg }}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            data={rows}
-            keyExtractor={(row) =>
-              typeof row === "string" ? row : String(row.id)
-            }
-            contentContainerStyle={[
-              styles.list,
-              {
-                paddingLeft: leftPad,
-                paddingRight: rightPad,
-                minHeight,
-                paddingBottom:
-                  Platform.OS === "ios"
-                    ? centerEmpty
-                      ? 0
-                      : Math.max(88, insets.bottom + 72)
-                    : Math.max(24, insets.bottom + 16),
-              },
-            ]}
-            ItemSeparatorComponent={Separator}
-            ListHeaderComponent={
-              // The strip starts where this header ends.
-              <View
-                onLayout={(e) =>
-                  setStripY(
-                    styles.list.paddingTop + e.nativeEvent.layout.height,
-                  )
-                }
-              >
-                {!q && spotlightSong && (
-                  <SpotlightCard
-                    song={spotlightSong}
-                    isResume={isResume}
-                    titleLines={titleLines}
-                    c={c}
-                    onOpen={() => openSong(spotlightSong.id)}
-                    onShuffle={handleShuffle}
-                  />
-                )}
-              </View>
-            }
-            ListFooterComponentStyle={centerEmpty && styles.emptyCentered}
-            ListFooterComponent={
-              found.length > 0 ? undefined : (
-                <Animated.View style={[styles.empty, slideStyle]}>
-                  <Text style={[styles.emptyTitle, { color: c.text }]}>
-                    {filter === "saved" && !q
-                      ? "No saved songs yet"
-                      : "No songs found"}
-                  </Text>
-                  <Text style={[styles.emptyBody, { color: c.muted }]}>
-                    {filter === "saved" && !q
-                      ? "Tap the star inside any song to keep your favorites handy here."
-                      : q && matches.length > 0
-                        ? `No matches in “${FILTER_LABEL[filter]}”, but ${matches.length} match across all songs.`
-                        : q
-                          ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
-                          : "Try switching to another filter above."}
-                  </Text>
-                  {filter !== "all" &&
-                    (q ? matches.length > 0 : filter === "saved") && (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => changeFilter(q ? "all" : "ready")}
-                        style={[
-                          styles.emptyBtn,
-                          { backgroundColor: c.accentSoft },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.emptyBtnText, { color: c.accent }]}
-                        >
-                          {q
-                            ? `Show all ${matches.length} matches`
-                            : "Browse Ready in C"}
-                        </Text>
-                      </Pressable>
+          <StickyFrom value={stripY}>
+            <LegendList
+              ref={listRef}
+              scrollToOverflowEnabled
+              onScroll={(e) => {
+                const { y } = e.nativeEvent.contentOffset;
+                scrollY.current = y;
+                // Offsets are rounded to pixels, so allow a point of slack.
+                setPinned(y >= pinnedOffset - 1);
+              }}
+              style={{ backgroundColor: c.bg }}
+              contentInsetAdjustmentBehavior="automatic"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              data={rows}
+              keyExtractor={(row) =>
+                typeof row === "string" ? row : String(row.id)
+              }
+              contentContainerStyle={[
+                styles.list,
+                {
+                  paddingLeft: leftPad,
+                  paddingRight: rightPad,
+                  minHeight,
+                  paddingBottom:
+                    Platform.OS === "ios"
+                      ? centerEmpty
+                        ? 0
+                        : Math.max(88, insets.bottom + 72)
+                      : Math.max(24, insets.bottom + 16),
+                },
+              ]}
+              ItemSeparatorComponent={Separator}
+              ListHeaderComponent={
+                <>
+                  {/* The strip starts where this view ends. */}
+                  <View
+                    onLayout={(e) =>
+                      setStripY(
+                        styles.list.paddingTop + e.nativeEvent.layout.height,
+                      )
+                    }
+                  >
+                    {!q && spotlightSong && (
+                      <SpotlightCard
+                        song={spotlightSong}
+                        isResume={isResume}
+                        titleLines={titleLines}
+                        c={c}
+                        onOpen={() => openSong(spotlightSong.id)}
+                        onShuffle={handleShuffle}
+                      />
                     )}
-                </Animated.View>
-              )
-            }
-            renderItem={({ item }) => {
-              if (item === "tabs") return tabStrip;
-              if (item === "summary") return summary;
-              return renderSong(item);
-            }}
-            stickyHeaderIndices={STICKY_INDICES}
-            StickyHeaderComponent={StickyHeader}
-            onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
-            initialNumToRender={12}
-            maxToRenderPerBatch={8}
-            windowSize={5}
-            // Clipping goes by layout position, so it would drop the pinned tab strip.
-            removeClippedSubviews={false}
-          />
+                  </View>
+                  {tabStrip}
+                </>
+              }
+              ListFooterComponentStyle={centerEmpty && styles.emptyCentered}
+              ListFooterComponent={
+                found.length > 0 ? undefined : (
+                  <Animated.View style={[styles.empty, slideStyle]}>
+                    <Text style={[styles.emptyTitle, { color: c.text }]}>
+                      {filter === "saved" && !q
+                        ? "No saved songs yet"
+                        : "No songs found"}
+                    </Text>
+                    <Text style={[styles.emptyBody, { color: c.muted }]}>
+                      {filter === "saved" && !q
+                        ? "Tap the star inside any song to keep your favorites handy here."
+                        : q && matches.length > 0
+                          ? `No matches in “${FILTER_LABEL[filter]}”, but ${matches.length} match across all songs.`
+                          : q
+                            ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
+                            : "Try switching to another filter above."}
+                    </Text>
+                    {filter !== "all" &&
+                      (q ? matches.length > 0 : filter === "saved") && (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => changeFilter(q ? "all" : "ready")}
+                          style={[
+                            styles.emptyBtn,
+                            { backgroundColor: c.accentSoft },
+                          ]}
+                        >
+                          <Text
+                            style={[styles.emptyBtnText, { color: c.accent }]}
+                          >
+                            {q
+                              ? `Show all ${matches.length} matches`
+                              : "Browse Ready in C"}
+                          </Text>
+                        </Pressable>
+                      )}
+                  </Animated.View>
+                )
+              }
+              renderItem={renderRow}
+              // Rows are only drawn again when their data or this changes.
+              extraData={renderRow}
+              getItemType={(row) => (typeof row === "string" ? row : "song")}
+              recycleItems
+              renderScrollComponent={renderScroll}
+              onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
+            />
+          </StickyFrom>
         </View>
       </GestureDetector>
 
