@@ -478,8 +478,8 @@ function SpotlightCard({
           styles.spotlightTop,
           {
             opacity: pressed ? 0.85 : 1,
-            transform:
-              pressed && !reduceMotion ? [{ scale: 0.99 }] : undefined,
+            // Always an array: React Native crashes in development when a transform is removed.
+            transform: [{ scale: pressed && !reduceMotion ? 0.99 : 1 }],
           },
         ]}
       >
