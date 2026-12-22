@@ -8,6 +8,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -19,6 +20,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,8 +31,8 @@ import {
   type FilterKey,
   type Song,
   byId,
-  getHaystack,
   needs,
+  searchSongs,
   songs,
   statusOf,
   subtitleOf,
@@ -133,6 +135,8 @@ export default function HomeScreen() {
   const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  // Two lines cut titles off at the accessibility text sizes.
+  const titleLines = useWindowDimensions().fontScale > 1.4 ? undefined : 2;
   const { favorites, lastSongId } = useLibraryState();
 
   const [query, setQuery] = useState("");
@@ -216,22 +220,31 @@ export default function HomeScreen() {
     [favSet],
   );
 
-  const found = useMemo(() => {
-    const index = q ? getHaystack() : null;
-    return songs.filter(
-      (s, i) => matchesFilter(s, filter) && (!index || index[i].includes(q)),
-    );
-  }, [filter, q, matchesFilter]);
+  const matches = useMemo(() => (q ? searchSongs(q) : songs), [q]);
+  const found = useMemo(
+    () => matches.filter((s) => matchesFilter(s, filter)),
+    [matches, filter, matchesFilter],
+  );
+  const matchSummary = `${found.length} match${found.length === 1 ? "" : "es"} in ${FILTER_LABEL[filter]}`;
 
-  const totalMatchesAll = useMemo(() => {
-    if (!q) return songs.length;
-    const index = getHaystack();
-    let n = 0;
-    for (let i = 0; i < songs.length; i++) {
-      if (index[i].includes(q)) n++;
-    }
-    return n;
-  }, [q]);
+  const topInset = insets.top;
+  const listRef = useRef<FlatList<Song>>(null);
+  useEffect(() => {
+    if (!q) return;
+    // iOS adds the top inset outside the content, so its top is a negative offset.
+    const offset = Platform.OS === "ios" ? -topInset : 0;
+    listRef.current?.scrollToOffset({ offset, animated: false });
+  }, [q, topInset]);
+
+  // accessibilityLiveRegion is Android only. The delay waits for a pause in typing.
+  useEffect(() => {
+    if (!q || Platform.OS !== "ios") return;
+    const timer = setTimeout(
+      () => AccessibilityInfo.announceForAccessibility(matchSummary),
+      700,
+    );
+    return () => clearTimeout(timer);
+  }, [q, matchSummary]);
 
   const lastSong = useMemo(
     () => (lastSongId !== null ? byId(lastSongId) : undefined),
@@ -262,9 +275,15 @@ export default function HomeScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: Song }) => (
-      <SongRow song={item} saved={favSet.has(item.id)} c={c} onSelect={openSong} />
+      <SongRow
+        song={item}
+        saved={favSet.has(item.id)}
+        titleLines={titleLines}
+        c={c}
+        onSelect={openSong}
+      />
     ),
-    [favSet, c, openSong],
+    [favSet, titleLines, c, openSong],
   );
 
   // Only status filters carry a dot; "all" and "saved" have none.
@@ -280,6 +299,8 @@ export default function HomeScreen() {
   return (
     <>
       <FlatList
+        ref={listRef}
+        scrollToOverflowEnabled
         style={{ backgroundColor: c.bg }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -297,6 +318,7 @@ export default function HomeScreen() {
               <SpotlightCard
                 song={spotlightSong}
                 isResume={isResume}
+                titleLines={titleLines}
                 reduceMotion={reduceMotion}
                 c={c}
                 onOpen={() => openSong(spotlightSong.id)}
@@ -307,6 +329,7 @@ export default function HomeScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.filterStrip}
               contentContainerStyle={styles.filters}
             >
               {FILTER_ORDER.map((f) => {
@@ -362,18 +385,16 @@ export default function HomeScreen() {
                 accessibilityLiveRegion="polite"
                 style={[styles.helperText, { color: c.muted }]}
               >
-                {q
-                  ? `${found.length} match${found.length === 1 ? "" : "es"} in ${FILTER_LABEL[filter]}`
-                  : FILTER_HELPER[filter]}
+                {q ? matchSummary : FILTER_HELPER[filter]}
               </Text>
-              {q && filter !== "all" && totalMatchesAll > found.length && (
+              {q && filter !== "all" && matches.length > found.length && (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setFilter("all")}
                   hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
                 >
                   <Text style={[styles.linkAction, { color: c.accent }]}>
-                    See all {totalMatchesAll}
+                    See all {matches.length}
                   </Text>
                 </Pressable>
               )}
@@ -395,14 +416,14 @@ export default function HomeScreen() {
             <Text style={[styles.emptyBody, { color: c.muted }]}>
               {filter === "saved" && !q
                 ? "Tap the star inside any song to keep your favorites handy here."
-                : q && totalMatchesAll > 0
-                  ? `No matches in “${FILTER_LABEL[filter]}”, but ${totalMatchesAll} match across all songs.`
+                : q && matches.length > 0
+                  ? `No matches in “${FILTER_LABEL[filter]}”, but ${matches.length} match across all songs.`
                   : q
                     ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
                     : "Try switching to another filter above."}
             </Text>
             {filter !== "all" &&
-              (q ? totalMatchesAll > 0 : filter === "saved") && (
+              (q ? matches.length > 0 : filter === "saved") && (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setFilter(q ? "all" : "ready")}
@@ -410,7 +431,7 @@ export default function HomeScreen() {
                 >
                   <Text style={[styles.emptyBtnText, { color: c.accent }]}>
                     {q
-                      ? `Show all ${totalMatchesAll} matches`
+                      ? `Show all ${matches.length} matches`
                       : "Browse Ready in C"}
                   </Text>
                 </Pressable>
@@ -436,6 +457,7 @@ export default function HomeScreen() {
 function SpotlightCard({
   song,
   isResume,
+  titleLines,
   reduceMotion,
   c,
   onOpen,
@@ -443,6 +465,7 @@ function SpotlightCard({
 }: {
   song: Song;
   isResume: boolean;
+  titleLines: number | undefined;
   reduceMotion: boolean;
   c: Palette;
   onOpen: () => void;
@@ -486,7 +509,9 @@ function SpotlightCard({
         <View style={styles.spotlightCopy}>
           <Text
             style={[styles.spotlightTitle, { color: c.text }]}
-            numberOfLines={2}
+            // Any larger and long words split mid-word.
+            maxFontSizeMultiplier={2}
+            numberOfLines={titleLines}
           >
             {song.title}
           </Text>
@@ -503,9 +528,11 @@ function SpotlightCard({
       </Pressable>
 
       <View style={[styles.spotlightFooter, { borderTopColor: c.border }]}>
+        {/* Hidden from screen readers: the button above does and says the same. */}
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Open tabs for ${song.title}`}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           onPress={onOpen}
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
           style={({ pressed }) => [
@@ -524,7 +551,7 @@ function SpotlightCard({
         {onShuffle && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Pick another song"
+            accessibilityLabel="Shuffle, pick another song"
             hitSlop={12}
             onPress={onShuffle}
             style={({ pressed }) => [
@@ -543,11 +570,13 @@ function SpotlightCard({
 const SongRow = memo(function SongRow({
   song,
   saved,
+  titleLines,
   c,
   onSelect,
 }: {
   song: Song;
   saved: boolean;
+  titleLines: number | undefined;
   c: Palette;
   onSelect: (id: number) => void;
 }) {
@@ -584,7 +613,7 @@ const SongRow = memo(function SongRow({
       <View style={[styles.rowDot, { backgroundColor: tone }]} />
 
       <View style={styles.rowBody}>
-        <Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
+        <Text style={[styles.title, { color: c.text }]} numberOfLines={titleLines}>
           {song.title}
         </Text>
         {!!sub && (
@@ -684,11 +713,15 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
   },
   spotlightMeta: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    flexShrink: 1,
     alignItems: "center",
     gap: 6,
   },
@@ -713,9 +746,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
+  // Cancels the list's side padding, so chips scroll to the screen edge.
+  filterStrip: {
+    marginHorizontal: -16,
+  },
   filters: {
     flexDirection: "row",
     gap: 8,
+    paddingHorizontal: 16,
     paddingVertical: 2,
   },
   chip: {
@@ -762,7 +800,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 68,
+    minHeight: 56,
     borderRadius: 15,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,

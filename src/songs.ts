@@ -132,13 +132,31 @@ export type FilterKey = keyof typeof FILTERS | "saved";
 // Lazily computed search index covering titles, credits, and lyrics so startup
 // avoids concatenating and lowercasing all 965 songs before the first frame.
 let haystackCache: string[] | null = null;
-export function getHaystack(): string[] {
+function getHaystack(): string[] {
   if (!haystackCache) {
     haystackCache = songs.map((s) =>
       (s.title + "\n" + s.lines.map((l) => l.text).join("\n")).toLowerCase(),
     );
   }
   return haystackCache;
+}
+
+/**
+ * Songs matching a search. Titles match on every query word in any order and come first;
+ * lyrics and credits need the exact phrase, or common words would match hundreds of songs.
+ */
+export function searchSongs(query: string): Song[] {
+  const phrase = query.trim().toLowerCase();
+  const words = phrase.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
+  const index = getHaystack();
+  const inTitle: Song[] = [];
+  const elsewhere: Song[] = [];
+  songs.forEach((s, i) => {
+    const title = s.title.toLowerCase();
+    if (words.length > 0 && words.every((w) => title.includes(w))) inTitle.push(s);
+    else if (index[i].includes(phrase)) elsewhere.push(s);
+  });
+  return [...inTitle, ...elsewhere];
 }
 
 /** One-line "what you must do before playing this" (used for accessibility & summaries). */

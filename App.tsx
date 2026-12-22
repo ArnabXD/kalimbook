@@ -18,12 +18,13 @@ const RootStack = createNativeStackNavigator({
   screens: {
     Songs: {
       screen: HomeScreen,
-      options: {
+      options: ({ theme }) => ({
         title: "Kalimba",
         headerLargeTitle: true,
         headerLargeTitleShadowVisible: false,
         headerShadowVisible: false,
         headerLargeTitleStyle: {
+          color: theme.colors.text,
           fontFamily: FONTS.serif,
           fontWeight: "700",
         },
@@ -31,7 +32,7 @@ const RootStack = createNativeStackNavigator({
           fontFamily: FONTS.serif,
           fontWeight: "700",
         },
-      },
+      }),
     },
     Song: {
       screen: SongScreen,
