@@ -1,5 +1,5 @@
 import { useKeepAwake } from "expo-keep-awake";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import {
   AccessibilityInfo,
   AppState,
@@ -9,12 +9,14 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { AudioManager, AudioRecorder } from "react-native-audio-api";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { detectPitch, loudness, nearestNote, trackNote } from "../pitch";
 import { tineFor } from "../songs";
-import { FONTS, usePalette } from "../theme";
+import { FONTS, type Palette, usePalette } from "../theme";
 
 const IN_TUNE_CENTS = 5;
 
@@ -28,13 +30,16 @@ const TINES = Array.from({ length: 36 }, (_, i) => {
   return { name, octave, freq, label: tineFor(name, octave) };
 }).filter((t) => t.label !== undefined);
 
+const sayNote = (name: string, octave: number) =>
+  `${name.replace("♯", " sharp")} ${octave}`;
+
 const sayTine = (label: string) =>
   label.includes("\u0323")
     ? `low ${label[0]}`
     : `${label[0]}${" dot".repeat(label.length - 1)}`;
 
 type Reading = { freq: number; live: boolean };
-type Problem = "denied" | { message: string };
+type Problem = "denied" | "failed";
 
 // Shared by every visit to the screen, so a quick reopen starts only after the last visit has stopped.
 let queue: Promise<void> = Promise.resolve();
@@ -89,7 +94,8 @@ function listen(
         if (started && !(wanted && recorder.isRecording())) await stop();
         if (wanted && !started) await start();
       } catch (e) {
-        onProblem({ message: e instanceof Error ? e.message : String(e) });
+        console.warn("Tuner failed", e);
+        onProblem("failed");
         if (started) await stop().catch(() => {});
       }
     });
@@ -107,9 +113,97 @@ function listen(
   };
 }
 
+/** Separate from the screen so a reading, about 8 a second, does not redraw every tine. */
+const TinePicker = memo(function TinePicker({
+  c,
+  picked,
+  onPick,
+}: {
+  c: Palette;
+  picked: string | null;
+  onPick: (label: string | null) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[
+        styles.picker,
+        {
+          borderTopColor: c.border,
+          paddingBottom: Math.max(insets.bottom, 12),
+        },
+      ]}
+    >
+      <Text
+        maxFontSizeMultiplier={1.5}
+        style={[styles.pickerTitle, { color: c.muted }]}
+      >
+        Which tine are you tuning?
+      </Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.chips,
+          {
+            paddingLeft: Math.max(insets.left, 24),
+            paddingRight: Math.max(insets.right, 24),
+          },
+        ]}
+      >
+        {[null, ...TINES].map((t) => {
+          const label = t?.label ?? null;
+          const on = label === picked;
+          const color = on ? c.onAccent : c.text;
+          return (
+            <Pressable
+              key={label ?? "any"}
+              accessibilityRole="button"
+              accessibilityLabel={
+                t && label
+                  ? `Tine ${sayTine(label)}, ${sayNote(t.name, t.octave)}`
+                  : "Any tine"
+              }
+              accessibilityState={{ selected: on }}
+              onPress={() => onPick(label)}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  backgroundColor: on ? c.accent : c.card,
+                  borderColor: on ? c.accent : c.border,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={[styles.chipLabel, { color }]}
+              >
+                {label ?? "Any"}
+              </Text>
+              {t && (
+                <Text
+                  maxFontSizeMultiplier={1.5}
+                  style={[styles.chipNote, { color }]}
+                >
+                  {t.name}
+                  {t.octave}
+                </Text>
+              )}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+});
+
 export default function TunerScreen() {
   useKeepAwake();
   const c = usePalette();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const wide = width > height;
   const [reading, setReading] = useState<Reading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -120,7 +214,7 @@ export default function TunerScreen() {
     const track = trackNote();
     return listen((freq, level) => {
       const settled = track(freq, level);
-      // Keep the last note on screen, dimmed, once the tine fades.
+      // Keep the last note on screen, marked as such, once the tine fades.
       setReading((last) =>
         settled !== null
           ? { freq: settled, live: true }
@@ -130,6 +224,11 @@ export default function TunerScreen() {
       );
     }, setProblem);
   }, [attempt]);
+
+  const pick = useCallback((label: string | null) => {
+    setPicked(label);
+    setReading(null);
+  }, []);
 
   const target = TINES.find((t) => t.label === picked);
   const heard = reading ? nearestNote(reading.freq) : null;
@@ -146,11 +245,14 @@ export default function TunerScreen() {
     ? "Hold the phone close and let the tine ring."
     : "Pluck one tine, or choose the one you are tuning below.";
   let tone = c.muted;
+  let tap = "";
+  // The bar only means something against a tine the note could belong to.
+  let comparable = false;
   if (heard && shown) {
     detail =
       cents === 0
         ? `Exactly ${shown.name}`
-        : `${Math.abs(cents)} cents ${cents > 0 ? "above" : "below"} ${shown.name}`;
+        : `${Math.abs(cents)} ${Math.abs(cents) === 1 ? "cent" : "cents"} ${cents > 0 ? "above" : "below"} ${shown.name}`;
     if (target && Math.abs(cents) > OTHER_TINE_CENTS) {
       verdict = `Heard ${heard.name}${heard.octave}`;
       detail = "";
@@ -167,23 +269,32 @@ export default function TunerScreen() {
       verdict = "In tune";
       hint = "Leave this tine as it is.";
       tone = c.ok;
+      comparable = true;
     } else if (cents > 0) {
       verdict = "Too high";
       hint =
         "↓ Gently tap the top end of the tine down, towards you, to make it longer.";
       tone = c.accent;
+      tap = ", tap the tine down";
+      comparable = true;
     } else {
       verdict = "Too low";
       hint =
         "↑ Gently tap the playing tip of the tine up, towards the bridge, to make it shorter.";
       tone = c.accent;
+      tap = ", tap the tine up";
+      comparable = true;
     }
   }
 
-  const spoken =
-    shown && reading?.live
-      ? `${shown.name.replace("♯", " sharp")} ${shown.octave}${tine ? `, tab ${sayTine(tine)}` : ""}, ${verdict}`
-      : "";
+  if (reading && !reading.live) {
+    detail = detail ? `${detail} · last note` : "Last note";
+  }
+
+  const spokenNote = shown
+    ? `${sayNote(shown.name, shown.octave)}${tine ? `, tab ${sayTine(tine)}` : ""}`
+    : "No note yet";
+  const spoken = reading?.live ? `${spokenNote}, ${verdict}${tap}` : "";
 
   // Speaks only when the note or its state changes, not on every reading.
   useEffect(() => {
@@ -203,7 +314,7 @@ export default function TunerScreen() {
         <Text style={[styles.hint, { color: c.muted }]}>
           {denied
             ? "Allow microphone access in Settings so the tuner can hear your kalimba."
-            : problem.message}
+            : "Another app may be using the microphone. Close it, then try again."}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -229,110 +340,122 @@ export default function TunerScreen() {
   }
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-    >
-      <View
-        accessible
-        accessibilityLabel={spoken || verdict}
-        style={[styles.meter, { opacity: reading && !reading.live ? 0.45 : 1 }]}
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          wide && styles.contentWide,
+          {
+            paddingLeft: Math.max(insets.left, 24),
+            paddingRight: Math.max(insets.right, 24),
+          },
+        ]}
       >
-        <Text
-          allowFontScaling={false}
-          style={[styles.note, { color: shown ? c.text : c.subtle }]}
+        <View
+          accessible
+          accessibilityLabel={spokenNote}
+          style={[styles.meter, wide && styles.column]}
         >
-          {shown ? shown.name : "–"}
-          {shown && <Text style={styles.octave}>{shown.octave}</Text>}
-        </Text>
-        <Text style={[styles.tine, { color: c.accent }]}>{tine ?? " "}</Text>
+          <Text
+            allowFontScaling={false}
+            style={[
+              styles.note,
+              wide && styles.noteWide,
+              { color: reading?.live ? c.text : c.muted },
+            ]}
+          >
+            {shown ? shown.name : "–"}
+            {shown && (
+              <Text style={wide ? styles.octaveWide : styles.octave}>
+                {shown.octave}
+              </Text>
+            )}
+          </Text>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={[styles.tine, { color: c.accent }]}
+          >
+            {tine ?? " "}
+          </Text>
 
-        <View style={[styles.bar, { backgroundColor: c.well }]}>
-          <View style={[styles.center, { backgroundColor: c.borderStrong }]} />
-          {reading && (
-            <View
-              style={[
-                styles.marker,
-                {
-                  backgroundColor: tone,
-                  // The bar spans a semitone either way.
-                  left: `${50 + Math.max(-100, Math.min(100, cents)) / 2}%`,
-                },
-              ]}
-            />
-          )}
-        </View>
-        <View style={styles.scale}>
-          <Text style={[styles.scaleText, { color: c.muted }]}>Too low</Text>
-          <Text style={[styles.scaleText, { color: c.muted }]}>Too high</Text>
-        </View>
-
-        <Text style={[styles.state, { color: tone }]}>{verdict}</Text>
-        <Text style={[styles.detail, { color: c.muted }]}>{detail || " "}</Text>
-      </View>
-      <Text style={[styles.hint, { color: c.text }]}>{hint}</Text>
-
-      <View style={styles.picker}>
-        <Text style={[styles.pickerTitle, { color: c.muted }]}>
-          Which tine are you tuning?
-        </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-        >
-          {[null, ...TINES].map((t) => {
-            const label = t?.label ?? null;
-            const on = label === picked;
-            const color = on ? c.onAccent : c.text;
-            return (
-              <Pressable
-                key={label ?? "any"}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  t && label
-                    ? `Tine ${sayTine(label)}, ${t.name} ${t.octave}`
-                    : "Any tine"
-                }
-                accessibilityState={{ selected: on }}
-                onPress={() => {
-                  setPicked(label);
-                  setReading(null);
-                }}
-                style={({ pressed }) => [
-                  styles.chip,
+          <View style={[styles.bar, { backgroundColor: c.well }]}>
+            <View style={[styles.center, { backgroundColor: c.muted }]} />
+            {comparable && (
+              <View
+                style={[
+                  styles.marker,
                   {
-                    backgroundColor: on ? c.accent : c.card,
-                    borderColor: on ? c.accent : c.border,
-                    opacity: pressed ? 0.8 : 1,
+                    backgroundColor: tone,
+                    // The bar spans a semitone either way.
+                    left: `${50 + Math.max(-100, Math.min(100, cents)) / 2}%`,
                   },
                 ]}
-              >
-                <Text style={[styles.chipLabel, { color }]}>
-                  {label ?? "Any"}
-                </Text>
-                {t && (
-                  <Text style={[styles.chipNote, { color }]}>
-                    {t.name}
-                    {t.octave}
-                  </Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    </ScrollView>
+              />
+            )}
+          </View>
+          <View style={styles.scale}>
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={[styles.scaleText, { color: c.muted }]}
+            >
+              Too low
+            </Text>
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={[styles.scaleText, { color: c.muted }]}
+            >
+              Too high
+            </Text>
+          </View>
+        </View>
+
+        <View
+          accessible
+          accessibilityLabel={[verdict, detail, hint.replace(/^[↑↓] /, "")]
+            .filter(Boolean)
+            .join(". ")
+            .replaceAll("♯", " sharp")}
+          style={[styles.advice, wide && styles.column]}
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={[styles.state, { color: tone }]}
+          >
+            {verdict}
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={[styles.detail, { color: c.muted }]}
+          >
+            {detail || " "}
+          </Text>
+          <Text style={[styles.hint, { color: c.text }]}>{hint}</Text>
+        </View>
+      </ScrollView>
+      <TinePicker c={c} picked={picked} onPick={pick} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 16,
     padding: 24,
+  },
+  contentWide: {
+    flexDirection: "row",
+    gap: 32,
+    paddingVertical: 8,
+  },
+  column: {
+    flex: 1,
   },
   meter: {
     width: "100%",
@@ -345,8 +468,15 @@ const styles = StyleSheet.create({
     lineHeight: 132,
     fontWeight: "700",
   },
+  noteWide: {
+    fontSize: 64,
+    lineHeight: 76,
+  },
   octave: {
     fontSize: 40,
+  },
+  octaveWide: {
+    fontSize: 24,
   },
   tine: {
     fontFamily: FONTS.mono,
@@ -388,21 +518,24 @@ const styles = StyleSheet.create({
   state: {
     fontSize: 22,
     fontWeight: "700",
-    marginTop: 8,
     textAlign: "center",
+  },
+  advice: {
+    width: "100%",
+    maxWidth: 420,
+    alignItems: "center",
   },
   detail: {
     fontSize: 15,
     fontVariant: ["tabular-nums"],
     marginTop: 2,
+    marginBottom: 12,
     textAlign: "center",
   },
   picker: {
-    // Chips scroll edge to edge, past the padding of the content.
-    alignSelf: "stretch",
-    marginHorizontal: -24,
-    marginTop: 16,
-    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    gap: 8,
   },
   pickerTitle: {
     fontSize: 13,
@@ -410,7 +543,6 @@ const styles = StyleSheet.create({
   },
   chips: {
     gap: 8,
-    paddingHorizontal: 24,
   },
   chip: {
     minWidth: 52,
