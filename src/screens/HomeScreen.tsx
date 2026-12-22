@@ -12,6 +12,7 @@ import {
 import {
   AccessibilityInfo,
   Animated,
+  FlatList,
   Platform,
   Pressable,
   StyleSheet,
@@ -19,7 +20,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { GestureDetector, FlatList } from "react-native-gesture-handler";
+import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
