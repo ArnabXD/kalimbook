@@ -61,6 +61,53 @@ export function detectPitch(
   return null;
 }
 
+/** Loudness (RMS) of a mic buffer. */
+export function loudness(samples: Float32Array): number {
+  let energy = 0;
+  for (const s of samples) energy += s * s;
+  return Math.sqrt(energy / samples.length);
+}
+
+const PLUCK_RISE = 1.5;
+const PLUCK_READINGS = 6;
+const SAME_NOTE_CENTS = 50;
+
+const sameNote = (a: number, b: number) =>
+  Math.abs(1200 * Math.log2(a / b)) < SAME_NOTE_CENTS;
+
+/**
+ * Follows one plucked note through a stream of readings and drops the rest.
+ * A fading tine cannot change note, so a different pitch counts only just after a jump in loudness;
+ * otherwise it is room noise showing through. Each reading is held until the next one agrees,
+ * because a muted tine cuts its last reading short, which skews it.
+ */
+export function trackNote() {
+  let note: number | null = null;
+  let previous: number | null = null;
+  let lastLevel = Infinity;
+  // Readings left in which a new note may start. Open at first, for a tine that is already ringing.
+  let open = PLUCK_READINGS;
+
+  return (freq: number | null, level: number): number | null => {
+    open = level > lastLevel * PLUCK_RISE ? PLUCK_READINGS : open - 1;
+    lastLevel = level;
+
+    const allowed =
+      freq !== null && (open > 0 || (note !== null && sameNote(freq, note)));
+    const settled =
+      allowed && previous !== null && sameNote(freq, previous)
+        ? previous
+        : null;
+    previous = allowed ? freq : null;
+    if (settled !== null) {
+      // Once a new note has settled, only another pluck can change it.
+      if (note === null || !sameNote(settled, note)) open = 0;
+      note = settled;
+    }
+    return settled;
+  };
+}
+
 /** Nearest equal-tempered note (A4 = 440 Hz) and how far off it is, in cents. */
 export function nearestNote(freq: number) {
   const exact = 69 + 12 * Math.log2(freq / 440);

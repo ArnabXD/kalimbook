@@ -44,11 +44,17 @@ export function tineLetter(label: string): string {
   return TINE_LETTER[label[0]] ?? "";
 }
 
-/** The standard C tine that plays this note ("C", 5 is "1°"), if there is one. */
-export const tineFor = (name: string, octave: number) =>
-  KALIMBA_TINES.find(
-    (label) => tineLetter(label) === name && label.length - 1 === octave - 4,
-  );
+/** The four extra low tines of a 21-key kalimba, with the dot below as printed on the keys. */
+const LOW_TINES = ["4\u0323", "5\u0323", "6\u0323", "7\u0323"];
+
+/** The C kalimba tine that plays this note ("C", 5 is "1°"), if there is one. */
+export const tineFor = (name: string, octave: number): string | undefined =>
+  octave === 3
+    ? LOW_TINES.find((label) => tineLetter(label) === name)
+    : KALIMBA_TINES.find(
+        (label) =>
+          tineLetter(label) === name && label.length - 1 === octave - 4,
+      );
 
 /** Normalized relative height (0..1) so center tines are tallest in a V shape. */
 export function tineHeight(index: number): number {
