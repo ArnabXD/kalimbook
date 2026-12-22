@@ -1,5 +1,5 @@
 import Storage from "expo-sqlite/kv-store";
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 
 const KEYS = {
   favorites: "kalimba:favorites",
@@ -52,7 +52,10 @@ export function getLastSongId(): number | null {
 }
 
 export function setLastSongId(id: number): void {
-  writeSync(KEYS.lastSongId, String(id));
+  // Async: this runs while the song screen is opening, and a disk write would block it.
+  Storage.setItem(KEYS.lastSongId, String(id)).catch(() => {
+    // Ignore storage failures, as in writeSync.
+  });
 }
 
 export function getNoteSizeIdx(fallback = 2, max = 5): number {
@@ -75,46 +78,52 @@ export function setNotesOnly(on: boolean): void {
   writeSync(KEYS.notesOnly, on ? "1" : "0");
 }
 
+type Library = { favorites: number[]; lastSongId: number | null };
+
+// Kept in memory so an update skips the disk reads and unchanged fields keep their identity.
+let library: Library | null = null;
+const getLibrary = () =>
+  (library ??= { favorites: getFavorites(), lastSongId: getLastSongId() });
+
 // Simple subscriber registry so HomeScreen and SongScreen stay in sync.
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((fn) => fn());
+function updateLibrary(patch: Partial<Library>): void {
+  library = { ...getLibrary(), ...patch };
+  listeners.forEach((fn) => fn());
+}
 
 export function toggleFavorite(id: number): boolean {
-  const current = getFavorites();
+  const current = getLibrary().favorites;
   const exists = current.includes(id);
   const next = exists ? current.filter((x) => x !== id) : [id, ...current];
   setFavorites(next);
-  notify();
+  updateLibrary({ favorites: next });
   return !exists;
 }
 
 export function recordLastSong(id: number): void {
   setLastSongId(id);
-  notify();
+  // Low priority: only the hidden Home screen shows it, and the song is still opening.
+  startTransition(() => updateLibrary({ lastSongId: id }));
 }
 
 export function useLibraryState() {
-  const [favorites, setFavState] = useState<number[]>(() => getFavorites());
-  const [lastSongId, setLastState] = useState<number | null>(() =>
-    getLastSongId(),
-  );
+  const [{ favorites, lastSongId }, setLibrary] = useState(getLibrary);
 
   useEffect(() => {
-    const sync = () => {
-      setFavState(getFavorites());
-      setLastState(getLastSongId());
-    };
+    const sync = () => setLibrary(getLibrary());
+    // Catches a change made between the first render and this effect.
+    sync();
     listeners.add(sync);
     return () => {
       listeners.delete(sync);
     };
   }, []);
 
-  const toggle = useCallback((id: number) => toggleFavorite(id), []);
   const isFavorite = useCallback(
     (id: number) => favorites.includes(id),
     [favorites],
   );
 
-  return { favorites, lastSongId, toggleFavorite: toggle, isFavorite };
+  return { favorites, lastSongId, toggleFavorite, isFavorite };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { keysUsedOf, searchSongs } from '../songs';
+import { keysUsedOf, noteRuns, searchSongs, songs, tokenizeNoteLine } from '../songs';
 
 const titles = (query: string) => searchSongs(query).map((s) => s.title);
 const TERA = 'Tera Ban Jaunga (Kabir Singh)';
@@ -25,4 +25,17 @@ test('keysUsedOf lists distinct tines from lowest to highest pitch', () => {
   const song = searchSongs('aaj biraj mein')[0];
   assert.ok(song);
   assert.deepEqual(keysUsedOf(song), ['3', '4', '5', '6', '7', '1°']);
+});
+
+test('noteRuns joins neighboring notes and never changes the text', () => {
+  assert.deepEqual(noteRuns('1 2° | 3 (x2)'), [
+    { type: 'note', value: '1 2° ' },
+    { type: 'bar', value: '| ' },
+    { type: 'note', value: '3 ' },
+    { type: 'repeat', value: '(x2)' },
+  ]);
+  for (const { text } of songs.flatMap((s) => s.lines)) {
+    const joined = noteRuns(text).map((t) => t.value).join('');
+    assert.equal(joined, tokenizeNoteLine(text).map((t) => t.value).join(''));
+  }
 });

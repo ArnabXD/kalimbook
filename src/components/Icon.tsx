@@ -24,7 +24,7 @@ const MATERIAL_ICON: Record<
   shuffle: "shuffle",
 };
 
-/** Renders an SF Symbol on iOS with a MaterialIcons fallback elsewhere. */
+/** Renders an SF Symbol on iOS and a MaterialIcons glyph elsewhere. */
 export function Icon({
   name,
   size,
@@ -34,16 +34,13 @@ export function Icon({
   size: number;
   color: string;
 }) {
-  return (
-    <SymbolView
-      name={name}
-      size={size}
-      tintColor={color}
-      fallback={
-        <MaterialIcons name={MATERIAL_ICON[name]} size={size} color={color} />
-      }
-    />
-  );
+  // SymbolView only draws its fallback here, after loading a font and re-rendering per icon.
+  if (Platform.OS !== "ios") {
+    return (
+      <MaterialIcons name={MATERIAL_ICON[name]} size={size} color={color} />
+    );
+  }
+  return <SymbolView name={name} size={size} tintColor={color} />;
 }
 
 /** Platform-appropriate navigation bar action button with a >=44pt hit area. */

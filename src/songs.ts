@@ -419,6 +419,26 @@ export function tokenizeNoteLine(line: string): NoteToken[] {
   return tokens;
 }
 
+/**
+ * Tokens for display: neighboring notes and the spaces after them share one token,
+ * because each token becomes a nested Text and a song has hundreds of notes.
+ */
+export function noteRuns(line: string): NoteToken[] {
+  const runs: NoteToken[] = [];
+  for (const { type, value } of tokenizeNoteLine(line)) {
+    const prev = runs[runs.length - 1];
+    const joins =
+      type === "note"
+        ? prev?.type === "note"
+        : type === "other" &&
+          !value.trim() &&
+          (prev?.type === "note" || prev?.type === "bar" || prev?.type === "hold");
+    if (joins) prev.value += value;
+    else runs.push({ type, value });
+  }
+  return runs;
+}
+
 /** Counts how many playable note lines appear in a song. */
 const noteCountCache = new Map<number, number>();
 export function phraseCountOf(s: Song): number {

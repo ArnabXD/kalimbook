@@ -4,6 +4,7 @@ import {
 } from "@react-navigation/native";
 import {
   type ComponentRef,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -156,6 +157,8 @@ export default function SongScreen({
     () => (song ? parseSongBlocks(song) : { credits: [], blocks: [] }),
     [song],
   );
+  // The first render draws only about a screenful so the song opens fast; the rest follows.
+  const blockCount = useDeferredValue(blocks.length, 10);
   const tuningChanges = useMemo(
     () => (song ? parseTuning(song.tuning) : []),
     [song],
@@ -367,7 +370,7 @@ export default function SongScreen({
 
         {/* Song Sections & Phrase Cards */}
         <View style={styles.sheet}>
-          {blocks.map((block, i) => {
+          {blocks.slice(0, blockCount).map((block, i) => {
             if (block.type === "heading") {
               return (
                 <View

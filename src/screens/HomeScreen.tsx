@@ -1,11 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
 import {
   memo,
+  startTransition,
   useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
 } from "react";
@@ -18,6 +20,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ViewStyle,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -234,55 +237,16 @@ export default function HomeScreen() {
                   },
                 ]}
               >
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={[
-                    styles.tabs,
-                    !wideColumn
-                      ? { paddingLeft: leftPad, paddingRight: rightPad }
-                      : styles.tabsWide,
-                  ]}
-                >
-                  {FILTER_ORDER.map((f) => {
-                    const on = f === filter;
-                    return (
-                      <Pressable
-                        key={f}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: on }}
-                        onPress={() => setFilter(f)}
-                        android_ripple={{ color: c.well }}
-                        style={({ pressed }) => [
-                          styles.tab,
-                          {
-                            opacity: pressed && Platform.OS === "ios" ? 0.7 : 1,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.tabText,
-                            {
-                              color: on ? c.accent : c.muted,
-                              fontWeight: on ? "700" : "600",
-                            },
-                          ]}
-                        >
-                          {FILTER_LABEL[f]}
-                        </Text>
-                        <View
-                          style={[
-                            styles.tabIndicator,
-                            {
-                              backgroundColor: on ? c.accent : "transparent",
-                            },
-                          ]}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
+                <FilterTabs
+                  filter={filter}
+                  onChange={setFilter}
+                  contentStyle={
+                    wideColumn
+                      ? styles.tabsWide
+                      : { paddingLeft: leftPad, paddingRight: rightPad }
+                  }
+                  c={c}
+                />
               </View>
 
               {(q || filter === "tuned") && (
@@ -347,7 +311,7 @@ export default function HomeScreen() {
         renderItem={renderItem}
         initialNumToRender={12}
         maxToRenderPerBatch={8}
-        windowSize={7}
+        windowSize={5}
         removeClippedSubviews
       />
 
@@ -357,6 +321,73 @@ export default function HomeScreen() {
         c={c}
       />
     </>
+  );
+}
+
+/** Marks the pressed tab at once; the list below follows as a transition. */
+function FilterTabs({
+  filter,
+  onChange,
+  contentStyle,
+  c,
+}: {
+  filter: FilterKey;
+  onChange: (f: FilterKey) => void;
+  contentStyle: ViewStyle;
+  c: Palette;
+}) {
+  const [shown, setShown] = useOptimistic(filter);
+  const select = (f: FilterKey) =>
+    startTransition(() => {
+      setShown(f);
+      onChange(f);
+    });
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={[styles.tabs, contentStyle]}
+    >
+      {FILTER_ORDER.map((f) => {
+        const on = f === shown;
+        return (
+          <Pressable
+            key={f}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => select(f)}
+            android_ripple={{ color: c.well }}
+            style={({ pressed }) => [
+              styles.tab,
+              {
+                opacity: pressed && Platform.OS === "ios" ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                {
+                  color: on ? c.accent : c.muted,
+                  fontWeight: on ? "700" : "600",
+                },
+              ]}
+            >
+              {FILTER_LABEL[f]}
+            </Text>
+            <View
+              style={[
+                styles.tabIndicator,
+                {
+                  backgroundColor: on ? c.accent : "transparent",
+                },
+              ]}
+            />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
