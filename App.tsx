@@ -23,6 +23,11 @@ const RootStack = createNativeStackNavigator({
         title: "Kalimba",
         headerLargeTitle: true,
         headerLargeTitleShadowVisible: false,
+        // iOS would blur and tint the bar, leaving a seam above the pinned tabs.
+        headerStyle: { backgroundColor: theme.colors.card },
+        // On iOS 26 a solid background hides the large title.
+        headerLargeStyle: { backgroundColor: "transparent" },
+        scrollEdgeEffects: { top: "hidden" },
         headerShadowVisible: false,
         headerLargeTitleStyle: {
           color: theme.colors.text,

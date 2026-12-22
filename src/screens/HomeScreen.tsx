@@ -12,7 +12,6 @@ import {
 import {
   AccessibilityInfo,
   Animated,
-  FlatList,
   Platform,
   Pressable,
   StyleSheet,
@@ -20,7 +19,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, FlatList } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -76,20 +75,16 @@ export default function HomeScreen() {
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const {
-    filter,
-    changeFilter,
-    position,
-    slideStyle,
-    swipe,
-    entered,
-  } = useFilterSwipe(width);
+  const { filter, changeFilter, position, slideStyle, swipe, entered } =
+    useFilterSwipe(width);
   const [guideOpen, setGuideOpen] = useState(false);
   const [pickIndex, setPickIndex] = useState(() =>
     Math.floor(Math.random() * readySongs.length),
   );
   // Set when Shuffle is pressed; stops mattering once lastSongId changes (a song was opened).
-  const [shuffledFrom, setShuffledFrom] = useState<{ id: number | null } | null>(null);
+  const [shuffledFrom, setShuffledFrom] = useState<{
+    id: number | null;
+  } | null>(null);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -255,6 +250,10 @@ export default function HomeScreen() {
       style={[
         styles.tabStripWrap,
         { backgroundColor: c.bg, borderBottomColor: c.border },
+        pinned && {
+          borderBottomColor: c.borderStrong,
+          boxShadow: `0 3px 8px ${c.shadow}24`,
+        },
         !wideColumn && {
           marginLeft: -leftPad,
           marginRight: -rightPad,
@@ -316,7 +315,9 @@ export default function HomeScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             data={rows}
-            keyExtractor={(row) => (typeof row === "string" ? row : String(row.id))}
+            keyExtractor={(row) =>
+              typeof row === "string" ? row : String(row.id)
+            }
             contentContainerStyle={[
               styles.list,
               {
@@ -336,7 +337,9 @@ export default function HomeScreen() {
               // The strip starts where this header ends.
               <View
                 onLayout={(e) =>
-                  setStripY(styles.list.paddingTop + e.nativeEvent.layout.height)
+                  setStripY(
+                    styles.list.paddingTop + e.nativeEvent.layout.height,
+                  )
                 }
               >
                 {!q && spotlightSong && (
@@ -374,9 +377,14 @@ export default function HomeScreen() {
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => changeFilter(q ? "all" : "ready")}
-                        style={[styles.emptyBtn, { backgroundColor: c.accentSoft }]}
+                        style={[
+                          styles.emptyBtn,
+                          { backgroundColor: c.accentSoft },
+                        ]}
                       >
-                        <Text style={[styles.emptyBtnText, { color: c.accent }]}>
+                        <Text
+                          style={[styles.emptyBtnText, { color: c.accent }]}
+                        >
                           {q
                             ? `Show all ${matches.length} matches`
                             : "Browse Ready in C"}
@@ -584,7 +592,10 @@ const SongRow = memo(function SongRow({
       ]}
     >
       <View style={[styles.rowBody, stacked && styles.rowBodyStacked]}>
-        <Text style={[styles.title, { color: c.text }]} numberOfLines={titleLines}>
+        <Text
+          style={[styles.title, { color: c.text }]}
+          numberOfLines={titleLines}
+        >
           {song.title}
         </Text>
         {(sub || keysText) && (
