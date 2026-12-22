@@ -1,8 +1,9 @@
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, Text, View } from "react-native";
 
+import { useLibraryState } from "../storage";
 import { FONTS, type Palette } from "../theme";
 import { KalimbaDiagram } from "./KalimbaDiagram";
+import { Sheet } from "./Sheet";
 
 type Props = {
   visible: boolean;
@@ -10,11 +11,19 @@ type Props = {
   c: Palette;
 };
 
-const SYMBOLS: { token: string; title: string; detail: string; tone?: "warn" | "accent" | "muted" }[] = [
+type SymbolRow = { token: string; title: string; detail: string; tone?: "warn" | "accent" | "muted" };
+
+const LOW_ROW: SymbolRow = {
+  token: "4\u0323 – 7\u0323",
+  title: "Low tines",
+  detail: "A dot below means one octave down. Songs use them when you tap Lower.",
+};
+
+const SYMBOLS: SymbolRow[] = [
   {
     token: "1 – 7",
     title: "Lower octave tines",
-    detail: "Center C4 is 1, alternating left (2, 4, 6) and right (3, 5, 7).",
+    detail: "1 is middle C, with 2, 4, 6 to its left and 3, 5, 7 to its right.",
   },
   {
     token: "1° – 7°",
@@ -48,151 +57,87 @@ const SYMBOLS: { token: string; title: string; detail: string; tone?: "warn" | "
 ];
 
 export function NotationGuideModal({ visible, onClose, c }: Props) {
+  const { keyCount } = useLibraryState();
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
-      <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
-        <View style={[styles.header, { borderBottomColor: c.border }]}>
-          <View style={styles.headerCopy}>
-            <Text style={[styles.title, { color: c.text }]}>
-              How to read tabs
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close guide"
-            onPress={onClose}
-            style={({ pressed }) => [
-              styles.doneBtn,
-              {
-                backgroundColor: pressed ? c.border : c.accentSoft,
-              },
-            ]}
-          >
-            <Text style={[styles.doneText, { color: c.accent }]}>Done</Text>
-          </Pressable>
-        </View>
+    <Sheet title="How to read tabs" visible={visible} onClose={onClose} c={c}>
+      <Text style={[styles.lead, { color: c.muted }]}>
+        Every song is mapped from Indian sargam notation onto a standard C
+        kalimba, retuning at most two tines by a half step.
+      </Text>
 
-        <ScrollView contentContainerStyle={styles.body}>
-          <Text style={[styles.lead, { color: c.muted }]}>
-            Every song is mapped from Indian sargam notation onto the 17 tines
-            of a standard C kalimba, retuning at most two tines by a half step.
-          </Text>
+      <KalimbaDiagram c={c} keyCount={keyCount} />
 
-          <KalimbaDiagram c={c} />
+      <Text style={[styles.sectionTitle, { color: c.text }]}>
+        Symbol key
+      </Text>
 
-          <Text style={[styles.sectionTitle, { color: c.text }]}>
-            Symbol key
-          </Text>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: c.card, borderColor: c.border },
+        ]}
+      >
+        {(keyCount === 21 ? [LOW_ROW, ...SYMBOLS] : SYMBOLS).map((item, idx) => {
+          const badgeBg =
+            item.tone === "warn"
+              ? c.warnSoft
+              : item.tone === "accent"
+                ? c.accentSoft
+                : c.well;
+          const badgeFg =
+            item.tone === "warn"
+              ? c.warn
+              : item.tone === "accent"
+                ? c.accent
+                : c.text;
+          return (
+            <View
+              key={item.token}
+              style={[
+                styles.row,
+                idx > 0 && {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: c.border,
+                },
+              ]}
+            >
+              <View style={[styles.tokenBox, { backgroundColor: badgeBg }]}>
+                <Text style={[styles.tokenText, { color: badgeFg }]}>
+                  {item.token}
+                </Text>
+              </View>
+              <View style={styles.rowCopy}>
+                <Text style={[styles.rowTitle, { color: c.text }]}>
+                  {item.title}
+                </Text>
+                <Text style={[styles.rowDetail, { color: c.muted }]}>
+                  {item.detail}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
 
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: c.card, borderColor: c.border },
-            ]}
-          >
-            {SYMBOLS.map((item, idx) => {
-              const badgeBg =
-                item.tone === "warn"
-                  ? c.warnSoft
-                  : item.tone === "accent"
-                    ? c.accentSoft
-                    : c.well;
-              const badgeFg =
-                item.tone === "warn"
-                  ? c.warn
-                  : item.tone === "accent"
-                    ? c.accent
-                    : c.text;
-              return (
-                <View
-                  key={item.token}
-                  style={[
-                    styles.row,
-                    idx > 0 && {
-                      borderTopWidth: StyleSheet.hairlineWidth,
-                      borderTopColor: c.border,
-                    },
-                  ]}
-                >
-                  <View style={[styles.tokenBox, { backgroundColor: badgeBg }]}>
-                    <Text style={[styles.tokenText, { color: badgeFg }]}>
-                      {item.token}
-                    </Text>
-                  </View>
-                  <View style={styles.rowCopy}>
-                    <Text style={[styles.rowTitle, { color: c.text }]}>
-                      {item.title}
-                    </Text>
-                    <Text style={[styles.rowDetail, { color: c.muted }]}>
-                      {item.detail}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-
-          <View
-            style={[
-              styles.tip,
-              { backgroundColor: c.okSoft, borderColor: c.border },
-            ]}
-          >
-            <Text style={[styles.tipTitle, { color: c.ok }]}>
-              Hands-free tip
-            </Text>
-            <Text style={[styles.tipText, { color: c.text }]}>
-              Inside any song, tap Auto-scroll in the bottom bar to gently glide
-              through the tabs while both thumbs stay on the tines.
-            </Text>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+      <View
+        style={[
+          styles.tip,
+          { backgroundColor: c.okSoft, borderColor: c.border },
+        ]}
+      >
+        <Text style={[styles.tipTitle, { color: c.ok }]}>
+          Hands-free tip
+        </Text>
+        <Text style={[styles.tipText, { color: c.text }]}>
+          Inside any song, tap Auto-scroll in the bottom bar to gently glide
+          through the tabs while both thumbs stay on the tines.
+        </Text>
+      </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerCopy: {
-    flex: 1,
-  },
-  title: {
-    fontFamily: FONTS.serif,
-    fontSize: 24,
-    fontWeight: "700",
-  },
-  doneBtn: {
-    minHeight: Platform.OS === "android" ? 48 : 44,
-    minWidth: 68,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  doneText: { fontSize: 15, fontWeight: "700" },
-  body: {
-    padding: 20,
-    paddingBottom: 40,
-    gap: 16,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
-  },
   lead: { fontSize: 15, lineHeight: 22 },
   sectionTitle: {
     fontFamily: FONTS.serif,

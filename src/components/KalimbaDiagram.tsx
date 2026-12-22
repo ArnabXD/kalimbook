@@ -2,26 +2,29 @@ import { StyleSheet, Text, View } from "react-native";
 
 import {
   GUIDE_TINES,
-  KALIMBA_TINES,
+  type KeyCount,
   type TuningChange,
   tineHeight,
   tineLetter,
+  tinesOf,
 } from "../songs";
 import { FONTS, type Palette } from "../theme";
 
 type Props = {
   c: Palette;
+  keyCount: KeyCount;
   tuning?: TuningChange[];
   used?: Set<string>;
   compact?: boolean;
 };
 
 /**
- * Physical 17-key C kalimba tine bridge diagram drawn with pure View geometry.
+ * Physical 17- or 21-key C kalimba tine bridge diagram drawn with pure View geometry.
  * Highlights retuned tines in accent copper/amber and marks tines used in a song.
  */
 export function KalimbaDiagram({
   c,
+  keyCount,
   tuning = [],
   used,
   compact = false,
@@ -35,8 +38,8 @@ export function KalimbaDiagram({
       accessibilityRole="image"
       accessibilityLabel={
         tuning.length
-          ? `17-key kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${t.from} to ${t.to}`).join(", ")}.`
-          : "17-key standard C kalimba diagram."
+          ? `${keyCount}-key kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${t.from} to ${t.to}`).join(", ")}.`
+          : `${keyCount}-key standard C kalimba diagram.`
       }
       style={[
         styles.board,
@@ -53,19 +56,19 @@ export function KalimbaDiagram({
       {/* Top wooden bridge bar & saddle */}
       <View style={[styles.bridgeBar, { backgroundColor: c.woodDark }]} />
 
-      {/* 17 metallic tines radiating longest-in-center */}
+      {/* Metallic tines radiating longest-in-center */}
       <View
         style={[
           styles.tinesRow,
           { height: maxHeight + (compact ? 4 : 18) },
         ]}
       >
-        {KALIMBA_TINES.map((label, idx) => {
+        {tinesOf(keyCount).map((label, idx) => {
           const change = tuningByLabel.get(label);
           const isUsed = used ? used.has(label) : true;
-          const isGuide = GUIDE_TINES.has(label);
+          const isGuide = keyCount === 17 && GUIDE_TINES.has(label);
           const h = Math.round(
-            minHeight + (maxHeight - minHeight) * tineHeight(idx),
+            minHeight + (maxHeight - minHeight) * tineHeight(idx, keyCount),
           );
 
           const bg = change

@@ -60,10 +60,13 @@ export default function SongScreen({
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const original = byId(route.params.id);
-  const lower = useMemo(() => (original ? lowerOf(original) : null), [original]);
+  const { isFavorite, toggleFavorite, keyCount } = useLibraryState();
+  const lower = useMemo(
+    () => (original ? lowerOf(original, keyCount) : null),
+    [original, keyCount],
+  );
   const [playLower, setPlayLower] = useState(false);
   const song = playLower && lower ? lower.song : original;
-  const { isFavorite, toggleFavorite } = useLibraryState();
 
   const [sizeIdx, setSizeIdx] = useState(() =>
     getNoteSizeIdx(2, NOTE_SIZES.length - 1),
@@ -268,7 +271,7 @@ export default function SongScreen({
           )}
         </View>
 
-        {/* Tuning & 17-Key Diagram Card */}
+        {/* Tuning & Diagram Card */}
         <View
           style={[
             styles.tuningCard,
@@ -337,7 +340,7 @@ export default function SongScreen({
             </View>
 
             <Text style={[styles.expandLabel, { color: c.accent }]}>
-              {showTines ? "Hide" : "Tines"}
+              {showTines ? "Hide keys" : "Show keys"}
             </Text>
           </Pressable>
 
@@ -410,6 +413,7 @@ export default function SongScreen({
             <View style={styles.diagramWrap}>
               <KalimbaDiagram
                 c={c}
+                keyCount={keyCount}
                 tuning={tuningChanges}
                 used={activeTines}
               />

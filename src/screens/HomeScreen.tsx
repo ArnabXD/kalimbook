@@ -30,6 +30,7 @@ import {
 } from "../components/FilterTabs";
 import { HeaderButton, Icon } from "../components/Icon";
 import { NotationGuideModal } from "../components/NotationGuideModal";
+import { SettingsModal } from "../components/SettingsModal";
 import { StickyHeader } from "../components/StickyHeader";
 import {
   FILTERS,
@@ -79,6 +80,7 @@ export default function HomeScreen() {
   const { filter, changeFilter, position, slideStyle, swipe, entered } =
     useFilterSwipe(width);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [pickIndex, setPickIndex] = useState(() =>
     Math.floor(Math.random() * readySongs.length),
   );
@@ -112,6 +114,12 @@ export default function HomeScreen() {
             label="How to read kalimba tabs"
             c={c}
             onPress={() => setGuideOpen(true)}
+          />
+          <HeaderButton
+            icon="gearshape"
+            label="Settings"
+            c={c}
+            onPress={() => setSettingsOpen(true)}
           />
         </View>
       ),
@@ -415,6 +423,11 @@ export default function HomeScreen() {
       <NotationGuideModal
         visible={guideOpen}
         onClose={() => setGuideOpen(false)}
+        c={c}
+      />
+      <SettingsModal
+        visible={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
         c={c}
       />
     </>

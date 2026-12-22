@@ -47,6 +47,21 @@ export function tineLetter(label: string): string {
 /** The four extra low tines of a 21-key kalimba, with the dot below as printed on the keys. */
 const LOW_TINES = ["4\u0323", "5\u0323", "6\u0323", "7\u0323"];
 
+export type KeyCount = 17 | 21;
+
+/** Tines from left to right. A 21-key kalimba has its low tines in the middle, around low 4. */
+export const tinesOf = (keyCount: KeyCount): readonly string[] =>
+  keyCount === 17
+    ? KALIMBA_TINES
+    : [
+        ...KALIMBA_TINES.slice(0, 8),
+        "7\u0323",
+        "5\u0323",
+        "4\u0323",
+        "6\u0323",
+        ...KALIMBA_TINES.slice(8),
+      ];
+
 /** The C kalimba tine that plays this note ("C", 5 is "1°"), if there is one. */
 export const tineFor = (name: string, octave: number): string | undefined =>
   octave === 3
@@ -57,10 +72,10 @@ export const tineFor = (name: string, octave: number): string | undefined =>
       );
 
 /** Normalized relative height (0..1) so center tines are tallest in a V shape. */
-export function tineHeight(index: number): number {
-  const center = 8;
+export function tineHeight(index: number, keyCount: KeyCount): number {
+  const center = (keyCount - 1) / 2;
   const dist = Math.abs(index - center);
-  return 1 - dist * 0.068;
+  return 1 - (dist / center) * 0.544;
 }
 
 export type TuningChange = {
@@ -94,6 +109,7 @@ export function parseTuning(tuning: string[]): TuningChange[] {
 }
 
 const PITCH_ORDER = [
+  ...LOW_TINES,
   "1",
   "2",
   "3",
@@ -111,7 +127,7 @@ const PITCH_ORDER = [
   "1°°",
   "2°°",
   "3°°",
-] as const;
+];
 
 // Keyed by song object: a lowered song shares its id with the original.
 const usedTinesCache = new WeakMap<Song, Set<string>>();
@@ -130,7 +146,7 @@ export function usedTines(song: Song): Set<string> {
 }
 
 const keysUsedCache = new WeakMap<Song, string[]>();
-/** Distinct tines used in a song, ordered from lowest pitch (1) to highest (3°°). */
+/** Distinct tines used in a song, ordered from lowest pitch to highest (3°°). */
 export function keysUsedOf(song: Song): readonly string[] {
   const cached = keysUsedCache.get(song);
   if (cached) return cached;
@@ -141,28 +157,32 @@ export function keysUsedOf(song: Song): readonly string[] {
 }
 
 const semitone = (key: string) =>
-  [0, 2, 4, 5, 7, 9, 11][Number(key[0]) - 1] + 12 * (key.length - 1);
+  [0, 2, 4, 5, 7, 9, 11][Number(key[0]) - 1] +
+  12 * (LOW_TINES.includes(key) ? -1 : key.length - 1);
 
 /** The song moved down as far as the tines allow without extra retuning, or null if it can't move. */
-export function lowerOf(song: Song): { song: Song; octave: boolean } | null {
+export function lowerOf(
+  song: Song,
+  keyCount: KeyCount,
+): { song: Song; octave: boolean } | null {
   const used = keysUsedOf(song);
-  const octave = used.every((k) => k.includes("°"));
-  // Less than an octave would land retuned notes on different tines.
-  if (!octave && song.tuning.length > 0) return null;
+  const tines = tinesOf(keyCount);
 
-  for (let drop = octave ? 12 : 11; drop > 0; drop--) {
+  for (let drop = 12; drop > 0; drop--) {
+    // Less than an octave would land retuned notes on different tines.
+    if (drop < 12 && song.tuning.length > 0) return null;
     const lowered = new Map(
       used.map((k) => [
         k,
-        PITCH_ORDER.find((t) => semitone(t) === semitone(k) - drop),
+        tines.find((t) => semitone(t) === semitone(k) - drop),
       ]),
     );
     if ([...lowered.values()].includes(undefined)) continue;
     return {
-      octave,
+      octave: drop === 12,
       song: {
         ...song,
-        tuning: song.tuning.map((t) => t.replace("°", "")),
+        tuning: song.tuning.map((t) => t.replace(/^[^:]+/, (k) => lowered.get(k) ?? k)),
         lines: song.lines.map((line) =>
           line.notes
             ? {
@@ -443,10 +463,10 @@ export function tokenizeNoteLine(line: string): NoteToken[] {
       continue;
     }
 
-    // Playable tine number 1-7 with optional octave dots (° / °°)
+    // Playable tine number 1-7 with optional octave dots (° / °°, or one below)
     if (ch >= "1" && ch <= "7") {
       let end = i + 1;
-      while (line[end] === "°") end += 1;
+      while (line[end] === "°" || line[end] === "\u0323") end += 1;
       push("note", line.slice(i, end));
       i = end;
       continue;
