@@ -356,6 +356,20 @@ export default function SongScreen({
             </View>
           )}
 
+          {song.octavesUnsure && (
+            <View
+              style={[
+                styles.skipBanner,
+                { backgroundColor: c.warnSoft, borderTopColor: c.border },
+              ]}
+            >
+              <Text style={[styles.skipText, { color: c.warn }]}>
+                Check octaves by ear. The source left out octave marks, so some
+                notes may be an octave too high or low.
+              </Text>
+            </View>
+          )}
+
           {lower && (
             <Pressable
               accessibilityRole="switch"
