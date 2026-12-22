@@ -1,4 +1,4 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FONTS, type Palette } from "../theme";
@@ -57,10 +57,7 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
     >
       <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
         <View style={[styles.header, { borderBottomColor: c.border }]}>
-          <View>
-            <Text style={[styles.kicker, { color: c.accent }]}>
-              17-KEY C KALIMBA
-            </Text>
+          <View style={styles.headerCopy}>
             <Text style={[styles.title, { color: c.text }]}>
               How to read tabs
             </Text>
@@ -166,15 +163,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  kicker: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    marginBottom: 2,
+  headerCopy: {
+    flex: 1,
   },
   title: {
     fontFamily: FONTS.serif,
@@ -182,15 +177,22 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   doneBtn: {
-    minHeight: 38,
+    minHeight: Platform.OS === "android" ? 48 : 44,
     minWidth: 68,
-    borderRadius: 19,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
   },
   doneText: { fontSize: 15, fontWeight: "700" },
-  body: { padding: 20, paddingBottom: 40, gap: 16 },
+  body: {
+    padding: 20,
+    paddingBottom: 40,
+    gap: 16,
+    maxWidth: 640,
+    width: "100%",
+    alignSelf: "center",
+  },
   lead: { fontSize: 15, lineHeight: 22 },
   sectionTitle: {
     fontFamily: FONTS.serif,

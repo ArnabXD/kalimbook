@@ -306,7 +306,13 @@ export default function TunerScreen() {
     return (
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingLeft: Math.max(insets.left, 24),
+            paddingRight: Math.max(insets.right, 24),
+          },
+        ]}
       >
         <Text style={[styles.problemTitle, { color: c.text }]}>
           {denied ? "Microphone is off" : "The tuner could not start"}
@@ -343,6 +349,7 @@ export default function TunerScreen() {
     <View style={styles.screen}>
       <ScrollView
         style={styles.screen}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           styles.content,
           wide && styles.contentWide,
@@ -453,6 +460,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 32,
     paddingVertical: 8,
+    maxWidth: 840,
+    width: "100%",
+    alignSelf: "center",
   },
   column: {
     flex: 1,

@@ -14,6 +14,7 @@ import {
   Linking,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +24,7 @@ import {
 import { useKeepAwake } from "expo-keep-awake";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { HeaderButton } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import { NoteLine } from "../components/NoteLine";
@@ -166,48 +168,19 @@ export default function SongScreen({
       title: "",
       headerRight: () => (
         <View style={styles.headerActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              saved ? "Remove from saved songs" : "Save song"
-            }
-            accessibilityState={{ selected: saved }}
+          <HeaderButton
+            icon={saved ? "star.fill" : "star"}
+            label={saved ? "Remove from saved songs" : "Save song"}
+            c={c}
+            active={saved}
             onPress={() => toggleFavorite(song.id)}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.headerIconBtn,
-              {
-                backgroundColor: saved ? c.accentSoft : c.card,
-                borderColor: saved ? c.accent : c.border,
-                opacity: pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.starIcon,
-                { color: saved ? c.accent : c.muted },
-              ]}
-            >
-              {saved ? "★" : "☆"}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="How to read kalimba tabs"
+          />
+          <HeaderButton
+            icon="questionmark.circle"
+            label="How to read kalimba tabs"
+            c={c}
             onPress={() => setGuideOpen(true)}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.headerIconBtn,
-              {
-                backgroundColor: c.card,
-                borderColor: c.border,
-                opacity: pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.guideIcon, { color: c.accent }]}>?</Text>
-          </Pressable>
+          />
         </View>
       ),
     });
@@ -227,6 +200,8 @@ export default function SongScreen({
   const needsRetune = tuningChanges.length > 0;
   const hasSkipped = song.skipped > 0;
   const dockBottomPad = Math.max(insets.bottom, 12);
+  const leftPad = Math.max(16, insets.left);
+  const rightPad = Math.max(16, insets.right);
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg }]}>
@@ -245,7 +220,11 @@ export default function SongScreen({
         }}
         contentContainerStyle={[
           styles.page,
-          { paddingBottom: 112 + dockBottomPad },
+          {
+            paddingLeft: leftPad,
+            paddingRight: rightPad,
+            paddingBottom: 120 + dockBottomPad,
+          },
         ]}
       >
         {/* Editorial Title & Credits */}
@@ -391,7 +370,13 @@ export default function SongScreen({
           {blocks.map((block, i) => {
             if (block.type === "heading") {
               return (
-                <View key={i} style={styles.sectionHeader}>
+                <View
+                  key={i}
+                  style={[
+                    styles.sectionHeader,
+                    i === 0 && styles.firstSectionHeader,
+                  ]}
+                >
                   <Text
                     accessibilityRole="header"
                     style={[styles.sectionTitle, { color: c.accent }]}
@@ -471,7 +456,11 @@ export default function SongScreen({
       <View
         style={[
           styles.dockWrap,
-          { paddingBottom: dockBottomPad },
+          {
+            paddingBottom: dockBottomPad,
+            left: Math.max(12, insets.left),
+            right: Math.max(12, insets.right),
+          },
         ]}
         pointerEvents="box-none"
       >
@@ -502,6 +491,7 @@ export default function SongScreen({
             ]}
           >
             <Text
+              maxFontSizeMultiplier={1.3}
               style={[
                 styles.dockPlayText,
                 { color: scrolling ? c.onAccent : c.accent },
@@ -521,7 +511,10 @@ export default function SongScreen({
               { backgroundColor: c.well, opacity: pressed ? 0.7 : 1 },
             ]}
           >
-            <Text style={[styles.dockSmallLabel, { color: c.text }]}>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={[styles.dockSmallLabel, { color: c.text }]}
+            >
               {SCROLL_SPEEDS[speedIdx].label}
             </Text>
           </Pressable>
@@ -545,6 +538,7 @@ export default function SongScreen({
             ]}
           >
             <Text
+              maxFontSizeMultiplier={1.3}
               style={[
                 styles.dockSmallLabel,
                 { color: notesOnly ? c.accent : c.text },
@@ -610,7 +604,12 @@ function DockSizeBtn({
         { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 },
       ]}
     >
-      <Text style={[styles.sizeLabel, { color: c.text }]}>{label}</Text>
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={[styles.sizeLabel, { color: c.text }]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -627,28 +626,14 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-  },
-  headerIconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  starIcon: {
-    fontSize: 17,
-    lineHeight: 20,
-  },
-  guideIcon: {
-    fontSize: 16,
-    fontWeight: "700",
+    gap: Platform.OS === "ios" ? 12 : 0,
   },
   page: {
-    paddingHorizontal: 16,
     paddingTop: 8,
-    gap: 14,
+    gap: 12,
+    maxWidth: 640,
+    width: "100%",
+    alignSelf: "center",
   },
   titleBlock: {
     gap: 10,
@@ -782,14 +767,18 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   sheet: {
+    marginTop: 8,
     gap: 8,
   },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginTop: 14,
-    marginBottom: 2,
+    marginTop: 16,
+    marginBottom: 4,
+  },
+  firstSectionHeader: {
+    marginTop: 4,
   },
   sectionTitle: {
     fontSize: 12,
@@ -831,11 +820,12 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   sourceBtn: {
-    marginTop: 12,
+    marginTop: 16,
+    minHeight: Platform.OS === "android" ? 48 : 44,
+    justifyContent: "center",
     alignSelf: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 20,
+    paddingHorizontal: 20,
+    borderRadius: 22,
     borderWidth: StyleSheet.hairlineWidth,
   },
   sourceText: {
@@ -844,8 +834,6 @@ const styles = StyleSheet.create({
   },
   dockWrap: {
     position: "absolute",
-    left: 12,
-    right: 12,
     bottom: 0,
     alignItems: "center",
   },
@@ -853,9 +841,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     maxWidth: "100%",
-    gap: 5,
-    padding: 5,
-    borderRadius: 26,
+    gap: 4,
+    padding: 4,
+    borderRadius: 28,
     borderWidth: StyleSheet.hairlineWidth,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.14,
@@ -863,9 +851,9 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   dockPlay: {
-    minHeight: 40,
+    minHeight: Platform.OS === "android" ? 48 : 44,
     paddingHorizontal: 12,
-    borderRadius: 20,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -874,9 +862,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   dockBtn: {
-    minHeight: 40,
+    minHeight: Platform.OS === "android" ? 48 : 44,
     paddingHorizontal: 10,
-    borderRadius: 16,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -893,8 +881,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sizeBtn: {
-    minWidth: 36,
-    minHeight: 40,
+    minWidth: 40,
+    minHeight: Platform.OS === "android" ? 48 : 44,
     alignItems: "center",
     justifyContent: "center",
   },

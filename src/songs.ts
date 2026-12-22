@@ -93,7 +93,30 @@ export function parseTuning(tuning: string[]): TuningChange[] {
   });
 }
 
+const PITCH_ORDER = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "1°",
+  "2°",
+  "3°",
+  "4°",
+  "5°",
+  "6°",
+  "7°",
+  "1°°",
+  "2°°",
+  "3°°",
+] as const;
+
+const usedTinesCache = new Map<number, Set<string>>();
 export function usedTines(song: Song): Set<string> {
+  const cached = usedTinesCache.get(song.id);
+  if (cached) return cached;
   const used = new Set<string>();
   for (const line of song.lines) {
     if (!line.notes) continue;
@@ -101,7 +124,19 @@ export function usedTines(song: Song): Set<string> {
       if (token.type === "note") used.add(token.value);
     }
   }
+  usedTinesCache.set(song.id, used);
   return used;
+}
+
+const keysUsedCache = new Map<number, string[]>();
+/** Distinct tines used in a song, ordered from lowest pitch (1) to highest (3°°). */
+export function keysUsedOf(song: Song): readonly string[] {
+  const cached = keysUsedCache.get(song.id);
+  if (cached) return cached;
+  const used = usedTines(song);
+  const keys = PITCH_ORDER.filter((k) => used.has(k));
+  keysUsedCache.set(song.id, keys);
+  return keys;
 }
 
 // Songs that skip notes never get here; see `songs` above.
@@ -384,7 +419,7 @@ export function tokenizeNoteLine(line: string): NoteToken[] {
   return tokens;
 }
 
-/** Counts how many playable note tokens appear in a song (for compact display). */
+/** Counts how many playable note lines appear in a song. */
 const noteCountCache = new Map<number, number>();
 export function phraseCountOf(s: Song): number {
   const cached = noteCountCache.get(s.id);

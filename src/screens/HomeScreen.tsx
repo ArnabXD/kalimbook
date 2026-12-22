@@ -1,6 +1,4 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
-import { SymbolView } from "expo-symbols";
 import {
   memo,
   useCallback,
@@ -24,12 +22,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { HeaderButton, Icon } from "../components/Icon";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import {
   FILTERS,
   type FilterKey,
   type Song,
   byId,
+  keysUsedOf,
   needs,
   searchSongs,
   songs,
@@ -37,74 +37,6 @@ import {
 } from "../songs";
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
-
-type IconName = "star.fill" | "questionmark.circle" | "tuningfork";
-
-const MATERIAL_ICON: Record<
-  IconName,
-  React.ComponentProps<typeof MaterialIcons>["name"]
-> = {
-  "star.fill": "star",
-  "questionmark.circle": "help-outline",
-  tuningfork: "graphic-eq",
-};
-
-// SF Symbol on iOS; MaterialIcons elsewhere.
-function Icon({
-  name,
-  size,
-  color,
-}: {
-  name: IconName;
-  size: number;
-  color: string;
-}) {
-  return (
-    <SymbolView
-      name={name}
-      size={size}
-      tintColor={color}
-      fallback={
-        <MaterialIcons name={MATERIAL_ICON[name]} size={size} color={color} />
-      }
-    />
-  );
-}
-
-function HeaderButton({
-  icon,
-  label,
-  c,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  c: Palette;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={8}
-      style={({ pressed }) => [
-        Platform.OS === "ios"
-          ? styles.helpBtnIos
-          : [
-              styles.helpBtn,
-              {
-                backgroundColor: c.accentSoft,
-                borderColor: c.border,
-              },
-            ],
-        { opacity: pressed ? 0.65 : 1 },
-      ]}
-    >
-      <Icon name={icon} size={18} color={c.accent} />
-    </Pressable>
-  );
-}
 
 function Separator() {
   const c = usePalette();
@@ -128,8 +60,12 @@ export default function HomeScreen() {
   const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
   // Two lines cut titles off at the accessibility text sizes.
-  const titleLines = useWindowDimensions().fontScale > 1.4 ? undefined : 2;
+  const titleLines = fontScale > 1.4 ? undefined : 2;
+  const leftPad = Math.max(16, insets.left);
+  const rightPad = Math.max(16, insets.right);
+  const wideColumn = width - leftPad - rightPad > 640;
   const { favorites, lastSongId } = useLibraryState();
 
   const [query, setQuery] = useState("");
@@ -157,6 +93,7 @@ export default function HomeScreen() {
             <HeaderButton
               icon="tuningfork"
               label="Tuner"
+              text={Platform.OS === "android" ? "Tuner" : undefined}
               c={c}
               onPress={() => navigation.navigate("Tuner")}
             />
@@ -240,11 +177,14 @@ export default function HomeScreen() {
         song={item}
         saved={favSet.has(item.id)}
         titleLines={titleLines}
+        leftPad={leftPad}
+        rightPad={rightPad}
+        wideColumn={wideColumn}
         c={c}
         onSelect={openSong}
       />
     ),
-    [favSet, titleLines, c, openSong],
+    [favSet, titleLines, leftPad, rightPad, wideColumn, c, openSong],
   );
 
   return (
@@ -260,7 +200,14 @@ export default function HomeScreen() {
         keyExtractor={(s) => String(s.id)}
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: Math.max(88, insets.bottom + 72) },
+          {
+            paddingLeft: leftPad,
+            paddingRight: rightPad,
+            paddingBottom:
+              Platform.OS === "ios"
+                ? Math.max(88, insets.bottom + 72)
+                : Math.max(24, insets.bottom + 16),
+          },
         ]}
         ItemSeparatorComponent={Separator}
         ListHeaderComponent={
@@ -276,63 +223,93 @@ export default function HomeScreen() {
               />
             )}
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.filterStrip}
-              contentContainerStyle={styles.filters}
-            >
-              {FILTER_ORDER.map((f) => {
-                const on = f === filter;
-                return (
-                  <Pressable
-                    key={f}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    onPress={() => setFilter(f)}
-                    style={({ pressed }) => [
-                      styles.chip,
-                      {
-                        backgroundColor: on ? c.accent : c.card,
-                        borderColor: on ? c.accent : c.border,
-                        opacity: pressed ? 0.8 : 1,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        { color: on ? c.onAccent : c.text },
-                      ]}
-                    >
-                      {FILTER_LABEL[f]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {(q || filter === "tuned") && (
-              <View style={styles.metaRow}>
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={[styles.helperText, { color: c.muted }]}
+            <View style={styles.listControls}>
+              <View
+                style={[
+                  styles.tabStripWrap,
+                  { borderBottomColor: c.border },
+                  !wideColumn && {
+                    marginLeft: -leftPad,
+                    marginRight: -rightPad,
+                  },
+                ]}
+              >
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={[
+                    styles.tabs,
+                    !wideColumn
+                      ? { paddingLeft: leftPad, paddingRight: rightPad }
+                      : styles.tabsWide,
+                  ]}
                 >
-                  {q ? matchSummary : TUNED_HELPER}
-                </Text>
-                {q && filter !== "all" && matches.length > found.length && (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setFilter("all")}
-                    hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
-                  >
-                    <Text style={[styles.linkAction, { color: c.accent }]}>
-                      See all {matches.length}
-                    </Text>
-                  </Pressable>
-                )}
+                  {FILTER_ORDER.map((f) => {
+                    const on = f === filter;
+                    return (
+                      <Pressable
+                        key={f}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: on }}
+                        onPress={() => setFilter(f)}
+                        android_ripple={{ color: c.well }}
+                        style={({ pressed }) => [
+                          styles.tab,
+                          {
+                            opacity: pressed && Platform.OS === "ios" ? 0.7 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.tabText,
+                            {
+                              color: on ? c.accent : c.muted,
+                              fontWeight: on ? "700" : "600",
+                            },
+                          ]}
+                        >
+                          {FILTER_LABEL[f]}
+                        </Text>
+                        <View
+                          style={[
+                            styles.tabIndicator,
+                            {
+                              backgroundColor: on ? c.accent : "transparent",
+                            },
+                          ]}
+                        />
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
               </View>
-            )}
+
+              {(q || filter === "tuned") && (
+                <>
+                  <View style={styles.metaRow}>
+                    <Text
+                      accessibilityLiveRegion="polite"
+                      style={[styles.helperText, { color: c.muted }]}
+                    >
+                      {q ? matchSummary : TUNED_HELPER}
+                    </Text>
+                    {q && filter !== "all" && matches.length > found.length && (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setFilter("all")}
+                        hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+                      >
+                        <Text style={[styles.linkAction, { color: c.accent }]}>
+                          See all {matches.length}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  {found.length > 0 && <Separator />}
+                </>
+              )}
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -398,10 +375,13 @@ function SpotlightCard({
   onOpen: () => void;
   onShuffle: () => void;
 }) {
-  const meta = [
-    isResume ? "Continue" : "Open tabs",
-    subtitleOf(song),
-    song.tuning.length > 0 && `Tune ${song.tuning.length}`,
+  const sub = subtitleOf(song);
+  const keys = keysUsedOf(song);
+  const keysText = keys.join(" ");
+  const statusLabel = [
+    isResume ? "Continue" : "Picked for you",
+    song.tuning.length > 0 ? `Tune ${song.tuning.length}` : "Standard C",
+    keys.length > 0 ? `${keys.length} keys` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -410,8 +390,6 @@ function SpotlightCard({
     <View
       style={[
         styles.spotlight,
-        // No line limit means very large text, which needs the full width.
-        titleLines === undefined && styles.spotlightStacked,
         { backgroundColor: c.card, borderColor: c.border },
       ]}
     >
@@ -419,10 +397,10 @@ function SpotlightCard({
         accessibilityRole="button"
         accessibilityLabel={`${isResume ? "Continue playing" : "Ready to play"} ${song.title}. ${needs(song)}`}
         onPress={onOpen}
+        android_ripple={{ color: c.surfaceMuted }}
         style={({ pressed }) => [
-          styles.spotlightCopy,
-          titleLines === undefined && styles.spotlightCopyStacked,
-          { opacity: pressed ? 0.65 : 1 },
+          styles.spotlightBody,
+          { opacity: pressed && Platform.OS === "ios" ? 0.7 : 1 },
         ]}
       >
         <Text
@@ -433,25 +411,79 @@ function SpotlightCard({
         >
           {song.title}
         </Text>
-        <Text
-          style={[styles.spotlightMeta, { color: c.muted }]}
-          numberOfLines={titleLines}
+        {!!sub && (
+          <Text
+            maxFontSizeMultiplier={2}
+            style={[styles.spotlightSub, { color: c.muted }]}
+            numberOfLines={titleLines === undefined ? undefined : 1}
+          >
+            {sub}
+          </Text>
+        )}
+        {!!keysText && (
+          <View
+            style={[
+              styles.spotlightNotesBox,
+              { backgroundColor: c.surfaceMuted },
+            ]}
+          >
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={[styles.spotlightNotes, { color: c.text }]}
+              numberOfLines={2}
+            >
+              {keysText}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+
+      <View style={[styles.spotlightFooter, { borderTopColor: c.border }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${song.title}`}
+          onPress={onOpen}
+          style={styles.spotlightStatus}
         >
-          {meta}
-        </Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Shuffle, pick another song"
-        hitSlop={12}
-        onPress={onShuffle}
-        style={({ pressed }) => [
-          styles.shuffleBtn,
-          { backgroundColor: c.well, opacity: pressed ? 0.6 : 1 },
-        ]}
-      >
-        <Text style={[styles.shuffleText, { color: c.text }]}>Shuffle</Text>
-      </Pressable>
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: song.tuning.length > 0 ? c.accent : c.ok },
+            ]}
+          />
+          <Text
+            maxFontSizeMultiplier={1.8}
+            style={[styles.spotlightMeta, { color: c.muted }]}
+            numberOfLines={1}
+          >
+            {statusLabel}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Shuffle, pick another song"
+          hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+          onPress={onShuffle}
+          android_ripple={{ color: c.border }}
+          style={({ pressed }) => [
+            styles.shuffleBtn,
+            {
+              backgroundColor: c.well,
+              borderColor: c.borderStrong,
+              opacity: pressed && Platform.OS === "ios" ? 0.65 : 1,
+            },
+          ]}
+        >
+          <Icon name="shuffle" size={13} color={c.text} />
+          <Text
+            maxFontSizeMultiplier={1.4}
+            style={[styles.shuffleText, { color: c.text }]}
+          >
+            Shuffle
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -460,34 +492,62 @@ const SongRow = memo(function SongRow({
   song,
   saved,
   titleLines,
+  leftPad,
+  rightPad,
+  wideColumn,
   c,
   onSelect,
 }: {
   song: Song;
   saved: boolean;
   titleLines: number | undefined;
+  leftPad: number;
+  rightPad: number;
+  wideColumn: boolean;
   c: Palette;
   onSelect: (id: number) => void;
 }) {
   const sub = subtitleOf(song);
+  const keysText = keysUsedOf(song).join(" ");
+  const stacked = titleLines === undefined;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${song.title}. ${sub ? `${sub}. ` : ""}${needs(song)}${saved ? ". Saved." : ""}`}
       onPress={() => onSelect(song.id)}
+      android_ripple={{ color: c.well }}
       style={({ pressed }) => [
         styles.row,
-        pressed && { backgroundColor: c.surfaceMuted },
+        stacked && styles.rowStacked,
+        wideColumn
+          ? styles.rowWide
+          : {
+              marginLeft: -leftPad,
+              marginRight: -rightPad,
+              paddingLeft: leftPad,
+              paddingRight: rightPad,
+            },
+        pressed && Platform.OS === "ios" && { backgroundColor: c.surfaceMuted },
       ]}
     >
-      <View style={styles.rowBody}>
+      <View style={[styles.rowBody, stacked && styles.rowBodyStacked]}>
         <Text style={[styles.title, { color: c.text }]} numberOfLines={titleLines}>
           {song.title}
         </Text>
-        {!!sub && (
-          <Text style={[styles.subtitle, { color: c.muted }]} numberOfLines={1}>
+        {(sub || keysText) && (
+          <Text
+            maxFontSizeMultiplier={1.5}
+            style={[styles.subtitle, { color: c.muted }]}
+            numberOfLines={stacked ? undefined : 1}
+          >
             {sub}
+            {sub && keysText ? " · " : ""}
+            {keysText ? (
+              <Text style={[styles.notesPreview, { color: c.subtle }]}>
+                {keysText}
+              </Text>
+            ) : null}
           </Text>
         )}
       </View>
@@ -495,7 +555,7 @@ const SongRow = memo(function SongRow({
       <View style={styles.rowTrail}>
         {saved && (
           <View accessibilityElementsHidden>
-            <Icon name="star.fill" size={15} color={c.accent} />
+            <Icon name="star.fill" size={14} color={c.accent} />
           </View>
         )}
         {song.tuning.length > 0 && (
@@ -505,6 +565,9 @@ const SongRow = memo(function SongRow({
             </Text>
           </View>
         )}
+        <View accessibilityElementsHidden>
+          <Icon name="chevron.right" size={14} color={c.subtle} />
+        </View>
       </View>
     </Pressable>
   );
@@ -512,7 +575,6 @@ const SongRow = memo(function SongRow({
 
 const styles = StyleSheet.create({
   list: {
-    paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 36,
     maxWidth: 640,
@@ -521,94 +583,127 @@ const styles = StyleSheet.create({
   },
   header: {
     gap: 12,
-    marginBottom: 4,
+  },
+  listControls: {
+    gap: 0,
   },
   headerButtons: {
     flexDirection: "row",
-    gap: 16,
-  },
-  helpBtnIos: {
-    width: 34,
-    height: 34,
     alignItems: "center",
-    justifyContent: "center",
-  },
-  helpBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
+    gap: Platform.OS === "ios" ? 12 : 0,
   },
   spotlight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
+    overflow: "hidden",
   },
-  spotlightStacked: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-  },
-  spotlightCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  spotlightCopyStacked: {
-    flex: 0,
+  spotlightBody: {
+    paddingHorizontal: 16,
+    paddingTop: 15,
+    paddingBottom: 12,
+    gap: 6,
   },
   spotlightTitle: {
     fontFamily: FONTS.serif,
-    fontSize: 22,
-    lineHeight: 27,
+    fontSize: 21,
+    lineHeight: 26,
     fontWeight: "700",
   },
-  spotlightMeta: {
+  spotlightSub: {
     fontSize: 13.5,
+    lineHeight: 18,
   },
-  shuffleBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
+  spotlightNotesBox: {
+    marginTop: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
-  shuffleText: {
-    fontSize: 12,
-    fontWeight: "700",
+  spotlightNotes: {
+    fontFamily: FONTS.mono,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    letterSpacing: 0.3,
   },
-  // Cancels the list's side padding, so chips scroll to the screen edge.
-  filterStrip: {
-    marginHorizontal: -16,
-  },
-  filters: {
+  spotlightFooter: {
     flexDirection: "row",
-    gap: 8,
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
     paddingHorizontal: 16,
-    paddingVertical: 2,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  chip: {
-    minHeight: Platform.OS === "android" ? 48 : 44,
+  spotlightStatus: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: 7,
+    minHeight: 32,
   },
-  chipText: {
-    fontSize: 14,
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  spotlightMeta: {
+    fontSize: 13,
     fontWeight: "600",
+  },
+  shuffleBtn: {
+    minHeight: 34,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  shuffleText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+  tabStripWrap: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tabs: {
+    flexDirection: "row",
+    gap: 16,
+  },
+  tabsWide: {
+    paddingHorizontal: 0,
+  },
+  tab: {
+    minHeight: Platform.OS === "android" ? 48 : 44,
+    justifyContent: "space-between",
+    paddingHorizontal: 4,
+    paddingTop: 12,
+  },
+  tabText: {
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  tabIndicator: {
+    height: 2.5,
+    borderRadius: 1.5,
+    marginTop: 8,
   },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    gap: 12,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
   helperText: {
     flex: 1,
     fontSize: 13,
+    lineHeight: 18,
   },
   linkAction: {
     fontSize: 13,
@@ -620,25 +715,44 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 52,
-    // Full width, so the pressed colour reaches the screen edges.
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
+    minHeight: 56,
     gap: 12,
+  },
+  rowWide: {
+    marginHorizontal: -12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  rowStacked: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    paddingVertical: 12,
+    gap: 6,
   },
   rowBody: {
     flex: 1,
-    paddingVertical: 13,
-    gap: 2,
+    paddingVertical: 12,
+    gap: 3,
+  },
+  rowBodyStacked: {
+    flex: 0,
+    width: "100%",
+    paddingVertical: 0,
   },
   title: {
-    fontSize: 16.5,
-    lineHeight: 22,
+    fontSize: 16,
+    lineHeight: 21,
     fontWeight: "600",
   },
   subtitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 18,
+  },
+  notesPreview: {
+    fontFamily: FONTS.mono,
+    fontSize: 12.5,
+    lineHeight: 17,
+    letterSpacing: 0.2,
   },
   rowTrail: {
     flexDirection: "row",
@@ -672,10 +786,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   emptyBtn: {
-    marginTop: 6,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 20,
+    marginTop: 8,
+    minHeight: Platform.OS === "android" ? 48 : 44,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    borderRadius: 22,
   },
   emptyBtnText: {
     fontSize: 14,
