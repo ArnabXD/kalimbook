@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.kalimba"
+      "bundleIdentifier": "me.arnabxd.kalimba"
     },
     "android": {
       "adaptiveIcon": {
