@@ -97,7 +97,11 @@ export default function SettingsScreen() {
         />
         <View style={[styles.rule, { backgroundColor: c.border }]} />
         <Row
-          icon="questionmark.circle"
+          // The Material icons beside it are solid; the iOS ones are outlines.
+          icon={Platform.select({
+            ios: "questionmark.circle",
+            default: "questionmark.circle.fill",
+          })}
           title="How to read tabs"
           detail="What the numbers and dots mean"
           c={c}
@@ -156,7 +160,7 @@ function Row({
           // The iOS arrow looks heavier than the chevron at the same size.
           <Icon
             name="arrow.up.right"
-            size={Platform.OS === "ios" ? 16 : 18}
+            size={Platform.select({ ios: 16, default: 18 })}
             color={c.subtle}
           />
         ) : (

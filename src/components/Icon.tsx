@@ -9,6 +9,7 @@ export type IconName =
   | "star.fill"
   | "star"
   | "questionmark.circle"
+  | "questionmark.circle.fill"
   | "gearshape"
   | "tuningfork"
   | "chevron.right"
@@ -29,6 +30,7 @@ const MATERIAL_ICON: Record<
   "star.fill": "star",
   star: "star-outline",
   "questionmark.circle": "help-outline",
+  "questionmark.circle.fill": "help",
   gearshape: "settings",
   tuningfork: "graphic-eq",
   "chevron.right": "chevron-right",
