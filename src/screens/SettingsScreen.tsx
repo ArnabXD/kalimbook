@@ -23,6 +23,10 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { keyCount, sources, songs } = useLibraryState();
   const [guideOpen, setGuideOpen] = useState(false);
+  const group = [
+    styles.group,
+    { backgroundColor: c.card, borderColor: c.border },
+  ];
   return (
     <ScrollView
       style={{ backgroundColor: c.bg }}
@@ -71,64 +75,58 @@ export default function SettingsScreen() {
           ))}
         </View>
         <KalimbaDiagram c={c} keyCount={keyCount} />
-        <Text style={[styles.hint, { color: c.muted }]}>
-          {keyCount === 21
-            ? "Matches a kalimba with low 4 in the center. Its four low keys let many more songs be played lower."
-            : "Matches a kalimba with 1 in the center."}
-        </Text>
       </View>
 
-      <View
-        style={[
-          styles.rows,
-          { backgroundColor: c.card, borderColor: c.border },
-        ]}
-      >
-        <Row
-          icon="list-music"
-          title="Song libraries"
-          detail={
-            sources.length === 0
-              ? "None yet"
-              : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songs.length} song${songs.length === 1 ? "" : "s"}`
-          }
-          c={c}
-          onPress={() => navigation.navigate("Libraries")}
-        />
-        <View style={[styles.rule, { backgroundColor: c.border }]} />
-        <Row
-          icon="help"
-          title="How to read tabs"
-          detail="What the numbers and dots mean"
-          c={c}
-          onPress={() => setGuideOpen(true)}
-        />
-        <View style={[styles.rule, { backgroundColor: c.border }]} />
-        <Row
-          icon="telegram"
-          title="Get help"
-          detail="Ask on Telegram"
-          link
-          c={c}
-          onPress={() => Linking.openURL("https://telegram.dog/xdbots")}
-        />
-        <View style={[styles.rule, { backgroundColor: c.border }]} />
-        <Row
-          icon="coffee"
-          title="Buy me a coffee"
-          detail="Support work on Kalimba"
-          link
-          c={c}
-          onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
-        />
-        <View style={[styles.rule, { backgroundColor: c.border }]} />
-        <Row
-          icon="scale"
-          title="Licenses"
-          detail="The open source work Kalimba uses"
-          c={c}
-          onPress={() => navigation.navigate("Licenses")}
-        />
+      <View style={styles.groups}>
+        <View style={group}>
+          <Row
+            icon="list-music"
+            title="Song libraries"
+            detail={
+              sources.length === 0
+                ? "None yet"
+                : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songs.length} song${songs.length === 1 ? "" : "s"}`
+            }
+            c={c}
+            onPress={() => navigation.navigate("Libraries")}
+          />
+          <View style={[styles.rule, { backgroundColor: c.border }]} />
+          <Row
+            icon="help"
+            title="How to read tabs"
+            detail="What the numbers and dots mean"
+            c={c}
+            onPress={() => setGuideOpen(true)}
+          />
+        </View>
+        <View style={group}>
+          <Row
+            icon="telegram"
+            title="Get help"
+            detail="Ask on Telegram"
+            link
+            c={c}
+            onPress={() => Linking.openURL("https://telegram.dog/xdbotschat")}
+          />
+          <View style={[styles.rule, { backgroundColor: c.border }]} />
+          <Row
+            icon="coffee"
+            title="Buy me a coffee"
+            detail="Support work on Kalimba"
+            link
+            c={c}
+            onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
+          />
+        </View>
+        <View style={group}>
+          <Row
+            icon="scale"
+            title="Licenses"
+            detail="The open source work Kalimba uses"
+            c={c}
+            onPress={() => navigation.navigate("Licenses")}
+          />
+        </View>
       </View>
 
       <NotationGuideModal
@@ -199,7 +197,8 @@ const styles = StyleSheet.create({
   },
   optionText: { fontSize: 15, fontWeight: "700" },
   hint: { fontSize: 14, lineHeight: 20 },
-  rows: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
+  groups: { gap: 16 },
+  group: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
   row: {
     flexDirection: "row",
     alignItems: "center",
