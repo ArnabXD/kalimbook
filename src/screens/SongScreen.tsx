@@ -629,6 +629,7 @@ export default function SongScreen({
             </Text>
             <Switch
               accessibilityLabel="Show lyrics"
+              style={styles.lyricsSwitch}
               value={!notesOnly}
               onValueChange={toggleLyricsMode}
               trackColor={{ false: c.borderStrong, true: c.accent }}
@@ -983,6 +984,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "500",
   },
+  // iOS aligns a switch to the top by itself.
+  lyricsSwitch: { alignSelf: "center" },
   sizeStep: {
     minWidth: 60,
     fontSize: 14,
