@@ -6,6 +6,7 @@ Kalimba tabs and tuner app: Expo, React Native, bun.
 - `ios/` and `android/` are generated and gitignored. Never edit them; use `app.json` and config plugins.
 - Expo Go does not work here. After adding a native library, rebuild with `bunx expo run:ios` or `run:android`.
 - Add packages with `bunx expo install <package>`, never `bun add`.
+- After adding, updating or removing a package, run `bun scripts/licenses.ts`: it writes the texts on the Licenses page.
 - Icons are SVG paths in `src/components/Icon.tsx`, copied from Lucide.
 - Tests go in `__tests__/` in the folder of the code they cover.
 

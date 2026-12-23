@@ -121,6 +121,14 @@ export default function SettingsScreen() {
           c={c}
           onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
         />
+        <View style={[styles.rule, { backgroundColor: c.border }]} />
+        <Row
+          icon="scale"
+          title="Licenses"
+          detail="The open source work Kalimba uses"
+          c={c}
+          onPress={() => navigation.navigate("Licenses")}
+        />
       </View>
 
       <NotationGuideModal
