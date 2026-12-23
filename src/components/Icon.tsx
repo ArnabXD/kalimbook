@@ -19,7 +19,8 @@ export type IconName =
   | "speedometer"
   | "arrow.up.right"
   | "exclamationmark.triangle"
-  | "music.note.list";
+  | "music.note.list"
+  | "cup.and.saucer";
 
 const MATERIAL_ICON: Record<
   IconName,
@@ -36,9 +37,10 @@ const MATERIAL_ICON: Record<
   "pause.fill": "pause",
   "textformat.size": "format-size",
   speedometer: "speed",
-  "arrow.up.right": "north-east",
+  "arrow.up.right": "arrow-outward",
   "exclamationmark.triangle": "warning-amber",
   "music.note.list": "library-music",
+  "cup.and.saucer": "local-cafe",
 };
 
 /** Renders an SF Symbol on iOS and a MaterialIcons glyph elsewhere. */

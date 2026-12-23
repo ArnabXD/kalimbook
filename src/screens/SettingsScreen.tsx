@@ -1,6 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import {
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -102,6 +103,15 @@ export default function SettingsScreen() {
           c={c}
           onPress={() => setGuideOpen(true)}
         />
+        <View style={[styles.rule, { backgroundColor: c.border }]} />
+        <Row
+          icon="cup.and.saucer"
+          title="Buy me a coffee"
+          detail="Support work on Kalimba"
+          link
+          c={c}
+          onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
+        />
       </View>
 
       <NotationGuideModal
@@ -117,18 +127,21 @@ function Row({
   icon,
   title,
   detail,
+  link = false,
   c,
   onPress,
 }: {
   icon: IconName;
   title: string;
   detail: string;
+  /** Opens the browser. */
+  link?: boolean;
   c: Palette;
   onPress: () => void;
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={link ? "link" : "button"}
       accessibilityLabel={`${title}. ${detail}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
@@ -138,7 +151,18 @@ function Row({
         <Text style={[styles.rowTitle, { color: c.text }]}>{title}</Text>
         <Text style={[styles.hint, { color: c.muted }]}>{detail}</Text>
       </View>
-      <Icon name="chevron.right" size={18} color={c.subtle} />
+      <View style={styles.rowEnd}>
+        {link ? (
+          // The iOS arrow looks heavier than the chevron at the same size.
+          <Icon
+            name="arrow.up.right"
+            size={Platform.OS === "ios" ? 16 : 18}
+            color={c.subtle}
+          />
+        ) : (
+          <Icon name="chevron.right" size={18} color={c.subtle} />
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -173,6 +197,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   rowCopy: { flex: 1 },
+  rowEnd: { width: 18, alignItems: "center" },
   rowTitle: { fontSize: 16, fontWeight: "600" },
   // Starts under the row's text, past the icon.
   rule: { height: StyleSheet.hairlineWidth, marginLeft: 50 },
