@@ -4,6 +4,7 @@ import {
 } from "@react-navigation/native";
 import {
   type ComponentRef,
+  type ReactNode,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
@@ -13,18 +14,20 @@ import {
 } from "react";
 import {
   Linking,
+  Modal,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeaderButton } from "../components/Icon";
+import { HeaderButton, Icon } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import { NoteLine } from "../components/NoteLine";
@@ -43,12 +46,12 @@ import {
   setNotesOnly as persistNotesOnly,
   useLibraryState,
 } from "../storage";
-import { FONTS, NOTE_SIZES, type Palette, usePalette } from "../theme";
+import { FONTS, NOTE_SIZES, usePalette } from "../theme";
 import { Text } from "../components/Text";
 
 const SCROLL_SPEEDS = [
   { label: "Slow", pxPerSec: 18 },
-  { label: "Med", pxPerSec: 30 },
+  { label: "Medium", pxPerSec: 30 },
   { label: "Fast", pxPerSec: 48 },
 ] as const;
 
@@ -74,6 +77,7 @@ export default function SongScreen({
   const [notesOnly, setNotesOnly] = useState(() => getNotesOnly());
   const [toggledTinesFor, setToggledTinesFor] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [textOptionsOpen, setTextOptionsOpen] = useState(false);
 
   // Hands-free auto-scroll state
   const [scrolling, setScrolling] = useState(false);
@@ -179,6 +183,12 @@ export default function SongScreen({
       title: "",
       headerRight: () => (
         <View style={styles.headerActions}>
+          <HeaderButton
+            icon="textformat.size"
+            label="Note size and lyrics"
+            c={c}
+            onPress={() => setTextOptionsOpen(true)}
+          />
           <HeaderButton
             icon={saved ? "star.fill" : "star"}
             label={saved ? "Remove from saved songs" : "Save song"}
@@ -536,101 +546,97 @@ export default function SongScreen({
             },
           ]}
         >
-          {/* Auto-scroll toggle */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              scrolling ? "Pause auto-scroll" : "Start auto-scroll"
-            }
-            accessibilityState={{ selected: scrolling }}
+          <DockButton
+            hint={scrolling ? "Pause auto-scroll" : "Start auto-scroll"}
+            background={c.accentSoft}
             onPress={() => setScrolling((v) => !v)}
-            style={({ pressed }) => [
-              styles.dockPlay,
-              {
-                backgroundColor: scrolling ? c.accent : c.accentSoft,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
           >
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={[
-                styles.dockPlayText,
-                { color: scrolling ? c.onAccent : c.accent },
-              ]}
-            >
-              {scrolling ? "❚❚  Pause" : "▶  Scroll"}
-            </Text>
-          </Pressable>
-
-          {/* Scroll speed */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Scroll speed ${SCROLL_SPEEDS[speedIdx].label}. Tap to change.`}
+            <Icon
+              name={scrolling ? "pause.fill" : "play.fill"}
+              size={20}
+              color={c.accent}
+            />
+            <DockLabel color={c.accent}>
+              {scrolling ? "Pause" : "Scroll"}
+            </DockLabel>
+          </DockButton>
+          <DockButton
+            hint={`Scroll speed ${SCROLL_SPEEDS[speedIdx].label}. Tap to change.`}
             onPress={cycleSpeed}
-            style={({ pressed }) => [
-              styles.dockBtn,
-              { backgroundColor: c.well, opacity: pressed ? 0.7 : 1 },
-            ]}
           >
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={[styles.dockSmallLabel, { color: c.text }]}
-            >
-              {SCROLL_SPEEDS[speedIdx].label}
+            <Icon name="speedometer" size={18} color={c.muted} />
+            <DockLabel color={c.text}>{SCROLL_SPEEDS[speedIdx].label}</DockLabel>
+          </DockButton>
+        </View>
+      </View>
+
+      {/* No dimming behind the panel: the song shows each change as it is made. */}
+      <Modal
+        visible={textOptionsOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
+        supportedOrientations={["portrait", "landscape"]}
+        onRequestClose={() => setTextOptionsOpen(false)}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close text options"
+          onPress={() => setTextOptionsOpen(false)}
+          style={styles.root}
+        />
+        <View
+          style={[
+            styles.textPanel,
+            {
+              backgroundColor: c.card,
+              borderColor: c.borderStrong,
+              shadowColor: c.shadow,
+              marginBottom: dockBottomPad,
+            },
+          ]}
+        >
+          <View style={styles.textRow}>
+            <Text style={[styles.textRowLabel, { color: c.text }]}>
+              Note size
             </Text>
-          </Pressable>
-
-          <View style={[styles.dockDivider, { backgroundColor: c.border }]} />
-
-          {/* Lyrics / Notes-only toggle */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              notesOnly ? "Show lyrics" : "Show notes only"
-            }
-            accessibilityState={{ selected: notesOnly }}
-            onPress={toggleLyricsMode}
-            style={({ pressed }) => [
-              styles.dockBtn,
-              {
-                backgroundColor: notesOnly ? c.accentSoft : c.well,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={[
-                styles.dockSmallLabel,
-                { color: notesOnly ? c.accent : c.text },
-              ]}
-            >
-              {notesOnly ? "Notes" : "Lyrics"}
-            </Text>
-          </Pressable>
-
-          <View style={[styles.dockDivider, { backgroundColor: c.border }]} />
-
-          {/* Font size controls */}
-          <View style={styles.sizer}>
-            <DockSizeBtn
-              c={c}
-              label="A−"
+            <DockButton
               hint="Smaller notes"
+              background={c.well}
+              compact
               disabled={sizeIdx === 0}
               onPress={() => changeSize(-1)}
-            />
-            <DockSizeBtn
-              c={c}
-              label="A+"
+            >
+              <DockLabel color={c.text}>A−</DockLabel>
+            </DockButton>
+            <Text style={[styles.sizeStep, { color: c.muted }]}>
+              {sizeIdx + 1} of {NOTE_SIZES.length}
+            </Text>
+            <DockButton
               hint="Larger notes"
+              background={c.well}
+              compact
               disabled={sizeIdx === NOTE_SIZES.length - 1}
               onPress={() => changeSize(1)}
+            >
+              <DockLabel color={c.text}>A+</DockLabel>
+            </DockButton>
+          </View>
+          <View style={styles.textRow}>
+            <Text style={[styles.textRowLabel, { color: c.text }]}>
+              Show lyrics
+            </Text>
+            <Switch
+              accessibilityLabel="Show lyrics"
+              value={!notesOnly}
+              onValueChange={toggleLyricsMode}
+              trackColor={{ false: c.borderStrong, true: c.accent }}
+              thumbColor={Platform.OS === "android" ? c.text : undefined}
             />
           </View>
         </View>
-      </View>
+      </Modal>
 
       <NotationGuideModal
         visible={guideOpen}
@@ -641,38 +647,47 @@ export default function SongScreen({
   );
 }
 
-function DockSizeBtn({
-  c,
-  label,
+function DockButton({
   hint,
-  disabled,
+  compact = false,
+  disabled = false,
+  background,
   onPress,
+  children,
 }: {
-  c: Palette;
-  label: string;
   hint: string;
-  disabled: boolean;
+  compact?: boolean;
+  disabled?: boolean;
+  background?: string;
   onPress: () => void;
+  children: ReactNode;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={hint}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={4}
       style={({ pressed }) => [
-        styles.sizeBtn,
-        { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 },
+        styles.dockBtn,
+        !compact && styles.dockBtnWide,
+        {
+          backgroundColor: background,
+          opacity: disabled ? 0.3 : pressed ? 0.6 : 1,
+        },
       ]}
     >
-      <Text
-        maxFontSizeMultiplier={1.3}
-        style={[styles.sizeLabel, { color: c.text }]}
-      >
-        {label}
-      </Text>
+      {children}
     </Pressable>
+  );
+}
+
+function DockLabel({ color, children }: { color: string; children: string }) {
+  return (
+    <Text maxFontSizeMultiplier={1.3} style={[styles.dockLabel, { color }]}>
+      {children}
+    </Text>
   );
 }
 
@@ -930,43 +945,50 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 8,
   },
-  dockPlay: {
+  dockBtn: {
+    minWidth: 56,
     minHeight: Platform.OS === "android" ? 48 : 44,
     paddingHorizontal: 12,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dockPlayText: {
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  dockBtn: {
-    minHeight: Platform.OS === "android" ? 48 : 44,
-    paddingHorizontal: 10,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dockSmallLabel: {
-    fontSize: 12.5,
-    fontWeight: "700",
-  },
-  dockDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 22,
-  },
-  sizer: {
+    borderRadius: 24,
     flexDirection: "row",
     alignItems: "center",
-  },
-  sizeBtn: {
-    minWidth: 40,
-    minHeight: Platform.OS === "android" ? 48 : 44,
-    alignItems: "center",
     justifyContent: "center",
+    gap: 6,
   },
-  sizeLabel: {
+  // Wide enough for the longest label, so nothing moves when Scroll or the speed changes.
+  dockBtnWide: {
+    minWidth: 120,
+  },
+  textPanel: {
+    alignSelf: "center",
+    width: "92%",
+    maxWidth: 420,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 8,
+    borderRadius: 28,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  textRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 52,
+  },
+  textRowLabel: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  sizeStep: {
+    minWidth: 60,
+    fontSize: 14,
+    textAlign: "center",
+  },
+  dockLabel: {
     fontSize: 14,
     fontWeight: "700",
   },

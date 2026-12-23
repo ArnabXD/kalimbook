@@ -12,7 +12,11 @@ export type IconName =
   | "gearshape"
   | "tuningfork"
   | "chevron.right"
-  | "shuffle";
+  | "shuffle"
+  | "play.fill"
+  | "pause.fill"
+  | "textformat.size"
+  | "speedometer";
 
 const MATERIAL_ICON: Record<
   IconName,
@@ -25,6 +29,10 @@ const MATERIAL_ICON: Record<
   tuningfork: "graphic-eq",
   "chevron.right": "chevron-right",
   shuffle: "shuffle",
+  "play.fill": "play-arrow",
+  "pause.fill": "pause",
+  "textformat.size": "format-size",
+  speedometer: "speed",
 };
 
 /** Renders an SF Symbol on iOS and a MaterialIcons glyph elsewhere. */
