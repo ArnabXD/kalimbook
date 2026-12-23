@@ -52,25 +52,17 @@ export function Libraries({ c }: { c: Palette }) {
   );
 
   return (
-    <>
+    <View style={styles.section}>
       <Text
         accessibilityRole="header"
         style={[styles.sectionTitle, { color: c.text }]}
       >
         Song libraries
       </Text>
-      {sources.map(({ url, name, count }) => (
-        <View key={url} style={[styles.source, { borderColor: c.border }]}>
-          <Text style={[styles.name, { color: c.text }]}>{name}</Text>
-          <Text style={[styles.hint, { color: c.muted }]}>
-            {count} song{count === 1 ? "" : "s"} · {url}
-          </Text>
-          <View style={styles.actions}>
-            {action("Update", name, () => run(() => addLibrary(url)))}
-            {action("Remove", name, () => run(() => removeLibrary(url)))}
-          </View>
-        </View>
-      ))}
+      <Text style={[styles.hint, { color: c.muted }]}>
+        Kalimba comes without songs. Libraries are made and hosted by other
+        people, who are responsible for what is in them.
+      </Text>
       <View style={styles.addRow}>
         <TextInput
           accessibilityLabel="Library address"
@@ -108,17 +100,26 @@ export function Libraries({ c }: { c: Palette }) {
           {error}
         </Text>
       )}
-      <Text style={[styles.hint, { color: c.muted }]}>
-        Kalimba comes without songs. Libraries are made and hosted by other
-        people, who are responsible for what is in them.
-      </Text>
-    </>
+      {sources.map(({ url, name, count }) => (
+        <View key={url} style={[styles.source, { borderColor: c.border }]}>
+          <Text style={[styles.name, { color: c.text }]}>{name}</Text>
+          <Text style={[styles.hint, { color: c.muted }]}>
+            {count} song{count === 1 ? "" : "s"} · {url}
+          </Text>
+          <View style={styles.actions}>
+            {action("Update", name, () => run(() => addLibrary(url)))}
+            {action("Remove", name, () => run(() => removeLibrary(url)))}
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
 const minHeight = Platform.OS === "android" ? 48 : 44;
 
 const styles = StyleSheet.create({
+  section: { gap: 12 },
   sectionTitle: { fontSize: 19, fontWeight: "700" },
   source: {
     paddingHorizontal: 14,

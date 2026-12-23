@@ -30,7 +30,6 @@ import {
 } from "../components/FilterTabs";
 import { HeaderButton, Icon } from "../components/Icon";
 import { NotationGuideModal } from "../components/NotationGuideModal";
-import { SettingsModal } from "../components/SettingsModal";
 import { StickyFrom, StickyHeader } from "../components/StickyHeader";
 import {
   FILTERS,
@@ -83,7 +82,6 @@ export default function HomeScreen() {
   const { filter, changeFilter, position, slideStyle, swipe, entered } =
     useFilterSwipe(width);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   // A share of the list, not an index, because the list changes with the libraries.
   const [pick, setPick] = useState(() => Math.random());
   // Set when Shuffle is pressed; stops mattering once lastSongId changes (a song was opened).
@@ -121,7 +119,7 @@ export default function HomeScreen() {
             icon="gearshape"
             label="Settings"
             c={c}
-            onPress={() => setSettingsOpen(true)}
+            onPress={() => navigation.navigate("Settings")}
           />
         </View>
       ),
@@ -393,7 +391,7 @@ export default function HomeScreen() {
                     </Text>
                     <Pressable
                       accessibilityRole="button"
-                      onPress={() => setSettingsOpen(true)}
+                      onPress={() => navigation.navigate("Settings")}
                       style={[
                         styles.emptyBtn,
                         { backgroundColor: c.accentSoft },
@@ -459,11 +457,6 @@ export default function HomeScreen() {
       <NotationGuideModal
         visible={guideOpen}
         onClose={() => setGuideOpen(false)}
-        c={c}
-      />
-      <SettingsModal
-        visible={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
         c={c}
       />
     </>

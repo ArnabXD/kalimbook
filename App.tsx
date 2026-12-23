@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import HomeScreen from "./src/screens/HomeScreen";
+import SettingsScreen from "./src/screens/SettingsScreen";
 import SongScreen from "./src/screens/SongScreen";
 import TunerScreen from "./src/screens/TunerScreen";
 import { FONTS, usePalette } from "./src/theme";
@@ -43,6 +44,15 @@ const RootStack = createNativeStackNavigator({
     Song: {
       screen: SongScreen,
       options: {
+        headerBackButtonDisplayMode: "minimal",
+        headerShadowVisible: false,
+      },
+    },
+    Settings: {
+      screen: SettingsScreen,
+      options: {
+        title: "Settings",
+        headerTitleStyle: { fontFamily: FONTS.text, fontWeight: "700" },
         headerBackButtonDisplayMode: "minimal",
         headerShadowVisible: false,
       },
