@@ -1,4 +1,4 @@
-// The library file format. kalimba-library keeps a copy of this file for its checker, so it imports nothing.
+// The library file format. The library repos keep a copy of this file for their checker, so it imports nothing.
 
 export type Line = { text: string; notes?: true; suspect?: true };
 /** `octavesUnsure`: the source left out octave marks, so notes may be an octave off. */
