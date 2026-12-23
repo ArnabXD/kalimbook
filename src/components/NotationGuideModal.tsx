@@ -1,9 +1,10 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette } from "../theme";
 import { KalimbaDiagram } from "./KalimbaDiagram";
 import { Sheet } from "./Sheet";
+import { Text } from "./Text";
 
 type Props = {
   visible: boolean;
@@ -28,7 +29,7 @@ const SYMBOLS: SymbolRow[] = [
   {
     token: "1° – 7°",
     title: "Middle & high octave",
-    detail: "Each ° dot raises the pitch by one octave (2°° and 3°° are highest).",
+    detail: "A dot above means one octave up, and two dots mean two octaves up.",
   },
   {
     token: "…  ~",
@@ -140,7 +141,6 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
 const styles = StyleSheet.create({
   lead: { fontSize: 15, lineHeight: 22 },
   sectionTitle: {
-    fontFamily: FONTS.serif,
     fontSize: 19,
     fontWeight: "700",
     marginTop: 4,
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tokenText: {
-    fontFamily: FONTS.mono,
+    fontFamily: FONTS.notes,
     fontSize: 14,
     fontWeight: "700",
   },

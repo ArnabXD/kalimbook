@@ -31,11 +31,11 @@ const RootStack = createNativeStackNavigator({
         headerShadowVisible: false,
         headerLargeTitleStyle: {
           color: theme.colors.text,
-          fontFamily: FONTS.serif,
+          fontFamily: FONTS.text,
           fontWeight: "700",
         },
         headerTitleStyle: {
-          fontFamily: FONTS.serif,
+          fontFamily: FONTS.text,
           fontWeight: "700",
         },
       }),
@@ -51,6 +51,7 @@ const RootStack = createNativeStackNavigator({
       screen: TunerScreen,
       options: {
         title: "Tuner",
+        headerTitleStyle: { fontFamily: FONTS.text, fontWeight: "700" },
         headerBackButtonDisplayMode: "minimal",
         headerShadowVisible: false,
       },
@@ -75,6 +76,12 @@ export default function App() {
   const base = isDark ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
+    fonts: {
+      regular: { fontFamily: FONTS.text, fontWeight: "400" },
+      medium: { fontFamily: FONTS.text, fontWeight: "500" },
+      bold: { fontFamily: FONTS.text, fontWeight: "600" },
+      heavy: { fontFamily: FONTS.text, fontWeight: "700" },
+    } as const,
     colors: {
       ...base.colors,
       primary: c.accent,

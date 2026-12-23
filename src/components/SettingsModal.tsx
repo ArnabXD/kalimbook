@@ -1,10 +1,11 @@
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 
 import { setKeyCount, useLibraryState } from "../storage";
-import { FONTS, type Palette } from "../theme";
+import { type Palette } from "../theme";
 import { KalimbaDiagram } from "./KalimbaDiagram";
 import { Libraries } from "./Libraries";
 import { Sheet } from "./Sheet";
+import { Text } from "./Text";
 
 export function SettingsModal({
   visible,
@@ -63,7 +64,7 @@ export function SettingsModal({
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontFamily: FONTS.serif, fontSize: 19, fontWeight: "700" },
+  sectionTitle: { fontSize: 19, fontWeight: "700" },
   choice: { flexDirection: "row", padding: 4, borderRadius: 28 },
   option: {
     flex: 1,

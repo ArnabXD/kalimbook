@@ -15,7 +15,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   type ViewStyle,
   useAnimatedValue,
 } from "react-native";
@@ -27,6 +26,7 @@ import {
 
 import type { FilterKey } from "../songs";
 import type { Palette } from "../theme";
+import { Text } from "./Text";
 
 const FILTER_ORDER: FilterKey[] = ["ready", "all", "saved", "tuned"];
 

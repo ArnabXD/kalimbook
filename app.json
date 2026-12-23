@@ -23,6 +23,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withSearchFont",
       "expo-sqlite",
       [
         "expo-splash-screen",
@@ -36,7 +37,41 @@
           }
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Anek Latin",
+                "fontDefinitions": [
+                  { "path": "./assets/fonts/AnekLatin-Regular.ttf", "weight": 400 },
+                  { "path": "./assets/fonts/AnekLatin-Medium.ttf", "weight": 500 },
+                  { "path": "./assets/fonts/AnekLatin-SemiBold.ttf", "weight": 600 },
+                  { "path": "./assets/fonts/AnekLatin-Bold.ttf", "weight": 700 }
+                ]
+              },
+              {
+                "fontFamily": "Kalimba Notes",
+                "fontDefinitions": [
+                  { "path": "./assets/fonts/KalimbaNotes-Medium.ttf", "weight": 500 },
+                  { "path": "./assets/fonts/KalimbaNotes-Bold.ttf", "weight": 700 }
+                ]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": [
+              "./assets/fonts/AnekLatin-Regular.ttf",
+              "./assets/fonts/AnekLatin-Medium.ttf",
+              "./assets/fonts/AnekLatin-SemiBold.ttf",
+              "./assets/fonts/AnekLatin-Bold.ttf",
+              "./assets/fonts/KalimbaNotes-Medium.ttf",
+              "./assets/fonts/KalimbaNotes-Bold.ttf"
+            ]
+          }
+        }
+      ],
       [
         "react-native-audio-api",
         {

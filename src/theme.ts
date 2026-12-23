@@ -1,4 +1,4 @@
-import { Platform, useColorScheme } from "react-native";
+import { useColorScheme } from "react-native";
 
 const light = {
   bg: "#F7F2EA",
@@ -65,17 +65,11 @@ export type Palette = typeof light;
 export const usePalette = (): Palette =>
   useColorScheme() === "dark" ? dark : light;
 
+/** Built by scripts/fonts.py and put in the app by the expo-font plugin in app.json. */
 export const FONTS = {
-  serif: Platform.select({
-    ios: "Georgia",
-    android: "serif",
-    default: "Georgia, serif",
-  }),
-  mono: Platform.select({
-    ios: "Menlo",
-    android: "monospace",
-    default: "monospace",
-  }),
+  text: "Anek Latin",
+  /** Draws "1°°" and "5\u0323" as one digit with dots. For notes only. */
+  notes: "Kalimba Notes",
 };
 
 export const NOTE_SIZES = [15, 17, 19, 22, 26, 30] as const;

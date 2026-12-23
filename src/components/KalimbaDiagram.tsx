@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import {
   GUIDE_TINES,
@@ -9,6 +9,7 @@ import {
   tinesOf,
 } from "../songs";
 import { FONTS, type Palette } from "../theme";
+import { Text } from "./Text";
 
 type Props = {
   c: Palette;
@@ -205,14 +206,13 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   tineNum: {
-    fontSize: 7.5,
-    fontFamily: FONTS.mono,
-    lineHeight: 9,
+    fontSize: 10,
+    fontFamily: FONTS.notes,
+    lineHeight: 15,
   },
   tineLetter: {
     marginTop: 4,
-    fontSize: 8.5,
-    fontFamily: FONTS.mono,
+    fontSize: 10,
   },
   soundhole: {
     position: "absolute",

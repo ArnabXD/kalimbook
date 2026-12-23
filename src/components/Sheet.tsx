@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { FONTS, type Palette } from "../theme";
+import { type Palette } from "../theme";
+import { Text } from "./Text";
 
 /** A page sheet with a title, a Done button and scrolling content. */
 export function Sheet({
@@ -70,7 +71,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontFamily: FONTS.serif,
     fontSize: 24,
     fontWeight: "700",
   },

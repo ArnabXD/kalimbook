@@ -19,7 +19,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
@@ -45,6 +44,7 @@ import {
   useLibraryState,
 } from "../storage";
 import { FONTS, NOTE_SIZES, type Palette, usePalette } from "../theme";
+import { Text } from "../components/Text";
 
 const SCROLL_SPEEDS = [
   { label: "Slow", pxPerSec: 18 },
@@ -701,7 +701,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   title: {
-    fontFamily: FONTS.serif,
     fontSize: 30,
     lineHeight: 36,
     fontWeight: "700",
@@ -781,7 +780,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   changeTine: {
-    fontFamily: FONTS.mono,
+    fontFamily: FONTS.notes,
     fontSize: 13,
     fontWeight: "800",
   },
@@ -808,7 +807,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   skipMark: {
-    fontFamily: FONTS.mono,
+    fontFamily: FONTS.notes,
     fontSize: 16,
     fontWeight: "800",
   },

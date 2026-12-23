@@ -4,13 +4,13 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
 
 import { addLibrary, removeLibrary, useLibraryState } from "../storage";
 import { FONTS, type Palette } from "../theme";
+import { Text } from "./Text";
 
 /** Settings section to add, update and remove song libraries. */
 export function Libraries({ c }: { c: Palette }) {
@@ -119,7 +119,7 @@ export function Libraries({ c }: { c: Palette }) {
 const minHeight = Platform.OS === "android" ? 48 : 44;
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontFamily: FONTS.serif, fontSize: 19, fontWeight: "700" },
+  sectionTitle: { fontSize: 19, fontWeight: "700" },
   source: {
     paddingHorizontal: 14,
     paddingTop: 12,
@@ -137,6 +137,7 @@ const styles = StyleSheet.create({
     minHeight,
     borderRadius: 14,
     paddingHorizontal: 14,
+    fontFamily: FONTS.text,
     fontSize: 15,
   },
   addBtn: {

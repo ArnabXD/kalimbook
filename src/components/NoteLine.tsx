@@ -26,6 +26,8 @@ export const NoteLine = memo(function NoteLine({ text, size, c }: Props) {
         {
           fontSize: size,
           lineHeight,
+          // Songs often write a phrase as one run ("3°1°°7°6°"), which blurs together when set tight.
+          letterSpacing: size * 0.22,
           color: c.text,
         },
       ]}
@@ -95,8 +97,7 @@ export const NoteLine = memo(function NoteLine({ text, size, c }: Props) {
 
 const styles = StyleSheet.create({
   base: {
-    fontFamily: FONTS.mono,
-    letterSpacing: 0.2,
+    fontFamily: FONTS.notes,
   },
   note: {
     fontWeight: "700",
@@ -111,6 +112,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   repeat: {
+    letterSpacing: 0,
     fontWeight: "700",
   },
 });

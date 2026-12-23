@@ -17,7 +17,6 @@ import {
   Pressable,
   type ScrollViewProps,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -42,6 +41,7 @@ import {
 } from "../songs";
 import { findSongs, useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
+import { Text } from "../components/Text";
 
 /** The list's rows: a line about the results, then the songs. */
 type Row = SongSummary | "summary";
@@ -715,7 +715,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   spotlightTitle: {
-    fontFamily: FONTS.serif,
     fontSize: 21,
     lineHeight: 26,
     fontWeight: "700",
@@ -731,7 +730,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   spotlightNotes: {
-    fontFamily: FONTS.mono,
+    fontFamily: FONTS.notes,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "600",
@@ -841,7 +840,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   notesPreview: {
-    fontFamily: FONTS.mono,
+    fontFamily: FONTS.notes,
     fontSize: 12.5,
     lineHeight: 17,
     letterSpacing: 0.2,
@@ -872,7 +871,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   emptyTitle: {
-    fontFamily: FONTS.serif,
     fontSize: 20,
     fontWeight: "700",
   },

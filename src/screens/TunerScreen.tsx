@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -17,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { detectPitch, loudness, nearestNote, trackNote } from "../pitch";
 import { tineFor } from "../songs";
 import { FONTS, type Palette, usePalette } from "../theme";
+import { Text } from "../components/Text";
 
 const IN_TUNE_CENTS = 5;
 
@@ -437,7 +437,17 @@ export default function TunerScreen() {
           >
             {detail || " "}
           </Text>
-          <Text style={[styles.hint, { color: c.text }]}>{hint}</Text>
+          <Text style={[styles.hint, { color: c.text }]}>
+            {hint.split(/([1-7](?:°+|\u0323))/).map((part, i) =>
+              i % 2 ? (
+                <Text key={i} style={styles.hintNote}>
+                  {part}
+                </Text>
+              ) : (
+                part
+              ),
+            )}
+          </Text>
         </View>
       </ScrollView>
       <TinePicker c={c} picked={picked} onPick={pick} />
@@ -473,7 +483,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   note: {
-    fontFamily: FONTS.serif,
     fontSize: 112,
     lineHeight: 132,
     fontWeight: "700",
@@ -489,7 +498,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
   },
   tine: {
-    fontFamily: FONTS.mono,
+    fontFamily: FONTS.notes,
     fontSize: 32,
     lineHeight: 40,
     fontWeight: "700",
@@ -565,7 +574,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   chipLabel: {
-    fontFamily: FONTS.mono,
+    fontFamily: FONTS.notes,
     fontSize: 17,
     fontWeight: "700",
   },
@@ -573,7 +582,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   problemTitle: {
-    fontFamily: FONTS.serif,
     fontSize: 22,
     fontWeight: "700",
     textAlign: "center",
@@ -585,6 +593,9 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     // Room for three lines, so the screen does not jump when the advice changes.
     minHeight: 63,
+  },
+  hintNote: {
+    fontFamily: FONTS.notes,
   },
   button: {
     minHeight: 48,
