@@ -386,8 +386,7 @@ export default function HomeScreen() {
                       No songs yet
                     </Text>
                     <Text style={[styles.emptyBody, { color: c.muted }]}>
-                      Kalimba comes without songs. Add a library to fill this
-                      list.
+                      Add a library to fill this list.
                     </Text>
                     <Pressable
                       accessibilityRole="button"

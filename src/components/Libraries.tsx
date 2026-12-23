@@ -60,8 +60,8 @@ export function Libraries({ c }: { c: Palette }) {
         Song libraries
       </Text>
       <Text style={[styles.hint, { color: c.muted }]}>
-        Kalimba comes without songs. Libraries are made and hosted by other
-        people, who are responsible for what is in them.
+        Kalimba comes with a few public domain tunes. Other libraries are made
+        and hosted by other people, who are responsible for what is in them.
       </Text>
       <View style={styles.addRow}>
         <TextInput

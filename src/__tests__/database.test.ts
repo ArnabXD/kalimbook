@@ -2,7 +2,9 @@ import assert from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createTables, deleteSource, findPhrase, readSong, readSources, readSummaries, saveSource } from '../database';
+import { parseLibrary } from '../library';
 import { summaryOf } from '../songs';
+import starter from '../starter.json';
 import { songs } from './fixture';
 
 /** expo-sqlite's calls on Node's SQLite, since the native module can't run here. */
@@ -23,6 +25,20 @@ function open(before = '') {
   createTables(db); // runs on every start
   return db as Parameters<typeof createTables>[0];
 }
+
+test('only a new database asks for the starter tunes', () => {
+  const db = open();
+  assert.equal(createTables(db), false);
+  db.execSync('PRAGMA user_version = 0; DROP TABLE songs; DROP TABLE sources');
+  assert.equal(createTables(db), true);
+});
+
+test('the starter tunes are a valid library with nothing hidden', () => {
+  const db = open();
+  saveSource(db, A, parseLibrary(JSON.stringify(starter)));
+  assert.equal(readSources(db)[0].count, starter.songs.length);
+});
+
 const A = 'https://a.example/songs.json';
 const B = 'https://b.example/songs.json';
 

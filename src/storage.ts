@@ -15,6 +15,7 @@ import {
 } from "./database";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
 import type { KeyCount, SongSummary } from "./songs";
+import starter from "./starter.json";
 
 const KEYS = {
   favorites: "kalimba:favorites",
@@ -25,12 +26,20 @@ const KEYS = {
   sources: "kalimba:sources",
 } as const;
 
+/** Where src/starter.json comes from, so Update in Settings gets newer tunes. */
+const STARTER_URL =
+  "https://tangled.org/arnabxd.bsky.social/kalimba-notes/raw/main/songs.json";
+
 let database: ReturnType<typeof openDatabaseSync> | null = null;
 function getDb() {
   if (!database) {
     const db = openDatabaseSync("library.db");
-    createTables(db);
+    const isNew = createTables(db);
     moveOldLibraries(db);
+    // Only once, so the tunes stay away after the user removes them.
+    if (isNew && readSources(db).length === 0) {
+      saveSource(db, STARTER_URL, parseLibrary(JSON.stringify(starter)));
+    }
     database = db;
   }
   return database;

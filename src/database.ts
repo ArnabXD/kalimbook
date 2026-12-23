@@ -17,9 +17,10 @@ export const appId = (url: string, id: string) => `${url}#${id}`;
 /** Raise this when the tables, `summaryOf` or `searchTextOf` change: saved songs are then stored again. */
 const VERSION = 1;
 
-export function createTables(db: Db): void {
+/** Returns true when the database is new. */
+export function createTables(db: Db): boolean {
   const now = db.getFirstSync<{ user_version: number }>("PRAGMA user_version");
-  if (now?.user_version === VERSION) return;
+  if (now?.user_version === VERSION) return false;
   db.withTransactionSync(() => {
     db.execSync(`
       CREATE TABLE IF NOT EXISTS sources (url TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
@@ -47,6 +48,7 @@ export function createTables(db: Db): void {
     }
     db.execSync(`PRAGMA user_version = ${VERSION}`);
   });
+  return !now?.user_version;
 }
 
 /** The songs must already have the app's ids. */
