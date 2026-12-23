@@ -109,6 +109,15 @@ export default function SettingsScreen() {
         />
         <View style={[styles.rule, { backgroundColor: c.border }]} />
         <Row
+          icon="paperplane.circle"
+          title="Get help"
+          detail="Ask on Telegram"
+          link
+          c={c}
+          onPress={() => Linking.openURL("https://telegram.dog/xdbots")}
+        />
+        <View style={[styles.rule, { backgroundColor: c.border }]} />
+        <Row
           icon="cup.and.saucer"
           title="Buy me a coffee"
           detail="Support work on Kalimba"

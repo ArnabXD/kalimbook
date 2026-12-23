@@ -21,7 +21,8 @@ export type IconName =
   | "arrow.up.right"
   | "exclamationmark.triangle"
   | "music.note.list"
-  | "cup.and.saucer";
+  | "cup.and.saucer"
+  | "paperplane.circle";
 
 const MATERIAL_ICON: Record<
   IconName,
@@ -43,6 +44,7 @@ const MATERIAL_ICON: Record<
   "exclamationmark.triangle": "warning-amber",
   "music.note.list": "library-music",
   "cup.and.saucer": "local-cafe",
+  "paperplane.circle": "telegram",
 };
 
 /** Renders an SF Symbol on iOS and a MaterialIcons glyph elsewhere. */
