@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { version } from "../../package.json";
 import { Icon, type IconName } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
@@ -127,6 +128,9 @@ export default function SettingsScreen() {
             onPress={() => navigation.navigate("Licenses")}
           />
         </View>
+        <Text selectable style={[styles.version, { color: c.muted }]}>
+          Kalimbook {version}
+        </Text>
       </View>
 
       <NotationGuideModal
@@ -197,6 +201,7 @@ const styles = StyleSheet.create({
   },
   optionText: { fontSize: 15, fontWeight: "700" },
   hint: { fontSize: 14, lineHeight: 20 },
+  version: { fontSize: 14, textAlign: "center" },
   groups: { gap: 16 },
   group: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
   row: {
