@@ -84,7 +84,7 @@ for (const file of readdirSync(out, { recursive: true, encoding: "utf8" })) {
 }
 
 const found = new Map<string, string | undefined>([
-  ["Kalimba", readFileSync("LICENSE", "utf8")],
+  ["Kalimbook", readFileSync("LICENSE", "utf8")],
   ["Anek Latin and Kalimba Notes fonts", readFileSync("assets/fonts/OFL.txt", "utf8")],
   ["PFFFT", headerComment("react-native-audio-api/common/cpp/audioapi/libs/pffft/pffft.c")],
   ["base64.h", headerComment("react-native-audio-api/common/cpp/audioapi/libs/base64/base64.h")],
@@ -107,7 +107,7 @@ const texts: string[] = [];
 const items = [...found]
   .sort(([a], [b]) =>
     // The app itself comes first.
-    a === "Kalimba" ? -1 : b === "Kalimba" ? 1 : a.localeCompare(b, "en", { sensitivity: "base" }),
+    a === "Kalimbook" ? -1 : b === "Kalimbook" ? 1 : a.localeCompare(b, "en", { sensitivity: "base" }),
   )
   .map(([name, raw]) => {
     const text = raw && unwrap(raw);

@@ -31,7 +31,7 @@ export default function LicensesScreen() {
         keyExtractor={(item) => item.name}
         ListHeaderComponent={
           <Text style={[styles.intro, { color: c.muted }]}>
-            Kalimba is built with the work of these people and projects. Tap one
+            Kalimbook is built with the work of these people and projects. Tap one
             to read its license.
           </Text>
         }

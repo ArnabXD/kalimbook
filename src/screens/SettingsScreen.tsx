@@ -112,7 +112,7 @@ export default function SettingsScreen() {
           <Row
             icon="coffee"
             title="Buy me a coffee"
-            detail="Support work on Kalimba"
+            detail="Support work on Kalimbook"
             link
             c={c}
             onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
@@ -122,7 +122,7 @@ export default function SettingsScreen() {
           <Row
             icon="scale"
             title="Licenses"
-            detail="The open source work Kalimba uses"
+            detail="The open source work Kalimbook uses"
             c={c}
             onPress={() => navigation.navigate("Licenses")}
           />

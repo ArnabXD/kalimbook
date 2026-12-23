@@ -29,7 +29,7 @@ const RootStack = createNativeStackNavigator({
     Songs: {
       screen: HomeScreen,
       options: ({ theme }) => ({
-        title: "Kalimba",
+        title: "Kalimbook",
         headerLargeTitle: true,
         headerLargeTitleShadowVisible: false,
         // iOS would blur and tint the bar, leaving a seam above the pinned tabs.

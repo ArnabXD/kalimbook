@@ -1,4 +1,4 @@
-Kalimba tabs and tuner app: Expo, React Native, bun.
+Kalimbook, a kalimba tabs and tuner app: Expo, React Native, bun.
 
 - Expo changes every SDK. Before using an Expo or React Native API, read the docs for the `expo` version in `package.json`: `https://docs.expo.dev/versions/v<major>.0.0/` (index: https://docs.expo.dev/llms.txt).
 - Navigation is React Navigation, set up in `App.tsx`. Not Expo Router.

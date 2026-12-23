@@ -168,7 +168,7 @@ export default function LibrariesScreen() {
       )}
 
       <Text style={[styles.hint, { color: c.muted }]}>
-        Kalimba comes with a few public domain tunes. Other libraries are made
+        Kalimbook comes with a few public domain tunes. Other libraries are made
         and hosted by other people, who are responsible for what is in them.
       </Text>
     </ScrollView>

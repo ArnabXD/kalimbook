@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Kalimba",
+    "name": "Kalimbook",
     "slug": "kalimba",
     "version": "1.0.0",
     "orientation": "default",
@@ -81,7 +81,7 @@
       [
         "react-native-audio-api",
         {
-          "iosMicrophonePermission": "Kalimba listens to your instrument to show its pitch while the tuner is open.",
+          "iosMicrophonePermission": "Kalimbook listens to your instrument to show its pitch while the tuner is open.",
           "iosBackgroundMode": false,
           "androidPermissions": ["android.permission.RECORD_AUDIO"],
           "androidForegroundService": false
