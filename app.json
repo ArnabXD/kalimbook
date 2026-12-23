@@ -2,7 +2,6 @@
   "expo": {
     "name": "Kalimbook",
     "slug": "kalimba",
-    "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -30,6 +29,7 @@
     },
     "plugins": [
       "./plugins/withSearchFont",
+      "./plugins/withApkSplits",
       "expo-sqlite",
       [
         "expo-splash-screen",

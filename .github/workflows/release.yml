@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Check that the tag is the app version
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bunx tsc --noEmit
+      - run: bunx expo lint
+
+      - run: bunx expo prebuild -p android --no-install
+
+      - name: Build the APKs
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          ./gradlew :app:assembleRelease --console=plain \
+            -PsplitApks=true \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias=kalimbook \
+            -Pandroid.injected.signing.key.password="$KEYSTORE_PASSWORD"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir release
+          for apk in android/app/build/outputs/apk/release/*.apk; do
+            name=$(basename "$apk")
+            name=${name#app-}
+            cp "$apk" "release/kalimbook-$GITHUB_REF_NAME-${name%-release.apk}.apk"
+          done
+          # Turn the minified lines in a crash report back into source lines: JavaScript, then Java.
+          gzip -c android/app/build/generated/sourcemaps/react/release/index.android.bundle.map > "release/kalimbook-$GITHUB_REF_NAME-sourcemap.map.gz"
+          gzip -c android/app/build/outputs/mapping/release/mapping.txt > "release/kalimbook-$GITHUB_REF_NAME-mapping.txt.gz"
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes

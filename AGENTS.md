@@ -4,6 +4,7 @@ Kalimbook, a kalimba tabs and tuner app: Expo, React Native, bun.
 - Navigation is React Navigation, set up in `App.tsx`. Not Expo Router.
 - The only songs in the app are the public domain tunes in `src/starter.json`, a copy of `songs.json` in `kalimba-public-library`: change both. No other songs may be committed, tests included: use `src/__tests__/fixture.ts`. All other songs come from libraries, JSON files the user adds by URL. The format is `src/library.ts`; `kalimba-library` and `kalimba-public-library` have copies, so change all three.
 - `ios/` and `android/` are generated and gitignored. Never edit them; use `app.json` and config plugins.
+- To release: change `version` in `package.json` (the only place), commit, and push a tag `v<version>`. `.github/workflows/release.yml` builds the APKs.
 - Expo Go does not work here. After adding a native library, rebuild with `bunx expo run:ios` or `run:android`.
 - Add packages with `bunx expo install <package>`, never `bun add`.
 - After adding, updating or removing a package, run `bun scripts/licenses.ts`: it writes the texts on the Licenses page.
