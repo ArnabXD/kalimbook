@@ -1,9 +1,11 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { keysUsedOf, lowerOf, noteRuns, searchSongs, tinesOf, tokenizeNoteLine } from '../songs';
+import { type Song, keysUsedOf, lowerOf, noteRuns, searchSongs, searchTextOf, summaryOf, tinesOf, tokenizeNoteLine } from '../songs';
 import { songs } from './fixture';
 
-const titles = (query: string) => searchSongs(songs, query).map((s) => s.title);
+const search = (list: Song[], query: string) =>
+  searchSongs(list.map(summaryOf), query, (phrase) => new Set(list.filter((s) => searchTextOf(s).includes(phrase)).map((s) => s.id)));
+const titles = (query: string) => search(songs, query).map((s) => s.title);
 const TWINKLE = 'Twinkle Star (Night Album)';
 
 test('title words match in any order, without the punctuation', () => {
@@ -13,7 +15,7 @@ test('title words match in any order, without the punctuation', () => {
 
 test('title matches come before lyric matches', () => {
   // The lyric match is moved to the front of the library.
-  const found = searchSongs([...songs].reverse(), 'twinkle star');
+  const found = search([...songs].reverse(), 'twinkle star');
   assert.deepEqual(found.map((s) => s.title), [TWINKLE, 'Ode']);
 });
 

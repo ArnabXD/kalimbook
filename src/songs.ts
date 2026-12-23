@@ -2,6 +2,22 @@ import type { Line, Song } from "./library";
 
 export type { Song };
 
+/** The part of a song the list on Home shows. The rest is read when the song is opened. */
+export type SongSummary = {
+  id: string;
+  title: string;
+  subtitle: string;
+  keys: readonly string[];
+  tuning: string[];
+};
+export const summaryOf = (s: Song): SongSummary => ({
+  id: s.id,
+  title: s.title,
+  subtitle: subtitleOf(s),
+  keys: keysUsedOf(s),
+  tuning: s.tuning,
+});
+
 /** Standard 17-key C kalimba tines laid out physically from left to right. */
 export const KALIMBA_TINES = [
   "2°°",
@@ -195,57 +211,44 @@ export function lowerOf(
   return null;
 }
 
-// Songs that skip notes never get here; see `readSongs` in database.ts.
+// Songs that skip notes never get here; see `readSummaries` in database.ts.
 export const FILTERS = {
-  all: (_s: Song) => true,
-  ready: (s: Song) => s.tuning.length === 0,
-  tuned: (s: Song) => s.tuning.length > 0,
+  all: (_s: SongSummary) => true,
+  ready: (s: SongSummary) => s.tuning.length === 0,
+  tuned: (s: SongSummary) => s.tuning.length > 0,
 };
 
 export type FilterKey = keyof typeof FILTERS | "saved";
 
-// Lazily computed search index covering titles, credits, and lyrics so startup
-// avoids concatenating and lowercasing every song before the first frame.
-const haystackCache = new WeakMap<Song[], string[]>();
-function getHaystack(songs: Song[]): string[] {
-  let haystack = haystackCache.get(songs);
-  if (!haystack) {
-    haystack = songs.map((s) =>
-      (s.title + "\n" + s.lines.map((l) => l.text).join("\n")).toLowerCase(),
-    );
-    haystackCache.set(songs, haystack);
-  }
-  return haystack;
-}
+/** What search looks through: title, credits, lyrics and notes. */
+export const searchTextOf = (s: Song) =>
+  (s.title + "\n" + s.lines.map((l) => l.text).join("\n")).toLowerCase();
 
 /**
  * Songs matching a search. Titles match on every query word in any order and come first;
  * lyrics and credits need the exact phrase, or common words would match hundreds of songs.
  */
-export function searchSongs(songs: Song[], query: string): Song[] {
+export function searchSongs(
+  songs: SongSummary[],
+  query: string,
+  findPhrase: (phrase: string) => Set<string>,
+): SongSummary[] {
   const phrase = query.trim().toLowerCase();
   const words = phrase.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
-  const index = getHaystack(songs);
-  const inTitle: Song[] = [];
-  const elsewhere: Song[] = [];
-  songs.forEach((s, i) => {
+  const found = findPhrase(phrase);
+  const inTitle: SongSummary[] = [];
+  const elsewhere: SongSummary[] = [];
+  songs.forEach((s) => {
     const title = s.title.toLowerCase();
     if (words.length > 0 && words.every((w) => title.includes(w))) inTitle.push(s);
-    else if (index[i].includes(phrase)) elsewhere.push(s);
+    else if (found.has(s.id)) elsewhere.push(s);
   });
   return [...inTitle, ...elsewhere];
 }
 
 /** One-line "what you must do before playing this" (used for accessibility & summaries). */
-export const needs = (s: Song) =>
-  [
-    s.tuning.length ? `Tune ${s.tuning.join(", ")}` : "Standard C tuning",
-    s.skipped
-      ? `${s.skipped} unplayable note${s.skipped > 1 ? "s" : ""}, marked ×`
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+export const needs = (s: SongSummary) =>
+  s.tuning.length ? `Tune ${s.tuning.join(", ")}` : "Standard C tuning";
 
 const CREDIT = /^(singers?|lyrics|music|movie|film|album)\s*:?$/i;
 const HEADING = /^[A-Z][A-Z0-9 ]*:$/;

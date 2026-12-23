@@ -7,12 +7,14 @@ import {
   appId,
   createTables,
   deleteSource,
-  readSongs,
+  findPhrase,
+  readSong,
   readSources,
+  readSummaries,
   saveSource,
 } from "./database";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
-import type { KeyCount } from "./songs";
+import type { KeyCount, SongSummary } from "./songs";
 
 const KEYS = {
   favorites: "kalimba:favorites",
@@ -111,9 +113,26 @@ export function setNotesOnly(on: boolean): void {
   writeSync(KEYS.notesOnly, on ? "1" : "0");
 }
 
-function readLibraries(): { sources: Source[]; songs: Song[] } {
+function readLibraries(): { sources: Source[]; songs: SongSummary[] } {
   const db = getDb();
-  return { sources: readSources(db), songs: readSongs(db) };
+  return { sources: readSources(db), songs: readSummaries(db) };
+}
+
+export function getSong(id: string): Song | null {
+  try {
+    return readSong(getDb(), id);
+  } catch {
+    return null;
+  }
+}
+
+export function findSongs(phrase: string): Set<string> {
+  try {
+    return findPhrase(getDb(), phrase);
+  } catch {
+    // Search still matches titles.
+    return new Set();
+  }
 }
 
 type Library = {
@@ -121,7 +140,7 @@ type Library = {
   lastSongId: string | null;
   keyCount: KeyCount;
   sources: Source[];
-  songs: Song[];
+  songs: SongSummary[];
 };
 
 // Kept in memory so an update skips the disk reads and unchanged fields keep their identity.

@@ -38,6 +38,7 @@ import {
 import {
   getNoteSizeIdx,
   getNotesOnly,
+  getSong,
   recordLastSong,
   setNoteSizeIdx,
   setNotesOnly as persistNotesOnly,
@@ -58,11 +59,8 @@ export default function SongScreen({
   const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
-  const { songs, isFavorite, toggleFavorite, keyCount } = useLibraryState();
-  const original = useMemo(
-    () => songs.find((s) => s.id === route.params.id),
-    [songs, route.params.id],
-  );
+  const { isFavorite, toggleFavorite, keyCount } = useLibraryState();
+  const original = useMemo(() => getSong(route.params.id), [route.params.id]);
   const lower = useMemo(
     () => (original ? lowerOf(original, keyCount) : null),
     [original, keyCount],

@@ -36,17 +36,15 @@ import { StickyFrom, StickyHeader } from "../components/StickyHeader";
 import {
   FILTERS,
   type FilterKey,
-  type Song,
-  keysUsedOf,
+  type SongSummary,
   needs,
   searchSongs,
-  subtitleOf,
 } from "../songs";
-import { useLibraryState } from "../storage";
+import { findSongs, useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 
 /** The list's rows: a line about the results, then the songs. */
-type Row = Song | "summary";
+type Row = SongSummary | "summary";
 
 function Separator() {
   const c = usePalette();
@@ -134,12 +132,12 @@ export default function HomeScreen() {
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
   const matchesFilter = useCallback(
-    (s: Song, f: FilterKey) =>
+    (s: SongSummary, f: FilterKey) =>
       f === "saved" ? favSet.has(s.id) : FILTERS[f](s),
     [favSet],
   );
 
-  const matches = useMemo(() => (q ? searchSongs(songs, q) : songs), [songs, q]);
+  const matches = useMemo(() => (q ? searchSongs(songs, q, findSongs) : songs), [songs, q]);
   const found = useMemo(
     () => matches.filter((s) => matchesFilter(s, filter)),
     [matches, filter, matchesFilter],
@@ -239,7 +237,7 @@ export default function HomeScreen() {
   );
 
   const renderSong = useCallback(
-    (item: Song) => (
+    (item: SongSummary) => (
       <Animated.View style={slideStyle}>
         <SongRow
           song={item}
@@ -480,15 +478,15 @@ function SpotlightCard({
   onOpen,
   onShuffle,
 }: {
-  song: Song;
+  song: SongSummary;
   isResume: boolean;
   titleLines: number | undefined;
   c: Palette;
   onOpen: () => void;
   onShuffle: () => void;
 }) {
-  const sub = subtitleOf(song);
-  const keys = keysUsedOf(song);
+  const sub = song.subtitle;
+  const { keys } = song;
   const keysText = keys.join(" ");
   const statusLabel = [
     isResume ? "Continue" : "Picked for you",
@@ -610,7 +608,7 @@ const SongRow = memo(function SongRow({
   c,
   onSelect,
 }: {
-  song: Song;
+  song: SongSummary;
   saved: boolean;
   titleLines: number | undefined;
   leftPad: number;
@@ -619,8 +617,8 @@ const SongRow = memo(function SongRow({
   c: Palette;
   onSelect: (id: string) => void;
 }) {
-  const sub = subtitleOf(song);
-  const keysText = keysUsedOf(song).join(" ");
+  const sub = song.subtitle;
+  const keysText = song.keys.join(" ");
   const stacked = titleLines === undefined;
 
   return (

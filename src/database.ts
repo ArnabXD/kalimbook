@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
 import type { LibraryFile, Song } from "./library";
+import { type SongSummary, searchTextOf, summaryOf } from "./songs";
 
 type Db = Pick<
   SQLiteDatabase,
@@ -13,22 +14,63 @@ export type Source = { url: string; name: string; count: number };
 /** Two libraries may use the same id, so the app's ids include the library. */
 export const appId = (url: string, id: string) => `${url}#${id}`;
 
-export const createTables = (db: Db) =>
-  db.execSync(`
-    CREATE TABLE IF NOT EXISTS sources (url TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS songs (
-      id TEXT PRIMARY KEY NOT NULL,
-      source TEXT NOT NULL,
-      title TEXT NOT NULL,
-      skipped INTEGER NOT NULL,
-      data TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS songs_source ON songs (source);
-  `);
+/** Raise this when the tables, `summaryOf` or `searchTextOf` change: saved songs are then stored again. */
+const VERSION = 1;
+
+export function createTables(db: Db): void {
+  const now = db.getFirstSync<{ user_version: number }>("PRAGMA user_version");
+  if (now?.user_version === VERSION) return;
+  db.withTransactionSync(() => {
+    db.execSync(`
+      CREATE TABLE IF NOT EXISTS sources (url TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS songs (source, data);
+    `);
+    const old = db.getAllSync<{ source: string; data: string }>("SELECT source, data FROM songs");
+    db.execSync(`
+      DROP TABLE songs;
+      CREATE TABLE songs (
+        id TEXT PRIMARY KEY NOT NULL,
+        source TEXT NOT NULL,
+        title TEXT NOT NULL,
+        skipped INTEGER NOT NULL,
+        summary TEXT NOT NULL,
+        search TEXT NOT NULL,
+        data TEXT NOT NULL
+      );
+      CREATE INDEX songs_source ON songs (source);
+      -- Holds all readSummaries needs, in order, so starting the app skips the large rows.
+      CREATE INDEX songs_list ON songs (title, id, summary) WHERE skipped = 0;
+    `);
+    for (const source of new Set(old.map((row) => row.source))) {
+      const songs = old.filter((row) => row.source === source).map((row) => JSON.parse(row.data));
+      insertSongs(db, source, songs);
+    }
+    db.execSync(`PRAGMA user_version = ${VERSION}`);
+  });
+}
+
+/** The songs must already have the app's ids. */
+function insertSongs(db: Db, source: string, songs: Song[]): void {
+  const rows = songs.map((s) => ({
+    id: s.id,
+    title: s.title,
+    skipped: s.skipped,
+    summary: summaryOf(s),
+    search: searchTextOf(s),
+    data: s,
+  }));
+  db.runSync(
+    `INSERT INTO songs (id, source, title, skipped, summary, search, data)
+     SELECT value ->> 'id', ?, value ->> 'title', value ->> 'skipped', value ->> 'summary',
+       value ->> 'search', value ->> 'data'
+     FROM json_each(?)`,
+    source,
+    JSON.stringify(rows),
+  );
+}
 
 /** Saves a library, replacing the songs it had before. */
 export function saveSource(db: Db, url: string, { name, songs }: LibraryFile): void {
-  const rows = JSON.stringify(songs.map((s) => ({ ...s, id: appId(url, s.id) })));
   db.withTransactionSync(() => {
     db.runSync("DELETE FROM songs WHERE source = ?", url);
     db.runSync(
@@ -36,11 +78,10 @@ export function saveSource(db: Db, url: string, { name, songs }: LibraryFile): v
       url,
       name,
     );
-    db.runSync(
-      `INSERT INTO songs (id, source, title, skipped, data)
-       SELECT value ->> 'id', ?, value ->> 'title', value ->> 'skipped', value FROM json_each(?)`,
+    insertSongs(
+      db,
       url,
-      rows,
+      songs.map((s) => ({ ...s, id: appId(url, s.id) })),
     );
   });
 }
@@ -57,11 +98,24 @@ export const readSources = (db: Db) =>
      FROM sources ORDER BY rowid`,
   );
 
-/** The songs of every library, by title. Songs that drop notes (×) are hidden. */
-export function readSongs(db: Db): Song[] {
+/** What the song list needs from every library, by title. Songs that drop notes (×) are hidden. */
+export function readSummaries(db: Db): SongSummary[] {
   // One long string: handing over thousands of rows one by one is slower.
   const row = db.getFirstSync<{ json: string | null }>(
-    "SELECT group_concat(data) AS json FROM (SELECT data FROM songs WHERE skipped = 0 ORDER BY title, id)",
+    "SELECT group_concat(summary) AS json FROM (SELECT summary FROM songs WHERE skipped = 0 ORDER BY title, id)",
   );
   return JSON.parse(`[${row?.json ?? ""}]`);
 }
+
+export function readSong(db: Db, id: string): Song | null {
+  const row = db.getFirstSync<{ data: string }>("SELECT data FROM songs WHERE id = ?", id);
+  return row && JSON.parse(row.data);
+}
+
+/** Ids of the songs with this lowercase phrase in their title, credits or lyrics. */
+export const findPhrase = (db: Db, phrase: string) =>
+  new Set(
+    db
+      .getAllSync<{ id: string }>("SELECT id FROM songs WHERE instr(search, ?) > 0", phrase)
+      .map((row) => row.id),
+  );

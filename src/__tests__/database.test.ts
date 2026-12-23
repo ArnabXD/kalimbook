@@ -1,11 +1,12 @@
 import assert from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { createTables, deleteSource, readSongs, readSources, saveSource } from '../database';
+import { createTables, deleteSource, findPhrase, readSong, readSources, readSummaries, saveSource } from '../database';
+import { summaryOf } from '../songs';
 import { songs } from './fixture';
 
 /** expo-sqlite's calls on Node's SQLite, since the native module can't run here. */
-function open() {
+function open(before = '') {
   const sql = new DatabaseSync(':memory:');
   const db: any = {
     execSync: (q: string) => sql.exec(q),
@@ -17,6 +18,7 @@ function open() {
       try { task(); sql.exec('COMMIT'); } catch (e) { sql.exec('ROLLBACK'); throw e; }
     },
   };
+  sql.exec(before);
   createTables(db);
   createTables(db); // runs on every start
   return db as Parameters<typeof createTables>[0];
@@ -26,10 +28,12 @@ const B = 'https://b.example/songs.json';
 
 test('songs come back unchanged, by title, with the library in their id', () => {
   const db = open();
-  assert.deepEqual([readSources(db), readSongs(db)], [[], []]);
+  assert.deepEqual([readSources(db), readSummaries(db)], [[], []]);
   saveSource(db, A, { name: 'A', songs });
-  const byTitle = [...songs].sort((a, b) => (a.title < b.title ? -1 : 1));
-  assert.deepEqual(readSongs(db), byTitle.map((s) => ({ ...s, id: `${A}#${s.id}` })));
+  const byTitle = [...songs].sort((a, b) => (a.title < b.title ? -1 : 1)).map((s) => ({ ...s, id: `${A}#${s.id}` }));
+  assert.deepEqual(readSummaries(db), byTitle.map(summaryOf));
+  assert.deepEqual(byTitle.map((s) => readSong(db, s.id)), byTitle);
+  assert.equal(readSong(db, 'gone'), null);
 });
 
 test('libraries with the same ids stay apart, and hidden songs are not counted', () => {
@@ -38,7 +42,7 @@ test('libraries with the same ids stay apart, and hidden songs are not counted',
   saveSource(db, A, { name: 'A', songs });
   assert.deepEqual(readSources(db), [{ url: B, name: 'B', count: 1 }, { url: A, name: 'A', count: songs.length }]);
   deleteSource(db, A);
-  assert.deepEqual(readSongs(db).map((s) => s.id), [`${B}#${songs[0].id}`]);
+  assert.deepEqual(readSummaries(db).map((s) => s.id), [`${B}#${songs[0].id}`]);
 });
 
 test('an update replaces the songs, and a failed one keeps the old', () => {
@@ -47,5 +51,26 @@ test('an update replaces the songs, and a failed one keeps the old', () => {
   saveSource(db, A, { name: 'New', songs: [songs[2]] });
   assert.throws(() => saveSource(db, A, { name: 'Broken', songs: [songs[0], songs[0]] }));
   assert.deepEqual(readSources(db), [{ url: A, name: 'New', count: 1 }]);
-  assert.deepEqual(readSongs(db).map((s) => s.title), [songs[2].title]);
+  assert.deepEqual(readSummaries(db).map((s) => s.title), [songs[2].title]);
+});
+
+test('finds a phrase in lyrics and credits, taken literally', () => {
+  const db = open();
+  saveSource(db, A, { name: 'A', songs });
+  assert.deepEqual([...findPhrase(db, 'star up')], [`${A}#${songs[0].id}`]);
+  assert.deepEqual([...findPhrase(db, 'nobody known')], [`${A}#${songs[0].id}`]);
+  assert.equal(findPhrase(db, '%').size, 0);
+});
+
+test('keeps the songs of the first database version', () => {
+  const song = { ...songs[0], id: `${A}#1`, title: "It's" };
+  const db = open(`
+    CREATE TABLE sources (url TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
+    CREATE TABLE songs (id TEXT PRIMARY KEY NOT NULL, source TEXT NOT NULL, title TEXT NOT NULL, skipped INTEGER NOT NULL, data TEXT NOT NULL);
+    CREATE INDEX songs_source ON songs (source);
+    INSERT INTO sources VALUES ('${A}', 'A');
+    INSERT INTO songs VALUES ('${song.id}', '${A}', 'It''s', 0, '${JSON.stringify(song).replaceAll("'", "''")}');
+  `);
+  assert.deepEqual(readSources(db), [{ url: A, name: 'A', count: 1 }]);
+  assert.deepEqual([readSummaries(db), readSong(db, song.id)], [[summaryOf(song)], song]);
 });
