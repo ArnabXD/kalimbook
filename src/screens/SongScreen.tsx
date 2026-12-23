@@ -153,7 +153,8 @@ export default function SongScreen({
   }, [scrolling, speedIdx]);
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    offsetRef.current = e.nativeEvent.contentOffset.y;
+    // These events arrive late and rounded, so during auto-scroll they would pull it backwards.
+    if (!scrolling) offsetRef.current = e.nativeEvent.contentOffset.y;
   };
 
   const handleScrollBeginDrag = () => {
