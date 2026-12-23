@@ -43,7 +43,13 @@ export function Sheet({
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.body}>{children}</ScrollView>
+        <ScrollView
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          {children}
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );

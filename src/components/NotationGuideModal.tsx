@@ -61,8 +61,8 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
   return (
     <Sheet title="How to read tabs" visible={visible} onClose={onClose} c={c}>
       <Text style={[styles.lead, { color: c.muted }]}>
-        Every song is mapped from Indian sargam notation onto a standard C
-        kalimba, retuning at most two tines by a half step.
+        Songs are written for a standard C kalimba. Some need a few tines
+        retuned by a half step first.
       </Text>
 
       <KalimbaDiagram c={c} keyCount={keyCount} />

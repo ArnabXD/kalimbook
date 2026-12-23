@@ -37,11 +37,9 @@ import {
   FILTERS,
   type FilterKey,
   type Song,
-  byId,
   keysUsedOf,
   needs,
   searchSongs,
-  songs,
   subtitleOf,
 } from "../songs";
 import { useLibraryState } from "../storage";
@@ -55,8 +53,6 @@ function Separator() {
   return <View style={[styles.separator, { backgroundColor: c.border }]} />;
 }
 
-const readySongs = songs.filter(FILTERS.ready);
-
 // Legend List's own sticky rows lose their place when the list jumps or its header resizes
 // (LegendApp/legend-list#650, #564), so React Native pins the list header instead.
 // Legend List puts one view of its own before the header.
@@ -69,7 +65,7 @@ const renderScroll = (props: ScrollViewProps) => (
   />
 );
 
-const TUNED_HELPER = "Retune 1–2 tines by a half step before playing.";
+const TUNED_HELPER = "Retune a few tines by a half step before playing.";
 
 export default function HomeScreen() {
   const navigation = useNavigation();
@@ -81,7 +77,8 @@ export default function HomeScreen() {
   const leftPad = Math.max(16, insets.left);
   const rightPad = Math.max(16, insets.right);
   const wideColumn = width - leftPad - rightPad > 640;
-  const { favorites, lastSongId } = useLibraryState();
+  const { songs, favorites, lastSongId } = useLibraryState();
+  const readySongs = useMemo(() => songs.filter(FILTERS.ready), [songs]);
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -89,12 +86,11 @@ export default function HomeScreen() {
     useFilterSwipe(width);
   const [guideOpen, setGuideOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [pickIndex, setPickIndex] = useState(() =>
-    Math.floor(Math.random() * readySongs.length),
-  );
+  // A share of the list, not an index, because the list changes with the libraries.
+  const [pick, setPick] = useState(() => Math.random());
   // Set when Shuffle is pressed; stops mattering once lastSongId changes (a song was opened).
   const [shuffledFrom, setShuffledFrom] = useState<{
-    id: number | null;
+    id: string | null;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -143,7 +139,7 @@ export default function HomeScreen() {
     [favSet],
   );
 
-  const matches = useMemo(() => (q ? searchSongs(q) : songs), [q]);
+  const matches = useMemo(() => (q ? searchSongs(songs, q) : songs), [songs, q]);
   const found = useMemo(
     () => matches.filter((s) => matchesFilter(s, filter)),
     [matches, filter, matchesFilter],
@@ -214,29 +210,31 @@ export default function HomeScreen() {
   }, [q, matchSummary]);
 
   const lastSong = useMemo(
-    () => (lastSongId !== null ? byId(lastSongId) : undefined),
-    [lastSongId],
+    () => songs.find((s) => s.id === lastSongId),
+    [songs, lastSongId],
   );
 
   const shuffled = shuffledFrom !== null && shuffledFrom.id === lastSongId;
   const isResume = Boolean(lastSong) && !shuffled;
   const spotlightSong = isResume
     ? lastSong
-    : readySongs[pickIndex % readySongs.length];
+    : readySongs[Math.floor(pick * readySongs.length)];
 
   const handleShuffle = useCallback(() => {
     if (readySongs.length <= 1) return;
-    let next = pickIndex;
-    // Never land on the song already shown (the resume song is not at pickIndex).
-    while (readySongs[next].id === spotlightSong?.id) {
-      next = Math.floor(Math.random() * readySongs.length);
+    let next = pick;
+    // Never land on the song already shown (the resume song is not the pick).
+    while (
+      readySongs[Math.floor(next * readySongs.length)].id === spotlightSong?.id
+    ) {
+      next = Math.random();
     }
-    setPickIndex(next);
+    setPick(next);
     setShuffledFrom({ id: lastSongId });
-  }, [pickIndex, spotlightSong, lastSongId]);
+  }, [readySongs, pick, spotlightSong, lastSongId]);
 
   const openSong = useCallback(
-    (id: number) => navigation.navigate("Song", { id }),
+    (id: string) => navigation.navigate("Song", { id }),
     [navigation],
   );
 
@@ -386,7 +384,29 @@ export default function HomeScreen() {
               }
               ListFooterComponentStyle={centerEmpty && styles.emptyCentered}
               ListFooterComponent={
-                found.length > 0 ? undefined : (
+                found.length > 0 ? undefined : songs.length === 0 ? (
+                  <Animated.View style={[styles.empty, slideStyle]}>
+                    <Text style={[styles.emptyTitle, { color: c.text }]}>
+                      No songs yet
+                    </Text>
+                    <Text style={[styles.emptyBody, { color: c.muted }]}>
+                      Kalimba comes without songs. Add a library to fill this
+                      list.
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setSettingsOpen(true)}
+                      style={[
+                        styles.emptyBtn,
+                        { backgroundColor: c.accentSoft },
+                      ]}
+                    >
+                      <Text style={[styles.emptyBtnText, { color: c.accent }]}>
+                        Add a library
+                      </Text>
+                    </Pressable>
+                  </Animated.View>
+                ) : (
                   <Animated.View style={[styles.empty, slideStyle]}>
                     <Text style={[styles.emptyTitle, { color: c.text }]}>
                       {filter === "saved" && !q
@@ -597,7 +617,7 @@ const SongRow = memo(function SongRow({
   rightPad: number;
   wideColumn: boolean;
   c: Palette;
-  onSelect: (id: number) => void;
+  onSelect: (id: string) => void;
 }) {
   const sub = subtitleOf(song);
   const keysText = keysUsedOf(song).join(" ");

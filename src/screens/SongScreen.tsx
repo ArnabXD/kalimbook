@@ -30,7 +30,6 @@ import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import { NoteLine } from "../components/NoteLine";
 import {
-  byId,
   lowerOf,
   parseSongBlocks,
   parseTuning,
@@ -54,13 +53,16 @@ const SCROLL_SPEEDS = [
 
 export default function SongScreen({
   route,
-}: StaticScreenProps<{ id: number }>) {
+}: StaticScreenProps<{ id: string }>) {
   useKeepAwake();
   const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
-  const original = byId(route.params.id);
-  const { isFavorite, toggleFavorite, keyCount } = useLibraryState();
+  const { songs, isFavorite, toggleFavorite, keyCount } = useLibraryState();
+  const original = useMemo(
+    () => songs.find((s) => s.id === route.params.id),
+    [songs, route.params.id],
+  );
   const lower = useMemo(
     () => (original ? lowerOf(original, keyCount) : null),
     [original, keyCount],
@@ -72,7 +74,7 @@ export default function SongScreen({
     getNoteSizeIdx(2, NOTE_SIZES.length - 1),
   );
   const [notesOnly, setNotesOnly] = useState(() => getNotesOnly());
-  const [toggledTinesFor, setToggledTinesFor] = useState<number | null>(null);
+  const [toggledTinesFor, setToggledTinesFor] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
 
   // Hands-free auto-scroll state
@@ -496,9 +498,9 @@ export default function SongScreen({
         </View>
 
         {/* Source Attribution Link */}
-        <Pressable
+        {song.url && <Pressable
           accessibilityRole="link"
-          onPress={() => Linking.openURL(song.url)}
+          onPress={() => Linking.openURL(song.url!)}
           style={({ pressed }) => [
             styles.sourceBtn,
             {
@@ -509,9 +511,9 @@ export default function SongScreen({
           ]}
         >
           <Text style={[styles.sourceText, { color: c.accent }]}>
-            View original sargam ↗
+            View source ↗
           </Text>
-        </Pressable>
+        </Pressable>}
       </ScrollView>
 
       {/* Bottom Musician Control Dock */}

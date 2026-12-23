@@ -1,10 +1,6 @@
-import type { Line, Tab } from "../scripts/convert";
-import data from "../songs.json";
+import type { Line, Song } from "./library";
 
-export type Song = Tab & { id: number; title: string; url: string };
-// Songs that drop notes (×) are hidden; they stay in songs.json.
-export const songs = (data as Song[]).filter((s) => !s.skipped);
-export const byId = (id: number) => songs.find((s) => s.id === id);
+export type { Song };
 
 /** Standard 17-key C kalimba tines laid out physically from left to right. */
 export const KALIMBA_TINES = [
@@ -199,7 +195,7 @@ export function lowerOf(
   return null;
 }
 
-// Songs that skip notes never get here; see `songs` above.
+// Songs that skip notes never get here; see `loadSongs` in storage.ts.
 export const FILTERS = {
   all: (_s: Song) => true,
   ready: (s: Song) => s.tuning.length === 0,
@@ -209,25 +205,27 @@ export const FILTERS = {
 export type FilterKey = keyof typeof FILTERS | "saved";
 
 // Lazily computed search index covering titles, credits, and lyrics so startup
-// avoids concatenating and lowercasing all 965 songs before the first frame.
-let haystackCache: string[] | null = null;
-function getHaystack(): string[] {
-  if (!haystackCache) {
-    haystackCache = songs.map((s) =>
+// avoids concatenating and lowercasing every song before the first frame.
+const haystackCache = new WeakMap<Song[], string[]>();
+function getHaystack(songs: Song[]): string[] {
+  let haystack = haystackCache.get(songs);
+  if (!haystack) {
+    haystack = songs.map((s) =>
       (s.title + "\n" + s.lines.map((l) => l.text).join("\n")).toLowerCase(),
     );
+    haystackCache.set(songs, haystack);
   }
-  return haystackCache;
+  return haystack;
 }
 
 /**
  * Songs matching a search. Titles match on every query word in any order and come first;
  * lyrics and credits need the exact phrase, or common words would match hundreds of songs.
  */
-export function searchSongs(query: string): Song[] {
+export function searchSongs(songs: Song[], query: string): Song[] {
   const phrase = query.trim().toLowerCase();
   const words = phrase.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
-  const index = getHaystack();
+  const index = getHaystack(songs);
   const inTitle: Song[] = [];
   const elsewhere: Song[] = [];
   songs.forEach((s, i) => {
@@ -262,7 +260,7 @@ export type SongBlock =
   | { type: "phrase"; lyric?: string; notes: string; suspect?: boolean }
   | { type: "text"; text: string };
 
-/** Splits the scraped header ("Singer:", "Lata", ...) from the playable body. */
+/** Splits the header ("Singer:", "Lata", ...) from the playable body. */
 export function parseSong(s: Song): {
   credits: [string, string][];
   body: Line[];
@@ -343,13 +341,13 @@ export function parseSongBlocks(s: Song): {
   return { credits, blocks };
 }
 
-const metaCache = new Map<
-  number,
+const metaCache = new WeakMap<
+  Song,
   { movie?: string; singer?: string; music?: string; year?: string }
 >();
 
 export function metaOf(s: Song) {
-  const cached = metaCache.get(s.id);
+  const cached = metaCache.get(s);
   if (cached) return cached;
 
   const { credits } = parseSong(s);
@@ -363,7 +361,7 @@ export function metaOf(s: Song) {
     singer,
     music,
   };
-  metaCache.set(s.id, result);
+  metaCache.set(s, result);
   return result;
 }
 
@@ -500,11 +498,11 @@ export function noteRuns(line: string): NoteToken[] {
 }
 
 /** Counts how many playable note lines appear in a song. */
-const noteCountCache = new Map<number, number>();
+const noteCountCache = new WeakMap<Song, number>();
 export function phraseCountOf(s: Song): number {
-  const cached = noteCountCache.get(s.id);
+  const cached = noteCountCache.get(s);
   if (cached !== undefined) return cached;
   const count = s.lines.reduce((acc, l) => acc + (l.notes ? 1 : 0), 0);
-  noteCountCache.set(s.id, count);
+  noteCountCache.set(s, count);
   return count;
 }

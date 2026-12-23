@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { setKeyCount, useLibraryState } from "../storage";
 import { FONTS, type Palette } from "../theme";
 import { KalimbaDiagram } from "./KalimbaDiagram";
+import { Libraries } from "./Libraries";
 import { Sheet } from "./Sheet";
 
 export function SettingsModal({
@@ -17,6 +18,7 @@ export function SettingsModal({
   const { keyCount } = useLibraryState();
   return (
     <Sheet title="Settings" visible={visible} onClose={onClose} c={c}>
+      <Libraries c={c} />
       <Text
         accessibilityRole="header"
         style={[styles.sectionTitle, { color: c.text }]}

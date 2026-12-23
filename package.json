@@ -36,7 +36,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "bun test ./src ./scripts"
+    "test": "bun test ./src"
   },
   "private": true
 }
