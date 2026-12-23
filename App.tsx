@@ -11,10 +11,17 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import HomeScreen from "./src/screens/HomeScreen";
+import LibrariesScreen from "./src/screens/LibrariesScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import SongScreen from "./src/screens/SongScreen";
 import TunerScreen from "./src/screens/TunerScreen";
 import { FONTS, usePalette } from "./src/theme";
+
+const PAGE = {
+  headerTitleStyle: { fontFamily: FONTS.text, fontWeight: "700" },
+  headerBackButtonDisplayMode: "minimal",
+  headerShadowVisible: false,
+} as const;
 
 const RootStack = createNativeStackNavigator({
   screens: {
@@ -50,21 +57,15 @@ const RootStack = createNativeStackNavigator({
     },
     Settings: {
       screen: SettingsScreen,
-      options: {
-        title: "Settings",
-        headerTitleStyle: { fontFamily: FONTS.text, fontWeight: "700" },
-        headerBackButtonDisplayMode: "minimal",
-        headerShadowVisible: false,
-      },
+      options: { ...PAGE, title: "Settings" },
+    },
+    Libraries: {
+      screen: LibrariesScreen,
+      options: { ...PAGE, title: "Song libraries" },
     },
     Tuner: {
       screen: TunerScreen,
-      options: {
-        title: "Tuner",
-        headerTitleStyle: { fontFamily: FONTS.text, fontWeight: "700" },
-        headerBackButtonDisplayMode: "minimal",
-        headerShadowVisible: false,
-      },
+      options: { ...PAGE, title: "Tuner" },
     },
   },
 });

@@ -1,22 +1,31 @@
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { useState } from "react";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Icon, type IconName } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
-import { Libraries } from "../components/Libraries";
+import { NotationGuideModal } from "../components/NotationGuideModal";
 import { Text } from "../components/Text";
 import { setKeyCount, useLibraryState } from "../storage";
-import { usePalette } from "../theme";
+import { type Palette, usePalette } from "../theme";
 
 export default function SettingsScreen() {
+  const navigation = useNavigation();
   const c = usePalette();
   const insets = useSafeAreaInsets();
-  const { keyCount } = useLibraryState();
+  const { keyCount, sources, songs } = useLibraryState();
+  const [guideOpen, setGuideOpen] = useState(false);
   return (
     <ScrollView
       style={{ backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
       contentContainerStyle={[
         styles.page,
         {
@@ -26,7 +35,6 @@ export default function SettingsScreen() {
         },
       ]}
     >
-      <Libraries c={c} />
       <View style={styles.section}>
         <Text
           accessibilityRole="header"
@@ -68,7 +76,70 @@ export default function SettingsScreen() {
             : "Matches a kalimba with 1 in the center."}
         </Text>
       </View>
+
+      <View
+        style={[
+          styles.rows,
+          { backgroundColor: c.card, borderColor: c.border },
+        ]}
+      >
+        <Row
+          icon="music.note.list"
+          title="Song libraries"
+          detail={
+            sources.length === 0
+              ? "None yet"
+              : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songs.length} song${songs.length === 1 ? "" : "s"}`
+          }
+          c={c}
+          onPress={() => navigation.navigate("Libraries")}
+        />
+        <View style={[styles.rule, { backgroundColor: c.border }]} />
+        <Row
+          icon="questionmark.circle"
+          title="How to read tabs"
+          detail="What the numbers and dots mean"
+          c={c}
+          onPress={() => setGuideOpen(true)}
+        />
+      </View>
+
+      <NotationGuideModal
+        visible={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        c={c}
+      />
     </ScrollView>
+  );
+}
+
+function Row({
+  icon,
+  title,
+  detail,
+  c,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  detail: string;
+  c: Palette;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${detail}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Icon name={icon} size={22} color={c.accent} />
+      <View style={styles.rowCopy}>
+        <Text style={[styles.rowTitle, { color: c.text }]}>{title}</Text>
+        <Text style={[styles.hint, { color: c.muted }]}>{detail}</Text>
+      </View>
+      <Icon name="chevron.right" size={18} color={c.subtle} />
+    </Pressable>
   );
 }
 
@@ -92,4 +163,17 @@ const styles = StyleSheet.create({
   },
   optionText: { fontSize: 15, fontWeight: "700" },
   hint: { fontSize: 14, lineHeight: 20 },
+  rows: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    minHeight: 68,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  rowCopy: { flex: 1 },
+  rowTitle: { fontSize: 16, fontWeight: "600" },
+  // Starts under the row's text, past the icon.
+  rule: { height: StyleSheet.hairlineWidth, marginLeft: 50 },
 });
