@@ -100,7 +100,7 @@ export default function HomeScreen() {
           {/* The audio library has no microphone recorder on web. */}
           {Platform.OS !== "web" && (
             <HeaderButton
-              icon="tuningfork"
+              icon="audio-lines"
               label="Tuner"
               text={Platform.OS === "android" ? "Tuner" : undefined}
               c={c}
@@ -108,7 +108,7 @@ export default function HomeScreen() {
             />
           )}
           <HeaderButton
-            icon="gearshape"
+            icon="settings"
             label="Settings"
             c={c}
             onPress={() => navigation.navigate("Settings")}
@@ -646,7 +646,7 @@ const SongRow = memo(function SongRow({
       <View style={styles.rowTrail}>
         {saved && (
           <View accessibilityElementsHidden>
-            <Icon name="star.fill" size={14} color={c.accent} />
+            <Icon name="star" filled size={14} color={c.accent} />
           </View>
         )}
         {song.tuning.length > 0 && (
@@ -657,7 +657,7 @@ const SongRow = memo(function SongRow({
           </View>
         )}
         <View accessibilityElementsHidden>
-          <Icon name="chevron.right" size={14} color={c.subtle} />
+          <Icon name="chevron-right" size={14} color={c.subtle} />
         </View>
       </View>
     </Pressable>

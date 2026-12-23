@@ -184,20 +184,20 @@ export default function SongScreen({
       headerRight: () => (
         <View style={styles.headerActions}>
           <HeaderButton
-            icon="textformat.size"
+            icon="text-size"
             label="Note size and lyrics"
             c={c}
             onPress={() => setTextOptionsOpen(true)}
           />
           <HeaderButton
-            icon={saved ? "star.fill" : "star"}
+            icon="star"
             label={saved ? "Remove from saved songs" : "Save song"}
             c={c}
             active={saved}
             onPress={() => toggleFavorite(song.id)}
           />
           <HeaderButton
-            icon="questionmark.circle"
+            icon="help"
             label="How to read kalimba tabs"
             c={c}
             onPress={() => setGuideOpen(true)}
@@ -496,7 +496,7 @@ export default function SongScreen({
                     ]}
                   >
                     <Icon
-                      name="exclamationmark.triangle"
+                      name="triangle-alert"
                       size={13}
                       color={c.accent}
                     />
@@ -527,7 +527,7 @@ export default function SongScreen({
           <Text style={[styles.sourceText, { color: c.accent }]}>
             View source
           </Text>
-          <Icon name="arrow.up.right" size={14} color={c.accent} />
+          <Icon name="arrow-up-right" size={14} color={c.accent} />
         </Pressable>}
       </ScrollView>
 
@@ -559,7 +559,8 @@ export default function SongScreen({
             onPress={() => setScrolling((v) => !v)}
           >
             <Icon
-              name={scrolling ? "pause.fill" : "play.fill"}
+              name={scrolling ? "pause" : "play"}
+              filled
               size={20}
               color={c.accent}
             />
@@ -571,7 +572,7 @@ export default function SongScreen({
             hint={`Scroll speed ${SCROLL_SPEEDS[speedIdx].label}. Tap to change.`}
             onPress={cycleSpeed}
           >
-            <Icon name="speedometer" size={18} color={c.muted} />
+            <Icon name="gauge" size={18} color={c.muted} />
             <DockLabel color={c.text}>{SCROLL_SPEEDS[speedIdx].label}</DockLabel>
           </DockButton>
         </View>

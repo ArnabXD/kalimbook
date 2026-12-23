@@ -85,7 +85,7 @@ export default function SettingsScreen() {
         ]}
       >
         <Row
-          icon="music.note.list"
+          icon="list-music"
           title="Song libraries"
           detail={
             sources.length === 0
@@ -97,11 +97,7 @@ export default function SettingsScreen() {
         />
         <View style={[styles.rule, { backgroundColor: c.border }]} />
         <Row
-          // The Material icons beside it are solid; the iOS ones are outlines.
-          icon={Platform.select({
-            ios: "questionmark.circle",
-            default: "questionmark.circle.fill",
-          })}
+          icon="help"
           title="How to read tabs"
           detail="What the numbers and dots mean"
           c={c}
@@ -109,7 +105,7 @@ export default function SettingsScreen() {
         />
         <View style={[styles.rule, { backgroundColor: c.border }]} />
         <Row
-          icon="paperplane.circle"
+          icon="telegram"
           title="Get help"
           detail="Ask on Telegram"
           link
@@ -118,7 +114,7 @@ export default function SettingsScreen() {
         />
         <View style={[styles.rule, { backgroundColor: c.border }]} />
         <Row
-          icon="cup.and.saucer"
+          icon="coffee"
           title="Buy me a coffee"
           detail="Support work on Kalimba"
           link
@@ -165,16 +161,11 @@ function Row({
         <Text style={[styles.hint, { color: c.muted }]}>{detail}</Text>
       </View>
       <View style={styles.rowEnd}>
-        {link ? (
-          // The iOS arrow looks heavier than the chevron at the same size.
-          <Icon
-            name="arrow.up.right"
-            size={Platform.select({ ios: 16, default: 18 })}
-            color={c.subtle}
-          />
-        ) : (
-          <Icon name="chevron.right" size={18} color={c.subtle} />
-        )}
+        <Icon
+          name={link ? "arrow-up-right" : "chevron-right"}
+          size={18}
+          color={c.subtle}
+        />
       </View>
     </Pressable>
   );

@@ -1,69 +1,63 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { SymbolView } from "expo-symbols";
 import { Platform, Pressable, StyleSheet } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 import type { Palette } from "../theme";
 import { Text } from "./Text";
 
-export type IconName =
-  | "star.fill"
-  | "star"
-  | "questionmark.circle"
-  | "questionmark.circle.fill"
-  | "gearshape"
-  | "tuningfork"
-  | "chevron.right"
-  | "shuffle"
-  | "play.fill"
-  | "pause.fill"
-  | "textformat.size"
-  | "speedometer"
-  | "arrow.up.right"
-  | "exclamationmark.triangle"
-  | "music.note.list"
-  | "cup.and.saucer"
-  | "paperplane.circle";
-
-const MATERIAL_ICON: Record<
-  IconName,
-  React.ComponentProps<typeof MaterialIcons>["name"]
-> = {
-  "star.fill": "star",
-  star: "star-outline",
-  "questionmark.circle": "help-outline",
-  "questionmark.circle.fill": "help",
-  gearshape: "settings",
-  tuningfork: "graphic-eq",
-  "chevron.right": "chevron-right",
-  shuffle: "shuffle",
-  "play.fill": "play-arrow",
-  "pause.fill": "pause",
-  "textformat.size": "format-size",
-  speedometer: "speed",
-  "arrow.up.right": "arrow-outward",
-  "exclamationmark.triangle": "warning-amber",
-  "music.note.list": "library-music",
-  "cup.and.saucer": "local-cafe",
-  "paperplane.circle": "telegram",
+/** Outlines on a 24 by 24 grid, from Lucide (lucide.dev). Telegram is drawn to match them. */
+const PATHS = {
+  "arrow-up-right": "M7 7h10v10M7 17 17 7",
+  "audio-lines": "M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3",
+  "chevron-right": "M9 18l6-6-6-6",
+  coffee:
+    "M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1",
+  gauge: "M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0",
+  help: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5M12 17h.01",
+  "list-music":
+    "M16 5H3M11 12H3M11 19H3M21 16V5M15 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  pause:
+    "M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z",
+  play: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+  scale:
+    "M12 3v18M19 8l3 8a5 5 0 0 1-6 0zV7M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1M5 8l3 8a5 5 0 0 1-6 0zV7M7 21h10",
+  settings:
+    "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  shuffle:
+    "M18 14l4 4-4 4M18 2l4 4-4 4M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22M2 6h1.972a4 4 0 0 1 3.6 2.2M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45",
+  star: "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z",
+  telegram:
+    "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M6.5 11.8L17 7.5L15 16.5L10.5 13.2zM10.5 13.2L17 7.5M10.5 13.2V16.5L12.4 14.6",
+  "text-size":
+    "M15 16l2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16M15.697 14h5.606M2 16l4.039-9.69a.5.5 0 0 1 .923 0L11 16M3.304 13h6.392",
+  "triangle-alert":
+    "M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01",
 };
 
-/** Renders an SF Symbol on iOS and a MaterialIcons glyph elsewhere. */
+export type IconName = keyof typeof PATHS;
+
 export function Icon({
   name,
   size,
   color,
+  filled = false,
 }: {
   name: IconName;
   size: number;
   color: string;
+  filled?: boolean;
 }) {
-  // SymbolView only draws its fallback here, after loading a font and re-rendering per icon.
-  if (Platform.OS !== "ios") {
-    return (
-      <MaterialIcons name={MATERIAL_ICON[name]} size={size} color={color} />
-    );
-  }
-  return <SymbolView name={name} size={size} tintColor={color} />;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d={PATHS[name]}
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill={filled ? color : "none"}
+      />
+    </Svg>
+  );
 }
 
 /** Platform-appropriate navigation bar action button with a >=44pt hit area. */
@@ -123,7 +117,8 @@ export function HeaderButton({
     >
       <Icon
         name={icon}
-        size={isIos ? 18 : 22}
+        filled={active}
+        size={isIos ? 20 : 22}
         color={active || isIos ? c.accent : c.text}
       />
     </Pressable>
