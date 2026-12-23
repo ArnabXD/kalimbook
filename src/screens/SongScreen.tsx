@@ -495,8 +495,13 @@ export default function SongScreen({
                       { backgroundColor: c.accentSoft },
                     ]}
                   >
+                    <Icon
+                      name="exclamationmark.triangle"
+                      size={13}
+                      color={c.accent}
+                    />
                     <Text style={[styles.suspectText, { color: c.accent }]}>
-                      ⚠ Check octave by ear
+                      Check octave by ear
                     </Text>
                   </View>
                 )}
@@ -508,6 +513,7 @@ export default function SongScreen({
         {/* Source Attribution Link */}
         {song.url && <Pressable
           accessibilityRole="link"
+          accessibilityLabel="View source"
           onPress={() => Linking.openURL(song.url!)}
           style={({ pressed }) => [
             styles.sourceBtn,
@@ -519,8 +525,9 @@ export default function SongScreen({
           ]}
         >
           <Text style={[styles.sourceText, { color: c.accent }]}>
-            View source ↗
+            View source
           </Text>
+          <Icon name="arrow.up.right" size={14} color={c.accent} />
         </Pressable>}
       </ScrollView>
 
@@ -905,6 +912,9 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   suspectPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     alignSelf: "flex-start",
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -918,7 +928,9 @@ const styles = StyleSheet.create({
   sourceBtn: {
     marginTop: 16,
     minHeight: Platform.OS === "android" ? 48 : 44,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     alignSelf: "center",
     paddingHorizontal: 20,
     borderRadius: 22,
