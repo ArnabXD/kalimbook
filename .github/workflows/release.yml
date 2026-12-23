@@ -56,4 +56,5 @@ jobs:
           # Turn the minified lines in a crash report back into source lines: JavaScript, then Java.
           gzip -c android/app/build/generated/sourcemaps/react/release/index.android.bundle.map > "release/kalimbook-$GITHUB_REF_NAME-sourcemap.map.gz"
           gzip -c android/app/build/outputs/mapping/release/mapping.txt > "release/kalimbook-$GITHUB_REF_NAME-mapping.txt.gz"
-          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes \
+            --notes "**Which file?** Most phones: \`arm64-v8a.apk\`. If that doesn't install: \`universal.apk\`. [Help](https://github.com/$GITHUB_REPOSITORY#download)"
