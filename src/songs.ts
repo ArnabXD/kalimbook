@@ -195,7 +195,7 @@ export function lowerOf(
   return null;
 }
 
-// Songs that skip notes never get here; see `loadSongs` in storage.ts.
+// Songs that skip notes never get here; see `readSongs` in database.ts.
 export const FILTERS = {
   all: (_s: Song) => true,
   ready: (s: Song) => s.tuning.length === 0,

@@ -1,6 +1,16 @@
+import { openDatabaseSync } from "expo-sqlite";
 import Storage from "expo-sqlite/kv-store";
 import { startTransition, useCallback, useEffect, useState } from "react";
 
+import {
+  type Source,
+  appId,
+  createTables,
+  deleteSource,
+  readSongs,
+  readSources,
+  saveSource,
+} from "./database";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
 import type { KeyCount } from "./songs";
 
@@ -13,11 +23,28 @@ const KEYS = {
   sources: "kalimba:sources",
 } as const;
 
-/** A library the user added. Its songs are stored apart, under `songsKey`. */
-export type Source = { url: string; name: string; count: number };
-const songsKey = (url: string) => `kalimba:songs:${url}`;
-/** Two libraries may use the same id, so the app's ids include the library. */
-const appId = (url: string, id: string) => `${url}#${id}`;
+let database: ReturnType<typeof openDatabaseSync> | null = null;
+function getDb() {
+  if (!database) {
+    const db = openDatabaseSync("library.db");
+    createTables(db);
+    moveOldLibraries(db);
+    database = db;
+  }
+  return database;
+}
+
+/** Libraries used to be stored as one JSON text each in the key-value store. */
+function moveOldLibraries(db: ReturnType<typeof openDatabaseSync>): void {
+  const songsKey = (url: string) => `kalimba:songs:${url}`;
+  const old = readList<Source>(KEYS.sources);
+  if (old.length === 0) return;
+  for (const { url, name } of old) {
+    saveSource(db, url, { name, songs: readList<Song>(songsKey(url)) });
+  }
+  Storage.removeItemSync(KEYS.sources);
+  for (const { url } of old) Storage.removeItemSync(songsKey(url));
+}
 
 function readSync(key: string): string | null {
   try {
@@ -84,15 +111,10 @@ export function setNotesOnly(on: boolean): void {
   writeSync(KEYS.notesOnly, on ? "1" : "0");
 }
 
-/** The songs of every source, by title. Songs that drop notes (×) are hidden. */
-const loadSongs = (sources: Source[]): Song[] =>
-  sources
-    .flatMap(({ url }) =>
-      readList<Song>(songsKey(url)).map((s) => ({ ...s, id: appId(url, s.id) })),
-    )
-    .filter((s) => !s.skipped)
-    // Plain comparison: localeCompare is slow on thousands of titles.
-    .sort((a, b) => (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
+function readLibraries(): { sources: Source[]; songs: Song[] } {
+  const db = getDb();
+  return { sources: readSources(db), songs: readSongs(db) };
+}
 
 type Library = {
   favorites: string[];
@@ -106,13 +128,18 @@ type Library = {
 let library: Library | null = null;
 const getLibrary = (): Library => {
   if (!library) {
-    const sources = readList<Source>(KEYS.sources);
+    let libraries: ReturnType<typeof readLibraries> = { sources: [], songs: [] };
+    try {
+      libraries = readLibraries();
+    } catch (e) {
+      // The tuner still works without songs.
+      console.error("Could not read the song libraries", e);
+    }
     library = {
       favorites: getFavorites(),
       lastSongId: getLastSongId(),
       keyCount: readSync(KEYS.keyCount) === "17" ? 17 : 21,
-      sources,
-      songs: loadSongs(sources),
+      ...libraries,
     };
   }
   return library;
@@ -140,14 +167,7 @@ export async function addLibrary(address: string): Promise<void> {
   if (!res.ok) throw new Error(`This address answered with error ${res.status}.`);
   const file: LibraryFile = parseLibrary(await res.text());
 
-  // The songs go first: a source is only listed once its songs are saved.
-  await Storage.setItem(songsKey(url), JSON.stringify(file.songs));
-  const source = { url, name: file.name, count: file.songs.filter((s) => !s.skipped).length };
-  const current = getLibrary();
-  const sources = current.sources.some((s) => s.url === url)
-    ? current.sources.map((s) => (s.url === url ? source : s))
-    : [...current.sources, source];
-  await Storage.setItem(KEYS.sources, JSON.stringify(sources));
+  saveSource(getDb(), url, file);
 
   // Songs saved when they came with the app have a bare id.
   const ids = new Set(file.songs.map((s) => s.id));
@@ -157,15 +177,13 @@ export async function addLibrary(address: string): Promise<void> {
   const last = getLibrary().lastSongId;
   const lastSongId = last === null ? null : adopt(last);
   if (lastSongId !== null) setLastSongId(lastSongId);
-  updateLibrary({ sources, songs: loadSongs(sources), favorites, lastSongId });
+  updateLibrary({ ...readLibraries(), favorites, lastSongId });
 }
 
 /** Saved songs stay saved, and show again if the library is added back. */
 export async function removeLibrary(url: string): Promise<void> {
-  const sources = getLibrary().sources.filter((s) => s.url !== url);
-  await Storage.setItem(KEYS.sources, JSON.stringify(sources));
-  await Storage.removeItem(songsKey(url));
-  updateLibrary({ sources, songs: loadSongs(sources) });
+  deleteSource(getDb(), url);
+  updateLibrary(readLibraries());
 }
 
 export function toggleFavorite(id: string): boolean {
