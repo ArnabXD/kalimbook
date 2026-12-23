@@ -435,6 +435,8 @@ export default function HomeScreen() {
             extraData={renderRow}
             getItemType={(row) => (typeof row === "string" ? row : "song")}
             recycleItems
+            // About the height of a song row. The default of 100 prepares too few.
+            estimatedItemSize={64}
             // The default of 250 leaves blank gaps on hard flings.
             drawDistance={1000}
             renderScrollComponent={renderScroll}
