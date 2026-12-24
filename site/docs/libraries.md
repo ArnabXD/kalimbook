@@ -1,6 +1,6 @@
 ---
 title: Song libraries
-description: Add, import, export, update and remove song libraries in Kalimbook.
+description: Add, share, import, export, update and remove song libraries in Kalimbook.
 order: 4
 ---
 
@@ -13,12 +13,23 @@ Libraries are made and hosted by other people, who are responsible for what is i
 1. Open **Settings**, then **Song libraries**.
 2. Paste the library's address and tap **Add**.
 
-The address must be the raw file, not the page that shows it:
+If someone sent you a Kalimbook link, tap it. The app opens with the address filled in, and you tap **Add**. Links need a version newer than 0.1.0.
 
-- GitHub:
-  <pre><code>https://raw.<wbr>githubusercontent.com/<wbr>&lt;user&gt;/&lt;repo&gt;/<wbr>main/songs.json</code></pre>
-- Tangled:
-  <pre><code>https://tangled.org/<wbr>&lt;user&gt;/&lt;repo&gt;/<wbr>raw/main/songs.json</code></pre>
+The address can be:
+
+- A GitHub or Tangled repo with `songs.json` at the top of its `main` branch: `https://github.com/<user>/<repo>`
+- The page of a file in such a repo
+- Any other address that gives the raw file
+
+## Share a library
+
+In **Song libraries**, tap **Share** under a library. The link opens Kalimbook with that library ready to add. People without the app see a page where they can download it. Imported libraries have no address, so [export](#export-a-file) those instead.
+
+You can also write the link yourself, for a README or a post. Put the library's address after `?url=`:
+
+<pre><code>https://kalimbook.arnabxd.me/<wbr>add/?url=<wbr>https://github.com/<wbr>&lt;user&gt;/&lt;repo&gt;</code></pre>
+
+If the address has a `&`, `#` or `%` in it, use **Share** instead, which encodes it.
 
 ## Import a file
 

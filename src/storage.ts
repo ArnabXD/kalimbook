@@ -17,6 +17,7 @@ import {
   saveSource,
 } from "./database";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
+import { SITE, fileUrl } from "./links";
 import type { KeyCount, SongSummary } from "./songs";
 import starter from "./starter.json";
 
@@ -30,7 +31,7 @@ const KEYS = {
 } as const;
 
 /** The site publishes src/starter.json here, so Update in Settings gets newer tunes. */
-const STARTER_URL = "https://kalimbook.arnabxd.me/songs.json";
+const STARTER_URL = `${SITE}/songs.json`;
 /** Where v0.1.0 got the starter tunes. */
 const OLD_STARTER_URL =
   "https://tangled.org/arnabxd.bsky.social/kalimba-notes/raw/main/songs.json";
@@ -202,7 +203,7 @@ function updateLibrary(patch: Partial<Library>): void {
 
 /** Downloads a library and keeps it on the phone. Adding one again updates it. Throws an Error to show. */
 export async function addLibrary(address: string): Promise<void> {
-  const url = address.trim();
+  const url = fileUrl(address);
   if (!/^https?:\/\/\S+$/i.test(url)) {
     throw new Error("Enter an address that starts with https://");
   }

@@ -16,6 +16,7 @@ import LicensesScreen from "./src/screens/LicensesScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import SongScreen from "./src/screens/SongScreen";
 import TunerScreen from "./src/screens/TunerScreen";
+import { SITE } from "./src/links";
 import { FONTS, usePalette } from "./src/theme";
 
 const PAGE = {
@@ -53,6 +54,7 @@ const RootStack = createNativeStackNavigator({
     },
     Libraries: {
       screen: LibrariesScreen,
+      linking: { path: "add", parse: { url: String } },
       options: { ...PAGE, title: "Song libraries" },
     },
     Licenses: {
@@ -67,6 +69,12 @@ const RootStack = createNativeStackNavigator({
 });
 
 const Navigation = createStaticNavigation(RootStack);
+
+const LINKING = {
+  prefixes: ["kalimbook://", SITE],
+  // Keeps Songs under a page opened by a link, so Back works.
+  config: { initialRouteName: "Songs" },
+};
 
 type RootStackParamList = StaticParamList<typeof RootStack>;
 declare global {
@@ -102,7 +110,7 @@ export default function App() {
   return (
     <GestureHandlerRootView>
       <SafeAreaProvider>
-        <Navigation theme={theme} />
+        <Navigation theme={theme} linking={LINKING} />
         <StatusBar style={isDark ? "light" : "dark"} />
       </SafeAreaProvider>
     </GestureHandlerRootView>

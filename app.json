@@ -2,6 +2,7 @@
   "expo": {
     "name": "Kalimbook",
     "slug": "kalimba",
+    "scheme": "kalimbook",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,6 +18,16 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "me.arnabxd.kalimbook",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "kalimbook.arnabxd.me", "pathPrefix": "/add" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
