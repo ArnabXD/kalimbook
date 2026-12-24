@@ -12,7 +12,8 @@ import {
 } from "react";
 import {
   AccessibilityInfo,
-  Animated,
+  // For the scroll view only: its sticky header needs the native driver, which does not lag a frame.
+  Animated as NativeAnimated,
   Platform,
   Pressable,
   type ScrollViewProps,
@@ -21,6 +22,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -54,7 +56,7 @@ function Separator() {
 // Legend List puts one view of its own before the header.
 const STICKY_INDICES = [1];
 const renderScroll = (props: ScrollViewProps) => (
-  <Animated.ScrollView
+  <NativeAnimated.ScrollView
     {...props}
     stickyHeaderIndices={STICKY_INDICES}
     StickyHeaderComponent={StickyHeader}

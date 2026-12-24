@@ -10,19 +10,26 @@ import {
 } from "react";
 import {
   AccessibilityInfo,
-  Animated,
   type LayoutRectangle,
   Platform,
   Pressable,
   StyleSheet,
   type ViewStyle,
-  useAnimatedValue,
 } from "react-native";
 import {
   type PanGestureConfig,
   ScrollView,
   usePanGesture,
 } from "react-native-gesture-handler";
+import Animated, {
+  Extrapolation,
+  type SharedValue,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 import type { FilterKey } from "../songs";
 import type { Palette } from "../theme";
@@ -38,12 +45,12 @@ export const FILTER_LABEL: Record<FilterKey, string> = {
 };
 
 const TAB_PAD = 4;
-// The underline is this wide and scaled to fit each tab, because the native driver cannot animate width.
+// The underline is this wide and scaled to fit each tab, because scaling is cheaper to animate than width.
 const INDICATOR_WIDTH = 100;
 
 /**
  * The selected filter, plus the motion for changing it by tap or sideways swipe.
- * Animations use the native driver, so they stay smooth while the new rows render.
+ * Animations run on the UI thread, so they stay smooth while the new rows render.
  */
 export function useFilterSwipe(width: number) {
   // A new object on every change, so changing back mid-way still plays the entrance.
@@ -53,30 +60,32 @@ export function useFilterSwipe(width: number) {
   });
   // The tab being moved to; `tab` follows once its rows have rendered.
   const target = useRef(0);
-  const reduceMotion = useRef(false);
+  // The same, for the swipe handlers on the UI thread.
+  const targetShared = useSharedValue(0);
+  const reduceMotion = useSharedValue(false);
   /** Underline position in tabs: 0 is the first tab, 1 the second. */
-  const position = useAnimatedValue(0);
+  const position = useSharedValue(0);
   /** Sideways offset of the rows in points. */
-  const slide = useAnimatedValue(0);
+  const slide = useSharedValue(0);
   const distance = width * 0.6;
 
   useEffect(() => {
     const set = (on: boolean) => {
-      reduceMotion.current = on;
+      reduceMotion.set(on);
     };
     AccessibilityInfo.isReduceMotionEnabled().then(set);
     const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", set);
     return () => sub.remove();
-  }, []);
+  }, [reduceMotion]);
 
   const animate = useCallback(
-    (value: Animated.Value, toValue: number, duration: number) =>
-      Animated.timing(value, {
-        toValue,
-        duration: reduceMotion.current ? 0 : duration,
-        useNativeDriver: true,
-      }).start(),
-    [],
+    (value: SharedValue<number>, toValue: number, duration: number) =>
+      value.set(
+        withTiming(toValue, {
+          duration: reduceMotion.get() ? 0 : duration,
+        }),
+      ),
+    [reduceMotion],
   );
 
   const goTo = useCallback(
@@ -86,20 +95,21 @@ export function useFilterSwipe(width: number) {
         animate(slide, 0, 180);
         return;
       }
-      const enterFrom = reduceMotion.current
+      const enterFrom = reduceMotion.get()
         ? 0
         : Math.sign(index - target.current) * distance;
       target.current = index;
+      targetShared.set(index);
       animate(slide, -enterFrom, 90);
       startTransition(() =>
         setTab({ filter: FILTER_ORDER[index], enterFrom }),
       );
     },
-    [animate, position, slide, distance],
+    [animate, position, slide, distance, targetShared, reduceMotion],
   );
 
   useLayoutEffect(() => {
-    slide.setValue(tab.enterFrom);
+    slide.set(tab.enterFrom);
     animate(slide, 0, 220);
   }, [tab, slide, animate]);
 
@@ -113,36 +123,38 @@ export function useFilterSwipe(width: number) {
       activeOffsetX: [-12, 12],
       failOffsetY: [-10, 10],
       onUpdate: ({ translationX }) => {
-        if (reduceMotion.current) return;
-        const hasNext = FILTER_ORDER[target.current - Math.sign(translationX)];
+        "worklet";
+        if (reduceMotion.get()) return;
+        const from = targetShared.get();
+        const hasNext = FILTER_ORDER[from - Math.sign(translationX)];
         const dx = hasNext ? translationX : translationX * 0.2;
-        slide.setValue(dx);
-        position.setValue(target.current - dx / width);
+        slide.set(dx);
+        position.set(from - dx / width);
       },
       onDeactivate: ({ canceled, translationX, velocityX }) => {
-        const next = target.current - Math.sign(translationX);
+        "worklet";
+        const from = targetShared.get();
+        const next = from - Math.sign(translationX);
         const far = Math.abs(translationX) > width * 0.25;
         const flicked =
           Math.abs(velocityX) > 400 && velocityX * translationX > 0;
         const change = !canceled && FILTER_ORDER[next] && (far || flicked);
-        goTo(change ? next : target.current);
+        scheduleOnRN(goTo, change ? next : from);
       },
     }),
-    [goTo, slide, position, width],
+    [goTo, slide, position, width, targetShared, reduceMotion],
   );
   const swipe = usePanGesture(swipeConfig);
 
-  const slideStyle = useMemo(
-    () => ({
-      opacity: slide.interpolate({
-        inputRange: [-distance, 0, distance],
-        outputRange: [0, 1, 0],
-        extrapolate: "clamp",
-      }),
-      transform: [{ translateX: slide }],
-    }),
-    [slide, distance],
-  );
+  const slideStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      slide.get(),
+      [-distance, 0, distance],
+      [0, 1, 0],
+      Extrapolation.CLAMP,
+    ),
+    transform: [{ translateX: slide.get() }],
+  }));
 
   return {
     filter: tab.filter,
@@ -163,7 +175,7 @@ export function FilterTabs({
   c,
 }: {
   filter: FilterKey;
-  position: Animated.Value;
+  position: SharedValue<number>;
   onChange: (f: FilterKey) => void;
   contentStyle: ViewStyle;
   c: Palette;
@@ -181,12 +193,15 @@ export function FilterTabs({
     stripRef.current?.scrollTo({ x: Math.max(0, selectedX - 48) });
   }, [selectedX]);
 
-  const along = (value: (l: LayoutRectangle) => number) =>
-    position.interpolate({
-      inputRange: FILTER_ORDER.map((_, i) => i),
-      outputRange: measured.map(value),
-      extrapolate: "clamp",
-    });
+  const lefts = measured.map((l) => l.x + TAB_PAD);
+  const scales = measured.map((l) => (l.width - 2 * TAB_PAD) / INDICATOR_WIDTH);
+  const indicatorStyle = useAnimatedStyle(() => {
+    if (lefts.length !== FILTER_ORDER.length) return {};
+    const tabs = FILTER_ORDER.map((_, i) => i);
+    const at = (values: number[]) =>
+      interpolate(position.get(), tabs, values, Extrapolation.CLAMP);
+    return { transform: [{ translateX: at(lefts) }, { scaleX: at(scales) }] };
+  });
 
   return (
     <ScrollView
@@ -234,15 +249,8 @@ export function FilterTabs({
           pointerEvents="none"
           style={[
             styles.tabIndicator,
-            {
-              backgroundColor: c.accent,
-              transform: [
-                { translateX: along((l) => l.x + TAB_PAD) },
-                {
-                  scaleX: along((l) => (l.width - 2 * TAB_PAD) / INDICATOR_WIDTH),
-                },
-              ],
-            },
+            { backgroundColor: c.accent },
+            indicatorStyle,
           ]}
         />
       )}

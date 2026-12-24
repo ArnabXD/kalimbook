@@ -100,6 +100,18 @@ export const readSources = (db: Db) =>
      FROM sources ORDER BY rowid`,
   );
 
+/** A whole library as its file had it, hidden songs too, for export. */
+export function readLibrary(db: Db, url: string): LibraryFile {
+  const { name } = db.getFirstSync<{ name: string }>("SELECT name FROM sources WHERE url = ?", url)!;
+  const songs = db
+    .getAllSync<{ data: string }>("SELECT data FROM songs WHERE source = ? ORDER BY rowid", url)
+    .map(({ data }): Song => {
+      const song = JSON.parse(data);
+      return { ...song, id: song.id.slice(appId(url, "").length) };
+    });
+  return { name, songs };
+}
+
 /** What the song list needs from every library, by title. Songs that drop notes (×) are hidden. */
 export function readSummaries(db: Db): SongSummary[] {
   // One long string: handing over thousands of rows one by one is slower.

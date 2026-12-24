@@ -11,10 +11,17 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "../components/Text";
-import { addLibrary, removeLibrary, useLibraryState } from "../storage";
+import {
+  addLibrary,
+  exportLibrary,
+  importLibrary,
+  removeLibrary,
+  useLibraryState,
+} from "../storage";
 import { FONTS, usePalette } from "../theme";
 
 const ADDING = "adding";
+const IMPORTING = "importing";
 
 /** Page to add, update and remove song libraries. */
 export default function LibrariesScreen() {
@@ -22,7 +29,8 @@ export default function LibrariesScreen() {
   const insets = useSafeAreaInsets();
   const { sources } = useLibraryState();
   const [address, setAddress] = useState("");
-  /** What is running: ADDING, or the address of the library being changed. */
+  const [saved, setSaved] = useState<{ at: string; file: string } | null>(null);
+  /** What is running: ADDING, IMPORTING, or the address of the library being changed. */
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ at: string; why: string } | null>(null);
 
@@ -30,6 +38,7 @@ export default function LibrariesScreen() {
     if (busy) return;
     setBusy(at);
     setFailed(null);
+    setSaved(null);
     try {
       await task();
     } catch (e) {
@@ -51,7 +60,7 @@ export default function LibrariesScreen() {
       </Text>
     );
 
-  const action = (label: string, name: string, onPress: () => void) => (
+  const action = (label: string, name: string, onPress: () => void, shown = label) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label} ${name}`}
@@ -62,7 +71,7 @@ export default function LibrariesScreen() {
       style={styles.action}
     >
       <Text style={[styles.actionText, { color: busy ? c.subtle : c.accent }]}>
-        {label}
+        {shown}
       </Text>
     </Pressable>
   );
@@ -123,6 +132,12 @@ export default function LibrariesScreen() {
           </Pressable>
         </View>
         {errorAt(ADDING)}
+        <Text style={[styles.hint, { color: c.muted }]}>
+          Or import a library file from this phone. It replaces an imported
+          library with the same name.
+        </Text>
+        {action("Import", "library file", () => run(IMPORTING, importLibrary), "Import from file")}
+        {errorAt(IMPORTING)}
       </View>
 
       {sources.length > 0 && (
@@ -150,13 +165,23 @@ export default function LibrariesScreen() {
                 ellipsizeMode="middle"
                 style={[styles.url, { color: c.subtle }]}
               >
-                {url}
+                {url.startsWith("file:") ? "Imported from a file" : url}
               </Text>
               {errorAt(url)}
+              {saved?.at === url && (
+                <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: c.muted }]}>
+                  Saved {saved.file}
+                </Text>
+              )}
               {/* At opposite ends, so a tap meant for Update does not remove the songs. */}
               <View style={styles.actions}>
-                {action(busy === url ? "Updating…" : "Update", name, () =>
-                  run(url, () => addLibrary(url)),
+                {!url.startsWith("file:") &&
+                  action("Update", name, () => run(url, () => addLibrary(url)))}
+                {action("Export", name, () =>
+                  run(url, async () => {
+                    const file = await exportLibrary(url);
+                    if (file) setSaved({ at: url, file });
+                  }),
                 )}
                 {action("Remove", name, () =>
                   run(url, () => removeLibrary(url)),

@@ -1,4 +1,5 @@
 import { openDatabaseSync } from "expo-sqlite";
+import { Directory, File } from "expo-file-system";
 import Storage from "expo-sqlite/kv-store";
 import { startTransition, useCallback, useEffect, useState } from "react";
 
@@ -8,6 +9,7 @@ import {
   createTables,
   deleteSource,
   findPhrase,
+  readLibrary,
   readSong,
   readSources,
   readSummaries,
@@ -193,8 +195,35 @@ export async function addLibrary(address: string): Promise<void> {
     throw new Error("Could not reach this address. Check it and your connection.");
   }
   if (!res.ok) throw new Error(`This address answered with error ${res.status}.`);
-  const file: LibraryFile = parseLibrary(await res.text());
+  keepLibrary(url, parseLibrary(await res.text()));
+}
 
+/** Adds a library from a file on the phone. One with the same name as an earlier import replaces it. */
+export async function importLibrary(): Promise<void> {
+  // No type filter: phones disagree on what type a .json file is.
+  const picked = await File.pickFileAsync();
+  if (picked.canceled) return;
+  const file = parseLibrary(await picked.result.text());
+  keepLibrary(`file:${file.name}`, file);
+}
+
+/** Writes a library into a folder the user picks. Returns the file's name, or null if they cancel. */
+export async function exportLibrary(url: string): Promise<string | null> {
+  const library = readLibrary(getDb(), url);
+  let folder: Directory;
+  try {
+    folder = await Directory.pickDirectoryAsync();
+  } catch (e) {
+    if (/cancel/i.test(String(e))) return null;
+    throw e;
+  }
+  const name = `${library.name.replace(/[\\/:*?"<>|]/g, "-")}.json`;
+  const file = folder.createFile(name, "application/json");
+  await file.write(JSON.stringify(library));
+  return file.name;
+}
+
+function keepLibrary(url: string, file: LibraryFile): void {
   saveSource(getDb(), url, file);
 
   // Songs saved when they came with the app have a bare id.
