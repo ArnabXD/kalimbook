@@ -1,0 +1,101 @@
+---
+name: kalimba-library
+description: Make, edit or check a song library (songs.json) for the Kalimbook app, and convert western notes (C4 D4 E4) or sargam (S R G) to 17-key kalimba tabs. Use when the user wants kalimba tabs, or wants to add songs to a Kalimba library or publish one.
+---
+
+# Making a Kalimba song library
+
+A library for the Kalimbook app is one JSON file, `songs.json`, at a public URL. It holds data only, no code.
+
+## Steps
+
+The scripts are in the `scripts` folder next to this file. `<skill>` below is the folder that holds this file. They need [Bun](https://bun.sh) and nothing else. If `bun --version` fails, ask the user to install it.
+
+1. Get the notation from the user, and check that they may share each song.
+2. Save each song in its own temporary text file: only lyrics and notes, each lyric above its notes, without title or credits. Apply the key signature first (see Notes), because no script can notice a missing sharp or flat. Then convert the file with `bun <skill>/scripts/convert.ts`.
+3. Add the result to `songs.json` in the user's folder, with an `id` and a `title`. Put credits at the start of `lines`, and leave out any you don't know. Keep the songs that are already there.
+4. Run `bun <skill>/scripts/check.ts songs.json` until it passes.
+5. List any song you left out and why. Ask the user to play each new song, because the check cannot hear a wrong octave.
+6. If the user wants to publish it, they push the folder to a public git repo and add the raw address of `songs.json` in the app, under Settings, Song libraries:
+   - Tangled: `https://tangled.org/<user>/<repo>/raw/main/songs.json`
+   - GitHub: `https://raw.githubusercontent.com/<user>/<repo>/main/songs.json`
+
+## Rules
+
+- Add only songs the user may share: public domain tunes, their own songs, or songs they have permission for. Ask when unsure. Lyrics and transcriptions have their own copyright, apart from the tune.
+- Read a site's terms before you take anything from it. "Personal use" means the result must not be published.
+- Never guess notes. Work from notation the user gives you or a source you can read. If a line is unclear, leave the song out and tell the user.
+- Run `check.ts` after every change. It uses the app's own reader, so a file that passes will load.
+
+## Format
+
+```json
+{
+  "name": "My songs",
+  "songs": [
+    {
+      "id": "ode-to-joy",
+      "title": "Ode to Joy",
+      "url": "https://en.wikipedia.org/wiki/Ode_to_Joy",
+      "tuning": [],
+      "lines": [
+        { "text": "Music" },
+        { "text": "Ludwig van Beethoven" },
+        { "text": "VERSE:" },
+        { "text": "Main theme" },
+        { "text": "3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 3 2 2", "notes": true }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Needed | Meaning |
+| --- | --- | --- |
+| `name` | yes | The library's name in the app's settings |
+| `id` | yes | Text or whole number, unique in the file. Never change it: saved songs depend on it |
+| `title` | yes | Shown in the list and searched first |
+| `url` | no | Where the song came from, starting with `https://` |
+| `tuning` | no | Tines to retune by a half step, such as `"4: F → F♯"` or `"7°: B → B♭"`. Use at most two |
+| `lines` | yes | The song from top to bottom. At least one line has `"notes": true` |
+| `octavesUnsure` | no | `true` if the source left out octave marks |
+| `skipped` | no | How many notes are written as `×` because no tine plays them. The app hides songs above 0 |
+
+Lines:
+
+- Credits come first, as two lines each: a label (`Singer`, `Lyrics`, `Music`, `Movie` or `Album`), then the name. For a folk tune, use `Music` and `Traditional`.
+- A line in capitals that ends in a colon, such as `CHORUS:`, is a heading.
+- A lyric goes right above the notes it is sung to.
+- `"suspect": true` on a notes line asks the player to check its octave by ear.
+
+## Notes
+
+The keys are those of a 17-key kalimba in C, from low to high:
+
+```
+1 2 3 4 5 6 7   1° 2° 3° 4° 5° 6° 7°   1°° 2°° 3°°
+C D E F G A B   C  D  E  F  G  A  B    C   D   E
+C4              C5                     C6
+```
+
+Between notes you can use spaces, `|` for a bar, `…` for a hold and `(x2)` for a repeat. `°` is the degree sign, U+00B0.
+
+To fit a song on these keys, move every note by the same number of half steps. Prefer the move that needs no retuning, then the one that sits nearest the middle. If a song needs more than two retuned tines, leave it out. Never move single notes by an octave to make them fit.
+
+`convert.ts` does this for you. It prints `tuning`, `skipped` and `lines`, ready for `songs.json`:
+
+```bash
+bun <skill>/scripts/convert.ts western song.txt
+bun <skill>/scripts/convert.ts sargam song.txt
+```
+
+Letters like G and D mean different notes in the two notations, so find out which one the source uses.
+
+Western notes can be written in two ways. Do not mix them in one line:
+
+- With octave numbers: `C4 F#4 Bb4 C5`.
+- With octave marks: `B- C D C+`. No mark is the middle octave, `-` is one lower and `+` one higher. Never put hyphens between notes.
+
+Sharps and flats are `#` and `b`, or `♯` and `♭`. Take the key signature into account: in G major, write every F as `F#`. Chords and note lengths are not supported, so keep only the melody.
+
+If the script refuses a line, fix that line from the source. Do not guess.

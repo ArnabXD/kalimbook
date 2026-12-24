@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}{% if page.url != "/" %} · Kalimbook{% endif %}</title>
+  <meta name="description" content="{{ description }}">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:image" content="https://kalimbook.arnabxd.me/img/icon.png">
+  <link rel="canonical" href="https://kalimbook.arnabxd.me{{ page.url }}">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="/"><img src="/favicon.png" width="32" height="32" alt="">Kalimbook</a>
+    <nav aria-label="Main">
+      <a href="/docs/"{% if "docs" in (tags or []) %} aria-current="true"{% endif %}>Docs</a>
+      <a href="https://github.com/ArnabXD/kalimbook">GitHub</a>
+    </nav>
+  </header>
+  {% if "docs" in (tags or []) %}
+  <div class="docs">
+    <nav class="side" aria-label="Docs">
+      {% for doc in collections.docs | sort(false, false, "data.order") %}
+      <a href="{{ doc.url }}"{% if doc.url == page.url %} aria-current="page"{% endif %}>{{ doc.data.title }}</a>
+      {% endfor %}
+    </nav>
+    <main id="main" class="prose">
+      <h1>{{ title }}</h1>
+      {{ content | safe }}
+    </main>
+  </div>
+  {% else %}
+  <main id="main">{{ content | safe }}</main>
+  {% endif %}
+  <footer>
+    <a href="https://telegram.dog/xdbotschat">Get help on Telegram</a>
+    <a href="https://buymeacoffee.com/arnabxd">Buy me a coffee</a>
+    <a href="https://github.com/ArnabXD/kalimbook/blob/main/LICENSE">MIT license</a>
+  </footer>
+</body>
+</html>

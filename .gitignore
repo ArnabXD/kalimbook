@@ -42,3 +42,6 @@ yarn-error.*
 
 # /brag launch video
 /brag-output*/
+
+# website build
+/site/_site/
