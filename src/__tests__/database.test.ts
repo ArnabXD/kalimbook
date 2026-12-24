@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { createTables, deleteSource, findPhrase, readSong, readSources, readSummaries, saveSource } from '../database';
+import { createTables, deleteSource, findPhrase, readLibrary, readSong, readSources, readSummaries, saveSource } from '../database';
 import { parseLibrary } from '../library';
 import { summaryOf } from '../songs';
 import starter from '../starter.json';
@@ -59,6 +59,13 @@ test('libraries with the same ids stay apart, and hidden songs are not counted',
   assert.deepEqual(readSources(db), [{ url: B, name: 'B', count: 1 }, { url: A, name: 'A', count: songs.length }]);
   deleteSource(db, A);
   assert.deepEqual(readSummaries(db).map((s) => s.id), [`${B}#${songs[0].id}`]);
+});
+
+test('an exported library reads back as it was saved, hidden songs too', () => {
+  const db = open();
+  const file = { name: 'A', songs: [songs[0], { ...songs[1], skipped: 2 }] };
+  saveSource(db, A, file);
+  assert.deepEqual(parseLibrary(JSON.stringify(readLibrary(db, A))), parseLibrary(JSON.stringify(file)));
 });
 
 test('an update replaces the songs, and a failed one keeps the old', () => {

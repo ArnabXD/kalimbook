@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Platform,
   Pressable,
@@ -11,10 +12,18 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "../components/Text";
-import { addLibrary, removeLibrary, useLibraryState } from "../storage";
+import {
+  addLibrary,
+  exportLibrary,
+  importLibrary,
+  isImported,
+  removeLibrary,
+  useLibraryState,
+} from "../storage";
 import { FONTS, usePalette } from "../theme";
 
 const ADDING = "adding";
+const IMPORTING = "importing";
 
 /** Page to add, update and remove song libraries. */
 export default function LibrariesScreen() {
@@ -22,18 +31,24 @@ export default function LibrariesScreen() {
   const insets = useSafeAreaInsets();
   const { sources } = useLibraryState();
   const [address, setAddress] = useState("");
-  /** What is running: ADDING, or the address of the library being changed. */
+  /** What is running: ADDING, IMPORTING, or the address of the library being changed. */
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ at: string; why: string } | null>(null);
+  /** What to say under the thing that was just changed. */
+  const [notice, setNotice] = useState<{
+    at: string;
+    text: string;
+    failed?: boolean;
+  } | null>(null);
 
   const run = async (at: string, task: () => Promise<void>) => {
     if (busy) return;
     setBusy(at);
-    setFailed(null);
+    setNotice(null);
     try {
       await task();
     } catch (e) {
-      setFailed({ at, why: e instanceof Error ? e.message : String(e) });
+      const text = e instanceof Error ? e.message : String(e);
+      setNotice({ at, text, failed: true });
     } finally {
       setBusy(null);
     }
@@ -44,14 +59,18 @@ export default function LibrariesScreen() {
       setAddress("");
     });
 
-  const errorAt = (at: string) =>
-    failed?.at === at && (
-      <Text accessibilityRole="alert" style={[styles.hint, { color: c.warn }]}>
-        {failed.why}
+  const noticeAt = (at: string) =>
+    notice?.at === at && (
+      <Text
+        accessibilityRole={notice.failed ? "alert" : undefined}
+        accessibilityLiveRegion={notice.failed ? undefined : "polite"}
+        style={[styles.hint, { color: notice.failed ? c.warn : c.muted }]}
+      >
+        {notice.text}
       </Text>
     );
 
-  const action = (label: string, name: string, onPress: () => void) => (
+  const action = (label: string, name: string, onPress: () => void, shown = label) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label} ${name}`}
@@ -62,7 +81,7 @@ export default function LibrariesScreen() {
       style={styles.action}
     >
       <Text style={[styles.actionText, { color: busy ? c.subtle : c.accent }]}>
-        {label}
+        {shown}
       </Text>
     </Pressable>
   );
@@ -122,7 +141,13 @@ export default function LibrariesScreen() {
             )}
           </Pressable>
         </View>
-        {errorAt(ADDING)}
+        {noticeAt(ADDING)}
+        <Text style={[styles.hint, { color: c.muted }]}>
+          Or import a library file from this phone. It replaces an imported
+          library with the same name.
+        </Text>
+        {action("Import", "from file", () => run(IMPORTING, importLibrary), "Import from file")}
+        {noticeAt(IMPORTING)}
       </View>
 
       {sources.length > 0 && (
@@ -150,13 +175,23 @@ export default function LibrariesScreen() {
                 ellipsizeMode="middle"
                 style={[styles.url, { color: c.subtle }]}
               >
-                {url}
+                {isImported(url) ? "Imported from a file" : url}
               </Text>
-              {errorAt(url)}
+              {noticeAt(url)}
               {/* At opposite ends, so a tap meant for Update does not remove the songs. */}
               <View style={styles.actions}>
-                {action(busy === url ? "Updating…" : "Update", name, () =>
-                  run(url, () => addLibrary(url)),
+                {!isImported(url) &&
+                  action("Update", name, () => run(url, () => addLibrary(url)))}
+                {action("Export", name, () =>
+                  run(url, async () => {
+                    const file = await exportLibrary(url);
+                    if (!file) return;
+                    setNotice({ at: url, text: `Saved ${file}` });
+                    // accessibilityLiveRegion is Android only.
+                    if (Platform.OS === "ios") {
+                      AccessibilityInfo.announceForAccessibility(`Saved ${file}`);
+                    }
+                  }),
                 )}
                 {action("Remove", name, () =>
                   run(url, () => removeLibrary(url)),

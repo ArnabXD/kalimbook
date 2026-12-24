@@ -3,29 +3,34 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import {
-  type ComponentRef,
   type ReactNode,
+  useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import {
   Linking,
   Modal,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   View,
 } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
+import Animated, {
+  type FrameInfo,
+  scrollTo,
+  useAnimatedRef,
+  useFrameCallback,
+  useScrollOffset,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { HeaderButton, Icon } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
@@ -82,11 +87,13 @@ export default function SongScreen({
   // Hands-free auto-scroll state
   const [scrolling, setScrolling] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(1);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const offsetRef = useRef(0);
-  const maxOffsetRef = useRef(0);
-  const contentHeightRef = useRef(0);
-  const layoutHeightRef = useRef(0);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const offset = useScrollOffset(scrollRef);
+  // Where auto-scroll is, or -1 before its first frame. The real offset is rounded to
+  // pixels, which would stall the slow speed.
+  const autoY = useSharedValue(-1);
+  const contentHeight = useSharedValue(0);
+  const layoutHeight = useSharedValue(0);
 
   const saved = song ? isFavorite(song.id) : false;
   const defaultShowTines = Boolean(song && song.tuning.length > 0);
@@ -121,45 +128,28 @@ export default function SongScreen({
     setToggledTinesFor((prev) => (prev === song.id ? null : song.id));
   };
 
-  // Smooth requestAnimationFrame auto-scroll loop
+  const pxPerSec = SCROLL_SPEEDS[speedIdx].pxPerSec;
+  // The same function between renders, or each render registers it again.
+  const step = useCallback(
+    ({ timeSincePreviousFrame }: FrameInfo) => {
+      "worklet";
+      const max = contentHeight.get() - layoutHeight.get();
+      if (max <= 0) return;
+      const from = autoY.get() < 0 ? offset.get() : autoY.get();
+      const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, 0.1);
+      const next = Math.min(max, from + pxPerSec * dt);
+      autoY.set(next);
+      if (from < max) scrollTo(scrollRef, 0, next, false);
+      if (next >= max) scheduleOnRN(setScrolling, false);
+    },
+    [pxPerSec, autoY, offset, contentHeight, layoutHeight, scrollRef],
+  );
+  const autoScroll = useFrameCallback(step, false);
+
   useEffect(() => {
-    if (!scrolling) return;
-    let raf = 0;
-    let lastTs = 0;
-    const pxPerSec = SCROLL_SPEEDS[speedIdx].pxPerSec;
-
-    const tick = (ts: number) => {
-      if (lastTs === 0) lastTs = ts;
-      const dt = Math.min((ts - lastTs) / 1000, 0.1);
-      lastTs = ts;
-
-      const max = Math.max(0, contentHeightRef.current - layoutHeightRef.current);
-      maxOffsetRef.current = max;
-
-      if (max > 0 && offsetRef.current < max) {
-        const next = Math.min(max, offsetRef.current + pxPerSec * dt);
-        offsetRef.current = next;
-        scrollRef.current?.scrollTo({ y: next, animated: false });
-        if (next >= max) {
-          setScrolling(false);
-          return;
-        }
-      } else if (max > 0) {
-        setScrolling(false);
-        return;
-      }
-
-      raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [scrolling, speedIdx]);
-
-  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // These events arrive late and rounded, so during auto-scroll they would pull it backwards.
-    if (!scrolling) offsetRef.current = e.nativeEvent.contentOffset.y;
-  };
+    autoY.set(-1);
+    autoScroll.setActive(scrolling);
+  }, [scrolling, autoScroll, autoY]);
 
   const handleScrollBeginDrag = () => {
     if (scrolling) setScrolling(false);
@@ -226,18 +216,16 @@ export default function SongScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg }]}>
-      <ScrollView
+      <Animated.ScrollView
         ref={scrollRef}
         style={{ backgroundColor: c.bg }}
         contentInsetAdjustmentBehavior="automatic"
-        scrollEventThrottle={16}
-        onScroll={handleScroll}
         onScrollBeginDrag={handleScrollBeginDrag}
         onLayout={(e) => {
-          layoutHeightRef.current = e.nativeEvent.layout.height;
+          layoutHeight.set(e.nativeEvent.layout.height);
         }}
         onContentSizeChange={(_w, h) => {
-          contentHeightRef.current = h;
+          contentHeight.set(h);
         }}
         contentContainerStyle={[
           styles.page,
@@ -529,7 +517,7 @@ export default function SongScreen({
           </Text>
           <Icon name="arrow-up-right" size={14} color={c.accent} />
         </Pressable>}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Bottom Musician Control Dock */}
       <View

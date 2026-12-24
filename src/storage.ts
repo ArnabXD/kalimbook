@@ -1,6 +1,8 @@
 import { openDatabaseSync } from "expo-sqlite";
+import { Directory, File } from "expo-file-system";
 import Storage from "expo-sqlite/kv-store";
 import { startTransition, useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 
 import {
   type Source,
@@ -8,6 +10,7 @@ import {
   createTables,
   deleteSource,
   findPhrase,
+  readLibrary,
   readSong,
   readSources,
   readSummaries,
@@ -210,8 +213,45 @@ export async function addLibrary(address: string): Promise<void> {
     throw new Error("Could not reach this address. Check it and your connection.");
   }
   if (!res.ok) throw new Error(`This address answered with error ${res.status}.`);
-  const file: LibraryFile = parseLibrary(await res.text());
+  keepLibrary(url, parseLibrary(await res.text()));
+}
 
+const FILE_SOURCE = "file:";
+/** Imported libraries have no web address to update from. */
+export const isImported = (url: string) => url.startsWith(FILE_SOURCE);
+
+/** Adds a library from a file on the phone. One with the same name as an earlier import replaces it. */
+export async function importLibrary(): Promise<void> {
+  // No type filter: phones disagree on what type a .json file is.
+  const picked = await File.pickFileAsync();
+  if (picked.canceled) return;
+  const file = parseLibrary(await picked.result.text());
+  keepLibrary(FILE_SOURCE + file.name, file);
+}
+
+/** Writes a library into a folder the user picks. Returns the file's name, or null if they cancel. */
+export async function exportLibrary(url: string): Promise<string | null> {
+  let folder: Directory;
+  try {
+    folder = await Directory.pickDirectoryAsync();
+  } catch (e) {
+    if (/cancel/i.test(String(e))) return null;
+    throw e;
+  }
+  const library = readLibrary(getDb(), url);
+  const base = library.name.replace(/[\\/:*?"<>|]/g, "-");
+  let name = `${base}.json`;
+  // Android numbers a taken name itself; iOS throws instead.
+  if (Platform.OS === "ios") {
+    for (let n = 1; new File(folder, name).exists; n++) name = `${base} (${n}).json`;
+  }
+  const file = folder.createFile(name, "application/json");
+  await file.write(JSON.stringify(library));
+  // Some Android folders give a file an id in its address, not its name.
+  return file.name.endsWith(".json") ? file.name : name;
+}
+
+function keepLibrary(url: string, file: LibraryFile): void {
   saveSource(getDb(), url, file);
 
   // Songs saved when they came with the app have a bare id.
