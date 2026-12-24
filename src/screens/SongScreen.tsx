@@ -4,6 +4,7 @@ import {
 } from "@react-navigation/native";
 import {
   type ReactNode,
+  useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import {
 } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
 import Animated, {
+  type FrameInfo,
   scrollTo,
   useAnimatedRef,
   useFrameCallback,
@@ -127,16 +129,22 @@ export default function SongScreen({
   };
 
   const pxPerSec = SCROLL_SPEEDS[speedIdx].pxPerSec;
-  const autoScroll = useFrameCallback(({ timeSincePreviousFrame }) => {
-    const max = contentHeight.get() - layoutHeight.get();
-    if (max <= 0) return;
-    const from = autoY.get() < 0 ? offset.get() : autoY.get();
-    const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, 0.1);
-    const next = Math.min(max, from + pxPerSec * dt);
-    autoY.set(next);
-    if (from < max) scrollTo(scrollRef, 0, next, false);
-    if (next >= max) scheduleOnRN(setScrolling, false);
-  }, false);
+  // The same function between renders, or each render registers it again.
+  const step = useCallback(
+    ({ timeSincePreviousFrame }: FrameInfo) => {
+      "worklet";
+      const max = contentHeight.get() - layoutHeight.get();
+      if (max <= 0) return;
+      const from = autoY.get() < 0 ? offset.get() : autoY.get();
+      const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, 0.1);
+      const next = Math.min(max, from + pxPerSec * dt);
+      autoY.set(next);
+      if (from < max) scrollTo(scrollRef, 0, next, false);
+      if (next >= max) scheduleOnRN(setScrolling, false);
+    },
+    [pxPerSec, autoY, offset, contentHeight, layoutHeight, scrollRef],
+  );
+  const autoScroll = useFrameCallback(step, false);
 
   useEffect(() => {
     autoY.set(-1);

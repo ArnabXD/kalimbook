@@ -44,6 +44,7 @@ export const FILTER_LABEL: Record<FilterKey, string> = {
   tuned: "Needs tuning",
 };
 
+const TAB_INDEXES = FILTER_ORDER.map((_, i) => i);
 const TAB_PAD = 4;
 // The underline is this wide and scaled to fit each tab, because scaling is cheaper to animate than width.
 const INDICATOR_WIDTH = 100;
@@ -62,7 +63,8 @@ export function useFilterSwipe(width: number) {
   const target = useRef(0);
   // The same, for the swipe handlers on the UI thread.
   const targetShared = useSharedValue(0);
-  const reduceMotion = useSharedValue(false);
+  const reduceMotion = useRef(false);
+  const reduceMotionShared = useSharedValue(false);
   /** Underline position in tabs: 0 is the first tab, 1 the second. */
   const position = useSharedValue(0);
   /** Sideways offset of the rows in points. */
@@ -71,21 +73,22 @@ export function useFilterSwipe(width: number) {
 
   useEffect(() => {
     const set = (on: boolean) => {
-      reduceMotion.set(on);
+      reduceMotion.current = on;
+      reduceMotionShared.set(on);
     };
     AccessibilityInfo.isReduceMotionEnabled().then(set);
     const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", set);
     return () => sub.remove();
-  }, [reduceMotion]);
+  }, [reduceMotionShared]);
 
   const animate = useCallback(
     (value: SharedValue<number>, toValue: number, duration: number) =>
       value.set(
         withTiming(toValue, {
-          duration: reduceMotion.get() ? 0 : duration,
+          duration: reduceMotion.current ? 0 : duration,
         }),
       ),
-    [reduceMotion],
+    [],
   );
 
   const goTo = useCallback(
@@ -95,7 +98,7 @@ export function useFilterSwipe(width: number) {
         animate(slide, 0, 180);
         return;
       }
-      const enterFrom = reduceMotion.get()
+      const enterFrom = reduceMotion.current
         ? 0
         : Math.sign(index - target.current) * distance;
       target.current = index;
@@ -105,7 +108,7 @@ export function useFilterSwipe(width: number) {
         setTab({ filter: FILTER_ORDER[index], enterFrom }),
       );
     },
-    [animate, position, slide, distance, targetShared, reduceMotion],
+    [animate, position, slide, distance, targetShared],
   );
 
   useLayoutEffect(() => {
@@ -124,7 +127,7 @@ export function useFilterSwipe(width: number) {
       failOffsetY: [-10, 10],
       onUpdate: ({ translationX }) => {
         "worklet";
-        if (reduceMotion.get()) return;
+        if (reduceMotionShared.get()) return;
         const from = targetShared.get();
         const hasNext = FILTER_ORDER[from - Math.sign(translationX)];
         const dx = hasNext ? translationX : translationX * 0.2;
@@ -142,7 +145,7 @@ export function useFilterSwipe(width: number) {
         scheduleOnRN(goTo, change ? next : from);
       },
     }),
-    [goTo, slide, position, width, targetShared, reduceMotion],
+    [goTo, slide, position, width, targetShared, reduceMotionShared],
   );
   const swipe = usePanGesture(swipeConfig);
 
@@ -184,8 +187,6 @@ export function FilterTabs({
   const [layouts, setLayouts] = useState<
     Partial<Record<FilterKey, LayoutRectangle>>
   >({});
-  const measured = FILTER_ORDER.flatMap((f) => layouts[f] ?? []);
-
   // A swipe can select a tab that large text has pushed off screen.
   const selectedX = layouts[filter]?.x;
   useEffect(() => {
@@ -193,13 +194,18 @@ export function FilterTabs({
     stripRef.current?.scrollTo({ x: Math.max(0, selectedX - 48) });
   }, [selectedX]);
 
-  const lefts = measured.map((l) => l.x + TAB_PAD);
-  const scales = measured.map((l) => (l.width - 2 * TAB_PAD) / INDICATOR_WIDTH);
+  // Kept between renders, or the animated style is set up again on each one.
+  const { lefts, scales } = useMemo(() => {
+    const measured = FILTER_ORDER.flatMap((f) => layouts[f] ?? []);
+    return {
+      lefts: measured.map((l) => l.x + TAB_PAD),
+      scales: measured.map((l) => (l.width - 2 * TAB_PAD) / INDICATOR_WIDTH),
+    };
+  }, [layouts]);
   const indicatorStyle = useAnimatedStyle(() => {
     if (lefts.length !== FILTER_ORDER.length) return {};
-    const tabs = FILTER_ORDER.map((_, i) => i);
     const at = (values: number[]) =>
-      interpolate(position.get(), tabs, values, Extrapolation.CLAMP);
+      interpolate(position.get(), TAB_INDEXES, values, Extrapolation.CLAMP);
     return { transform: [{ translateX: at(lefts) }, { scaleX: at(scales) }] };
   });
 
@@ -244,7 +250,7 @@ export function FilterTabs({
           </Pressable>
         );
       })}
-      {measured.length === FILTER_ORDER.length && (
+      {lefts.length === FILTER_ORDER.length && (
         <Animated.View
           pointerEvents="none"
           style={[

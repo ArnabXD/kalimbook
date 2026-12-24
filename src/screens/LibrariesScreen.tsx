@@ -15,6 +15,7 @@ import {
   addLibrary,
   exportLibrary,
   importLibrary,
+  isImported,
   removeLibrary,
   useLibraryState,
 } from "../storage";
@@ -29,20 +30,24 @@ export default function LibrariesScreen() {
   const insets = useSafeAreaInsets();
   const { sources } = useLibraryState();
   const [address, setAddress] = useState("");
-  const [saved, setSaved] = useState<{ at: string; file: string } | null>(null);
   /** What is running: ADDING, IMPORTING, or the address of the library being changed. */
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ at: string; why: string } | null>(null);
+  /** What to say under the thing that was just changed. */
+  const [notice, setNotice] = useState<{
+    at: string;
+    text: string;
+    failed?: boolean;
+  } | null>(null);
 
   const run = async (at: string, task: () => Promise<void>) => {
     if (busy) return;
     setBusy(at);
-    setFailed(null);
-    setSaved(null);
+    setNotice(null);
     try {
       await task();
     } catch (e) {
-      setFailed({ at, why: e instanceof Error ? e.message : String(e) });
+      const text = e instanceof Error ? e.message : String(e);
+      setNotice({ at, text, failed: true });
     } finally {
       setBusy(null);
     }
@@ -53,10 +58,14 @@ export default function LibrariesScreen() {
       setAddress("");
     });
 
-  const errorAt = (at: string) =>
-    failed?.at === at && (
-      <Text accessibilityRole="alert" style={[styles.hint, { color: c.warn }]}>
-        {failed.why}
+  const noticeAt = (at: string) =>
+    notice?.at === at && (
+      <Text
+        accessibilityRole={notice.failed ? "alert" : undefined}
+        accessibilityLiveRegion={notice.failed ? undefined : "polite"}
+        style={[styles.hint, { color: notice.failed ? c.warn : c.muted }]}
+      >
+        {notice.text}
       </Text>
     );
 
@@ -131,13 +140,13 @@ export default function LibrariesScreen() {
             )}
           </Pressable>
         </View>
-        {errorAt(ADDING)}
+        {noticeAt(ADDING)}
         <Text style={[styles.hint, { color: c.muted }]}>
           Or import a library file from this phone. It replaces an imported
           library with the same name.
         </Text>
         {action("Import", "library file", () => run(IMPORTING, importLibrary), "Import from file")}
-        {errorAt(IMPORTING)}
+        {noticeAt(IMPORTING)}
       </View>
 
       {sources.length > 0 && (
@@ -165,22 +174,17 @@ export default function LibrariesScreen() {
                 ellipsizeMode="middle"
                 style={[styles.url, { color: c.subtle }]}
               >
-                {url.startsWith("file:") ? "Imported from a file" : url}
+                {isImported(url) ? "Imported from a file" : url}
               </Text>
-              {errorAt(url)}
-              {saved?.at === url && (
-                <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: c.muted }]}>
-                  Saved {saved.file}
-                </Text>
-              )}
+              {noticeAt(url)}
               {/* At opposite ends, so a tap meant for Update does not remove the songs. */}
               <View style={styles.actions}>
-                {!url.startsWith("file:") &&
+                {!isImported(url) &&
                   action("Update", name, () => run(url, () => addLibrary(url)))}
                 {action("Export", name, () =>
                   run(url, async () => {
                     const file = await exportLibrary(url);
-                    if (file) setSaved({ at: url, file });
+                    if (file) setNotice({ at: url, text: `Saved ${file}` });
                   }),
                 )}
                 {action("Remove", name, () =>

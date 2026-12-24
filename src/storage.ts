@@ -198,18 +198,21 @@ export async function addLibrary(address: string): Promise<void> {
   keepLibrary(url, parseLibrary(await res.text()));
 }
 
+const FILE_SOURCE = "file:";
+/** Imported libraries have no web address to update from. */
+export const isImported = (url: string) => url.startsWith(FILE_SOURCE);
+
 /** Adds a library from a file on the phone. One with the same name as an earlier import replaces it. */
 export async function importLibrary(): Promise<void> {
   // No type filter: phones disagree on what type a .json file is.
   const picked = await File.pickFileAsync();
   if (picked.canceled) return;
   const file = parseLibrary(await picked.result.text());
-  keepLibrary(`file:${file.name}`, file);
+  keepLibrary(FILE_SOURCE + file.name, file);
 }
 
 /** Writes a library into a folder the user picks. Returns the file's name, or null if they cancel. */
 export async function exportLibrary(url: string): Promise<string | null> {
-  const library = readLibrary(getDb(), url);
   let folder: Directory;
   try {
     folder = await Directory.pickDirectoryAsync();
@@ -217,6 +220,7 @@ export async function exportLibrary(url: string): Promise<string | null> {
     if (/cancel/i.test(String(e))) return null;
     throw e;
   }
+  const library = readLibrary(getDb(), url);
   const name = `${library.name.replace(/[\\/:*?"<>|]/g, "-")}.json`;
   const file = folder.createFile(name, "application/json");
   await file.write(JSON.stringify(library));
