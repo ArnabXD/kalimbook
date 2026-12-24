@@ -1,6 +1,7 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
 import {
+  type ComponentRef,
   memo,
   useCallback,
   useDeferredValue,
@@ -12,7 +13,7 @@ import {
 } from "react";
 import {
   AccessibilityInfo,
-  // For the scroll view only: its sticky header needs the native driver, which does not lag a frame.
+  // For the collapsing header only: Reanimated moves it a frame behind the scroll.
   Animated as NativeAnimated,
   Platform,
   Pressable,
@@ -21,17 +22,20 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { GestureDetector } from "react-native-gesture-handler";
-import Animated from "react-native-reanimated";
+import { Pressable as GesturePressable } from "react-native-gesture-handler";
+import PagerView from "react-native-pager-view";
+import Animated, {
+  useEvent,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   FILTER_LABEL,
+  FILTER_ORDER,
   FilterTabs,
-  useFilterSwipe,
 } from "../components/FilterTabs";
 import { HeaderButton, Icon } from "../components/Icon";
-import { StickyFrom, StickyHeader } from "../components/StickyHeader";
 import {
   FILTERS,
   type FilterKey,
@@ -43,7 +47,7 @@ import { findSongs, useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
 
-/** The list's rows: a line about the results, then the songs. */
+/** A page's rows: a line about the results, then the songs. */
 type Row = SongSummary | "summary";
 
 function Separator() {
@@ -51,17 +55,7 @@ function Separator() {
   return <View style={[styles.separator, { backgroundColor: c.border }]} />;
 }
 
-// Legend List's own sticky rows lose their place when the list jumps or its header resizes
-// (LegendApp/legend-list#650, #564), so React Native pins the list header instead.
-// Legend List puts one view of its own before the header.
-const STICKY_INDICES = [1];
-const renderScroll = (props: ScrollViewProps) => (
-  <NativeAnimated.ScrollView
-    {...props}
-    stickyHeaderIndices={STICKY_INDICES}
-    StickyHeaderComponent={StickyHeader}
-  />
-);
+const AnimatedPager = Animated.createAnimatedComponent(PagerView);
 
 const TUNED_HELPER = "Retune a few tines by a half step before playing.";
 
@@ -80,8 +74,59 @@ export default function HomeScreen() {
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const { filter, changeFilter, position, slideStyle, swipe, entered } =
-    useFilterSwipe(width);
+  const [page, setPage] = useState(0);
+  const pagerRef = useRef<ComponentRef<typeof PagerView>>(null);
+  /** Underline position in tabs: 0 is the first tab, 1 the second. */
+  const position = useSharedValue(0);
+  // Runs on the UI thread, so the underline stays with the finger.
+  const onPageScroll = useEvent<{ position: number; offset: number }>(
+    (event) => {
+      "worklet";
+      position.set(event.position + event.offset);
+    },
+    ["onPageScroll"],
+  );
+  // The card and tabs lie over the pages and move up with the current page's scroll,
+  // until only the tabs are left.
+  const [scrollY] = useState(() => new NativeAnimated.Value(0));
+  const [cardHeight, setCardHeight] = useState(0);
+  const [stripHeight, setStripHeight] = useState(0);
+  const [pagerHeight, setPagerHeight] = useState(0);
+  const pageRef = useRef(0);
+  const offsets = useRef<number[]>([]);
+  const lists = useRef<(LegendListRef | null)[]>([]);
+  const setList = useCallback((i: number, list: LegendListRef | null) => {
+    lists.current[i] = list;
+  }, []);
+  const setOffset = useCallback((i: number, y: number) => {
+    offsets.current[i] = y;
+  }, []);
+  /** Scrolls the other pages so that each agrees with the header as it is now. */
+  const syncPages = useCallback(() => {
+    const from = pageRef.current;
+    const hidden = Math.min(offsets.current[from] ?? 0, cardHeight);
+    lists.current.forEach((list, i) => {
+      const own = offsets.current[i] ?? 0;
+      const y = hidden < cardHeight ? hidden : Math.max(own, cardHeight);
+      if (i !== from && y !== own) {
+        list?.scrollToOffset({ offset: y, animated: false });
+      }
+    });
+  }, [cardHeight]);
+  const showPage = useCallback((next: number) => {
+    pageRef.current = next;
+    setPage(next);
+  }, []);
+  const changeFilter = useCallback(
+    (f: FilterKey) => {
+      const next = FILTER_ORDER.indexOf(f);
+      syncPages();
+      // Also marks the page to build before the pager gets there.
+      showPage(next);
+      pagerRef.current?.setPage(next);
+    },
+    [syncPages, showPage],
+  );
   // A share of the list, not an index, because the list changes with the libraries.
   const [pick, setPick] = useState(() => Math.random());
   // Set when Shuffle is pressed; stops mattering once lastSongId changes (a song was opened).
@@ -121,83 +166,8 @@ export default function HomeScreen() {
   }, [navigation, c]);
 
   const q = deferredQuery.trim().toLowerCase();
-  const favSet = useMemo(() => new Set(favorites), [favorites]);
-
-  const matchesFilter = useCallback(
-    (s: SongSummary, f: FilterKey) =>
-      f === "saved" ? favSet.has(s.id) : FILTERS[f](s),
-    [favSet],
-  );
 
   const matches = useMemo(() => (q ? searchSongs(songs, q, findSongs) : songs), [songs, q]);
-  const found = useMemo(
-    () => matches.filter((s) => matchesFilter(s, filter)),
-    [matches, filter, matchesFilter],
-  );
-  const hasSummary = Boolean(q) || filter === "tuned";
-  const rows = useMemo<Row[]>(
-    () => [...(hasSummary ? (["summary"] as const) : []), ...found],
-    [hasSummary, found],
-  );
-  const matchSummary = `${found.length} match${found.length === 1 ? "" : "es"} in ${FILTER_LABEL[filter]}`;
-
-  const topInset = insets.top;
-  const listRef = useRef<LegendListRef>(null);
-  // iOS adds room below the content for the home indicator and, from iOS 26, the search bar.
-  const bottomRoom =
-    Platform.OS === "ios"
-      ? insets.bottom + (parseInt(Platform.Version, 10) >= 26 ? 52 : 0)
-      : 0;
-  // The list limits scrollToOffset to the insets it knows, and iOS does not report automatic ones.
-  useLayoutEffect(() => {
-    if (Platform.OS !== "ios") return;
-    listRef.current?.reportContentInset({ top: topInset, bottom: bottomRoom });
-  }, [topInset, bottomRoom]);
-  useEffect(() => {
-    if (!q) return;
-    // iOS adds the top inset outside the content, so its top is a negative offset.
-    const offset = Platform.OS === "ios" ? -topInset : 0;
-    listRef.current?.scrollToOffset({ offset, animated: false });
-  }, [q, topInset]);
-
-  // A new tab starts at its first rows, with the tab strip pinned above them.
-  const scrollY = useRef(0);
-  const [stripY, setStripY] = useState(0);
-  const [listHeight, setListHeight] = useState(0);
-  // On iOS the list also runs under the status bar and the collapsed title bar.
-  const covered = Platform.OS === "ios" ? topInset + 54 : 0;
-  const pinnedOffset = Math.max(0, stripY - covered);
-  const [pinned, setPinned] = useState(false);
-  // With a search the keyboard covers the middle, so that message stays near the top.
-  const centerEmpty = found.length === 0 && !q;
-  const largeTitle = Platform.OS === "ios" ? 52 : 0;
-  // Pinned: enough to keep the strip in place when changing to a short tab.
-  // Otherwise: an empty tab fills the screen exactly, so it does not scroll.
-  const minHeight = pinned
-    ? listHeight - bottomRoom + pinnedOffset
-    : centerEmpty
-      ? listHeight - bottomRoom - covered - largeTitle
-      : undefined;
-  useLayoutEffect(() => {
-    if (scrollY.current > pinnedOffset) {
-      listRef.current?.scrollToOffset({
-        offset: pinnedOffset,
-        animated: false,
-      });
-    }
-    // Only a tab change should move the list, not a new layout.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entered]);
-
-  // accessibilityLiveRegion is Android only. The delay waits for a pause in typing.
-  useEffect(() => {
-    if (!q || Platform.OS !== "ios") return;
-    const timer = setTimeout(
-      () => AccessibilityInfo.announceForAccessibility(matchSummary),
-      700,
-    );
-    return () => clearTimeout(timer);
-  }, [q, matchSummary]);
 
   const lastSong = useMemo(
     () => songs.find((s) => s.id === lastSongId),
@@ -228,66 +198,209 @@ export default function HomeScreen() {
     [navigation],
   );
 
-  const renderSong = useCallback(
-    (item: SongSummary) => (
-      <Animated.View style={slideStyle}>
-        <SongRow
-          song={item}
-          saved={favSet.has(item.id)}
+  const spotlight = useMemo(
+    () =>
+      !q && spotlightSong ? (
+        <SpotlightCard
+          song={spotlightSong}
+          isResume={isResume}
           titleLines={titleLines}
-          leftPad={leftPad}
-          rightPad={rightPad}
-          wideColumn={wideColumn}
           c={c}
-          onSelect={openSong}
+          onOpen={() => openSong(spotlightSong.id)}
+          onShuffle={handleShuffle}
         />
-      </Animated.View>
-    ),
-    [
-      slideStyle,
-      favSet,
-      titleLines,
-      leftPad,
-      rightPad,
-      wideColumn,
-      c,
-      openSong,
-    ],
+      ) : null,
+    [q, spotlightSong, isResume, titleLines, c, openSong, handleShuffle],
   );
 
-  const tabStrip = (
+  return (
     <View
-      style={[
-        styles.tabStripWrap,
-        { backgroundColor: c.bg, borderBottomColor: c.border },
-        pinned && {
-          borderBottomColor: c.borderStrong,
-          boxShadow: `0 3px 8px ${c.shadow}24`,
-        },
-        !wideColumn && {
-          marginLeft: -leftPad,
-          marginRight: -rightPad,
-        },
-      ]}
+      style={[styles.root, styles.clip, { backgroundColor: c.bg }]}
+      onLayout={(e) => setPagerHeight(e.nativeEvent.layout.height)}
     >
-      <FilterTabs
-        filter={filter}
-        position={position}
-        onChange={changeFilter}
-        contentStyle={
-          wideColumn
-            ? styles.tabsWide
-            : { paddingLeft: leftPad, paddingRight: rightPad }
-        }
-        c={c}
-      />
+      <AnimatedPager
+        ref={pagerRef}
+        style={styles.root}
+        // Typed for a JavaScript handler; Reanimated passes it a worklet.
+        onPageScroll={onPageScroll as never}
+        onPageSelected={(e) => showPage(e.nativeEvent.position)}
+        onPageScrollStateChanged={(e) => {
+          if (e.nativeEvent.pageScrollState === "dragging") syncPages();
+        }}
+        keyboardDismissMode="on-drag"
+        // All tabs stay built: building one during a swipe stutters.
+        offscreenPageLimit={FILTER_ORDER.length - 1}
+      >
+        {FILTER_ORDER.map((f, i) => (
+          <View key={f} collapsable={false}>
+            <SongPage
+              filter={f}
+              index={i}
+              scrollY={scrollY}
+              headerHeight={cardHeight + stripHeight}
+              minHeight={pagerHeight + cardHeight}
+              setList={setList}
+              setOffset={setOffset}
+              active={i === page}
+              matches={matches}
+              q={q}
+              query={query}
+              songCount={songs.length}
+              favorites={favorites}
+              titleLines={titleLines}
+              leftPad={leftPad}
+              rightPad={rightPad}
+              wideColumn={wideColumn}
+              c={c}
+              onSelect={openSong}
+              onChangeFilter={changeFilter}
+            />
+          </View>
+        ))}
+      </AnimatedPager>
+      <NativeAnimated.View
+        style={[
+          styles.header,
+          {
+            backgroundColor: c.bg,
+            transform: [
+              {
+                translateY: scrollY.interpolate({
+                  inputRange: [0, cardHeight || 1],
+                  outputRange: [0, -cardHeight],
+                  extrapolate: "clamp",
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <View
+          style={[styles.column, { paddingLeft: leftPad, paddingRight: rightPad }]}
+          onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}
+        >
+          {spotlight && <View style={styles.cardTop}>{spotlight}</View>}
+        </View>
+        <View
+          style={[styles.tabStripWrap, { borderBottomColor: c.border }]}
+          onLayout={(e) => setStripHeight(e.nativeEvent.layout.height)}
+        >
+          <View style={styles.column}>
+            <FilterTabs
+              filter={FILTER_ORDER[page]}
+              position={position}
+              onChange={changeFilter}
+              contentStyle={
+                wideColumn
+                  ? styles.tabsWide
+                  : { paddingLeft: leftPad, paddingRight: rightPad }
+              }
+              c={c}
+            />
+          </View>
+        </View>
+      </NativeAnimated.View>
     </View>
   );
+}
+
+const SongPage = memo(function SongPage({
+  filter,
+  index,
+  scrollY,
+  headerHeight,
+  minHeight,
+  setList,
+  setOffset,
+  active,
+  matches,
+  q,
+  query,
+  songCount,
+  favorites,
+  titleLines,
+  leftPad,
+  rightPad,
+  wideColumn,
+  c,
+  onSelect,
+  onChangeFilter,
+}: {
+  filter: FilterKey;
+  index: number;
+  scrollY: NativeAnimated.Value;
+  headerHeight: number;
+  minHeight: number;
+  setList: (i: number, list: LegendListRef | null) => void;
+  setOffset: (i: number, y: number) => void;
+  active: boolean;
+  matches: SongSummary[];
+  q: string;
+  query: string;
+  songCount: number;
+  favorites: string[];
+  titleLines: number | undefined;
+  leftPad: number;
+  rightPad: number;
+  wideColumn: boolean;
+  c: Palette;
+  onSelect: (id: string) => void;
+  onChangeFilter: (f: FilterKey) => void;
+}) {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const listRef = useRef<LegendListRef>(null);
+  useLayoutEffect(() => {
+    setList(index, listRef.current);
+    return () => setList(index, null);
+  }, [index, setList]);
+  const renderScroll = useCallback(
+    (props: ScrollViewProps) => (
+      <NativeAnimated.ScrollView
+        {...props}
+        onScroll={NativeAnimated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true, listener: props.onScroll },
+        )}
+      />
+    ),
+    [scrollY],
+  );
+  const favSet = useMemo(() => new Set(favorites), [favorites]);
+  const found = useMemo(
+    () =>
+      matches.filter((s) =>
+        filter === "saved" ? favSet.has(s.id) : FILTERS[filter](s),
+      ),
+    [matches, filter, favSet],
+  );
+  const hasSummary = Boolean(q) || filter === "tuned";
+  const rows = useMemo<Row[]>(
+    () => [...(hasSummary ? (["summary"] as const) : []), ...found],
+    [hasSummary, found],
+  );
+  const matchSummary = `${found.length} match${found.length === 1 ? "" : "es"} in ${FILTER_LABEL[filter]}`;
+  // With a search the keyboard covers the middle, so that message stays near the top.
+  const centerEmpty = found.length === 0 && !q;
+
+  useEffect(() => {
+    if (q) listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [q]);
+
+  // accessibilityLiveRegion is Android only. The delay waits for a pause in typing.
+  useEffect(() => {
+    if (!active || !q || Platform.OS !== "ios") return;
+    const timer = setTimeout(
+      () => AccessibilityInfo.announceForAccessibility(matchSummary),
+      700,
+    );
+    return () => clearTimeout(timer);
+  }, [active, q, matchSummary]);
 
   const summary = (
     <View style={styles.metaRow}>
       <Text
-        accessibilityLiveRegion="polite"
+        accessibilityLiveRegion={active ? "polite" : "none"}
         style={[styles.helperText, { color: c.muted }]}
       >
         {q ? matchSummary : TUNED_HELPER}
@@ -295,7 +408,7 @@ export default function HomeScreen() {
       {q && filter !== "all" && matches.length > found.length && (
         <Pressable
           accessibilityRole="button"
-          onPress={() => changeFilter("all")}
+          onPress={() => onChangeFilter("all")}
           hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
         >
           <Text style={[styles.linkAction, { color: c.accent }]}>
@@ -306,149 +419,124 @@ export default function HomeScreen() {
     </View>
   );
 
-  const renderRow = ({ item }: { item: Row }) => {
-    if (item === "summary") return summary;
-    return renderSong(item);
-  };
+  const renderRow = ({ item }: { item: Row }) =>
+    item === "summary" ? (
+      summary
+    ) : (
+      <SongRow
+        song={item}
+        saved={favSet.has(item.id)}
+        titleLines={titleLines}
+        leftPad={leftPad}
+        rightPad={rightPad}
+        wideColumn={wideColumn}
+        c={c}
+        onSelect={onSelect}
+      />
+    );
 
   return (
-    <GestureDetector gesture={swipe}>
-      <View style={styles.root}>
-        <StickyFrom value={stripY}>
-          <LegendList
-            ref={listRef}
-            scrollToOverflowEnabled
-            onScroll={(e) => {
-              const { y } = e.nativeEvent.contentOffset;
-              scrollY.current = y;
-              // Offsets are rounded to pixels, so allow a point of slack.
-              setPinned(y >= pinnedOffset - 1);
-            }}
-            style={{ backgroundColor: c.bg }}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            data={rows}
-            keyExtractor={(row) =>
-              typeof row === "string" ? row : String(row.id)
-            }
-            contentContainerStyle={[
-              styles.list,
-              {
-                paddingLeft: leftPad,
-                paddingRight: rightPad,
-                minHeight,
-                paddingBottom:
-                  Platform.OS === "ios"
-                    ? centerEmpty
-                      ? 0
-                      : Math.max(88, insets.bottom + 72)
-                    : Math.max(24, insets.bottom + 16),
-              },
-            ]}
-            ItemSeparatorComponent={Separator}
-            ListHeaderComponent={
-              <>
-                {/* The strip starts where this view ends. */}
-                <View
-                  onLayout={(e) =>
-                    setStripY(
-                      styles.list.paddingTop + e.nativeEvent.layout.height,
-                    )
-                  }
+    <LegendList
+      ref={listRef}
+      style={styles.root}
+      renderScrollComponent={renderScroll}
+      onScroll={(e) => setOffset(index, e.nativeEvent.contentOffset.y)}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      data={rows}
+      keyExtractor={(row) =>
+        typeof row === "string" ? row : String(row.id)
+      }
+      contentContainerStyle={[
+        styles.list,
+        centerEmpty && styles.listEmpty,
+        {
+          // Tall enough for any tab to keep the card scrolled away.
+          minHeight,
+          paddingTop: headerHeight + styles.list.paddingTop,
+          paddingLeft: leftPad,
+          paddingRight: rightPad,
+          paddingBottom:
+            Platform.OS === "ios"
+              ? Math.max(88, insets.bottom + 72)
+              : Math.max(24, insets.bottom + 16),
+        },
+      ]}
+      ItemSeparatorComponent={Separator}
+      ListFooterComponentStyle={centerEmpty && styles.emptyCentered}
+      ListFooterComponent={
+        found.length > 0 ? undefined : songCount === 0 ? (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: c.text }]}>
+              No songs yet
+            </Text>
+            <Text style={[styles.emptyBody, { color: c.muted }]}>
+              Add a library to fill this list.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate("Libraries")}
+              style={[
+                styles.emptyBtn,
+                { backgroundColor: c.accentSoft },
+              ]}
+            >
+              <Text style={[styles.emptyBtnText, { color: c.accent }]}>
+                Add a library
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: c.text }]}>
+              {filter === "saved" && !q
+                ? "No saved songs yet"
+                : "No songs found"}
+            </Text>
+            <Text style={[styles.emptyBody, { color: c.muted }]}>
+              {filter === "saved" && !q
+                ? "Tap the star inside any song to keep your favorites handy here."
+                : q && matches.length > 0
+                  ? `No matches in “${FILTER_LABEL[filter]}”, but ${matches.length} match across all songs.`
+                  : q
+                    ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
+                    : "Try switching to another filter above."}
+            </Text>
+            {filter !== "all" &&
+              (q ? matches.length > 0 : filter === "saved") && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => onChangeFilter(q ? "all" : "ready")}
+                  style={[
+                    styles.emptyBtn,
+                    { backgroundColor: c.accentSoft },
+                  ]}
                 >
-                  {!q && spotlightSong && (
-                    <SpotlightCard
-                      song={spotlightSong}
-                      isResume={isResume}
-                      titleLines={titleLines}
-                      c={c}
-                      onOpen={() => openSong(spotlightSong.id)}
-                      onShuffle={handleShuffle}
-                    />
-                  )}
-                </View>
-                {tabStrip}
-              </>
-            }
-            ListFooterComponentStyle={centerEmpty && styles.emptyCentered}
-            ListFooterComponent={
-              found.length > 0 ? undefined : songs.length === 0 ? (
-                <Animated.View style={[styles.empty, slideStyle]}>
-                  <Text style={[styles.emptyTitle, { color: c.text }]}>
-                    No songs yet
-                  </Text>
-                  <Text style={[styles.emptyBody, { color: c.muted }]}>
-                    Add a library to fill this list.
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => navigation.navigate("Libraries")}
-                    style={[
-                      styles.emptyBtn,
-                      { backgroundColor: c.accentSoft },
-                    ]}
+                  <Text
+                    style={[styles.emptyBtnText, { color: c.accent }]}
                   >
-                    <Text style={[styles.emptyBtnText, { color: c.accent }]}>
-                      Add a library
-                    </Text>
-                  </Pressable>
-                </Animated.View>
-              ) : (
-                <Animated.View style={[styles.empty, slideStyle]}>
-                  <Text style={[styles.emptyTitle, { color: c.text }]}>
-                    {filter === "saved" && !q
-                      ? "No saved songs yet"
-                      : "No songs found"}
+                    {q
+                      ? `Show all ${matches.length} matches`
+                      : "Browse Ready in C"}
                   </Text>
-                  <Text style={[styles.emptyBody, { color: c.muted }]}>
-                    {filter === "saved" && !q
-                      ? "Tap the star inside any song to keep your favorites handy here."
-                      : q && matches.length > 0
-                        ? `No matches in “${FILTER_LABEL[filter]}”, but ${matches.length} match across all songs.`
-                        : q
-                          ? `Nothing matches “${query.trim()}”. Try a song title, film, or singer.`
-                          : "Try switching to another filter above."}
-                  </Text>
-                  {filter !== "all" &&
-                    (q ? matches.length > 0 : filter === "saved") && (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => changeFilter(q ? "all" : "ready")}
-                        style={[
-                          styles.emptyBtn,
-                          { backgroundColor: c.accentSoft },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.emptyBtnText, { color: c.accent }]}
-                        >
-                          {q
-                            ? `Show all ${matches.length} matches`
-                            : "Browse Ready in C"}
-                        </Text>
-                      </Pressable>
-                    )}
-                </Animated.View>
-              )
-            }
-            renderItem={renderRow}
-            // Rows are only drawn again when their data or this changes.
-            extraData={renderRow}
-            getItemType={(row) => (typeof row === "string" ? row : "song")}
-            recycleItems
-            // About the height of a song row. The default of 100 prepares too few.
-            estimatedItemSize={64}
-            // The default of 250 leaves blank gaps on hard flings.
-            drawDistance={1000}
-            renderScrollComponent={renderScroll}
-            onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
-          />
-        </StickyFrom>
-      </View>
-    </GestureDetector>
+                </Pressable>
+              )}
+          </View>
+        )
+      }
+      renderItem={renderRow}
+      // Rows are only drawn again when their data or this changes.
+      extraData={renderRow}
+      getItemType={(row) => (typeof row === "string" ? row : "song")}
+      recycleItems
+      // About the height of a song row. The default of 100 prepares too few.
+      estimatedItemSize={64}
+      // The default of 250 leaves blank gaps on hard flings.
+      drawDistance={1000}
+    />
   );
-}
+});
 
 function SpotlightCard({
   song,
@@ -602,7 +690,8 @@ const SongRow = memo(function SongRow({
   const stacked = titleLines === undefined;
 
   return (
-    <Pressable
+    // Gesture Handler's, so a swipe to another tab cancels the press natively.
+    <GesturePressable
       accessibilityRole="button"
       accessibilityLabel={`${song.title}. ${sub ? `${sub}. ` : ""}${needs(song)}${saved ? ". Saved." : ""}`}
       onPress={() => onSelect(song.id)}
@@ -662,7 +751,7 @@ const SongRow = memo(function SongRow({
           <Icon name="chevron-right" size={14} color={c.subtle} />
         </View>
       </View>
-    </Pressable>
+    </GesturePressable>
   );
 });
 
@@ -760,6 +849,15 @@ const styles = StyleSheet.create({
   tabStripWrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  clip: { overflow: "hidden" },
+  header: { position: "absolute", top: 0, left: 0, right: 0 },
+  cardTop: { paddingTop: 8 },
+  column: {
+    maxWidth: 640,
+    width: "100%",
+    alignSelf: "center",
+  },
+  listEmpty: { flexGrow: 1 },
   tabsWide: {
     paddingHorizontal: 0,
   },
