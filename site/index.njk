@@ -3,40 +3,58 @@ layout: base.njk
 title: "Kalimbook: kalimba tabs and a tuner"
 description: Kalimba tabs you can read while playing, and a tuner. Free for Android. No accounts, no ads, no tracking.
 ---
-<section class="hero">
-  <div>
-    <h1>Kalimba tabs you can read while playing</h1>
-    <p class="lead">Kalimbook shows songs as large numbers that scroll by themselves, and listens while you tune. No accounts, no ads, no tracking.</p>
+{% set download %}
     <p class="actions">
       <a class="button" href="https://github.com/ArnabXD/kalimbook/releases/latest">Download for Android</a>
       <a href="/docs/">Which file do I need?</a>
     </p>
+{% endset %}
+<section class="hero">
+  <div>
+    <h1>Kalimba tabs you can read while playing</h1>
+    <p class="lead">Kalimbook shows songs as large numbers that scroll by themselves, and listens while you tune. No accounts, no ads, no tracking.</p>
+    {{ download | safe }}
     <p class="note">Free, for Android 7 or newer. There is no iPhone download yet.</p>
   </div>
-  <img class="phone" src="/img/song.png" width="600" height="1304" alt="Ode to Joy as number tabs, with a Scroll button and a speed button at the bottom">
-</section>
-
-<section class="feature">
-  <img class="phone" src="/img/keys.png" width="600" height="1304" loading="lazy" alt="The keys Ode to Joy uses, lit up on a drawing of a 17-key kalimba">
-  <div>
-    <h2>Made for your kalimba</h2>
-    <p>Choose 17 or 21 keys. Every song shows the tines it uses and the ones to retune first.</p>
-    <p>If a song sits too high, Lower moves it down when your kalimba has the keys for it.</p>
-    <p><a href="/docs/reading-tabs/">How to read tabs</a></p>
-  </div>
+  <figure>
+    <figcaption>Ode to Joy</figcaption>
+    <picture>
+      <source srcset="/img/tabs-dark.png" media="(prefers-color-scheme: dark)">
+      <img src="/img/tabs-light.png" width="994" height="1296" alt="Number tabs in three parts: a theme, a middle and an ending">
+    </picture>
+  </figure>
 </section>
 
 <section class="feature flip">
-  <img class="phone" src="/img/tuner.png" width="600" height="1304" loading="lazy" alt="The tuner hearing a note between two tines, with a row of tines to choose from">
+  <div>
+    <h2>Made for your kalimba</h2>
+    <p>Choose 17 or 21 keys. Every song shows the tines it uses and the ones to retune first.</p>
+    <p>If a song sits too high, <b>Lower</b> moves it down when your kalimba has the keys for it.</p>
+    <p><a href="/docs/reading-tabs/">How to read tabs</a></p>
+  </div>
+  <picture>
+    <source srcset="/img/keys-dark.png" media="(prefers-color-scheme: dark)">
+    <img src="/img/keys-light.png" width="994" height="786" loading="lazy" alt="The keys Ode to Joy uses, lit up on a drawing of a 21-key kalimba">
+  </picture>
+</section>
+
+<section class="feature">
   <div>
     <h2>A tuner that says which way to tap</h2>
     <p>Pluck a tine to see if it is too high or too low, and how to fix it.</p>
     <p><a href="/docs/tuner/">How to use the tuner</a></p>
   </div>
+  <picture>
+    <source srcset="/img/tuner-dark.png" media="(prefers-color-scheme: dark)">
+    <img class="framed" src="/img/tuner-light.png" width="1080" height="1040" loading="lazy" alt="The tuner hearing A4: too low, 34 cents below A. Gently tap the playing tip of the tine up, towards the bridge, to make it shorter.">
+  </picture>
 </section>
 
-<section class="plain">
+<section class="songs">
   <h2>Your songs, on your phone</h2>
-  <p>Kalimbook comes with seven public domain tunes. Add more from a library: one file on the web, made by you or someone else. Songs stay on your phone, so they work offline, and you can search them by title, film, singer or lyrics.</p>
-  <p><a href="/docs/libraries/">Add a library</a> or <a href="/docs/make-a-library/">make your own</a></p>
+  <div>
+    <p>Kalimbook comes with seven public domain tunes. Add more from a library: one file on the web, made by you or someone else. Songs stay on your phone, so they work offline, and you can search them by title, film, singer or lyrics.</p>
+    <p><a href="/docs/libraries/">Add a library</a> or <a href="/docs/make-a-library/">make your own</a></p>
+    {{ download | safe }}
+  </div>
 </section>

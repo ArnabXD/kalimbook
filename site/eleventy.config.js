@@ -1,15 +1,16 @@
 import { IdAttributePlugin } from "@11ty/eleventy";
 
 export default (config) => {
-  // Gives headings an id to link to.
+  // The dev server misses edits with this cache on.
+  config.setUseTemplateCache(false);
   config.addPlugin(IdAttributePlugin);
   config.addPassthroughCopy({
     "style.css": "style.css",
-    "../docs/*.png": "img",
+    img: "img",
     "../assets/icon.png": "img/icon.png",
     "../assets/favicon.png": "favicon.png",
     "../assets/fonts": "fonts",
-    // The app downloads this address: STARTER_URL in src/storage.ts. Never move it.
+    // The app downloads this address. Never move it.
     "../src/starter.json": "songs.json",
   });
 };

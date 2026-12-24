@@ -15,8 +15,10 @@ Libraries are made and hosted by other people, who are responsible for what is i
 
 The address must be the raw file, not the page that shows it:
 
-- GitHub: `https://raw.githubusercontent.com/<user>/<repo>/main/songs.json`
-- Tangled: `https://tangled.org/<user>/<repo>/raw/main/songs.json`
+- GitHub:
+  <pre><code>https://raw.<wbr>githubusercontent.com/<wbr>&lt;user&gt;/&lt;repo&gt;/<wbr>main/songs.json</code></pre>
+- Tangled:
+  <pre><code>https://tangled.org/<wbr>&lt;user&gt;/&lt;repo&gt;/<wbr>raw/main/songs.json</code></pre>
 
 ## Update or remove
 
