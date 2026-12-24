@@ -57,4 +57,32 @@ jobs:
           gzip -c android/app/build/generated/sourcemaps/react/release/index.android.bundle.map > "release/kalimbook-$GITHUB_REF_NAME-sourcemap.map.gz"
           gzip -c android/app/build/outputs/mapping/release/mapping.txt > "release/kalimbook-$GITHUB_REF_NAME-mapping.txt.gz"
           gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes \
-            --notes "**Which file?** Most phones: \`arm64-v8a.apk\`. If that doesn't install: \`universal.apk\`. [Help](https://github.com/$GITHUB_REPOSITORY#download)"
+            --notes "**Which file?** Most phones: \`arm64-v8a.apk\`. If that doesn't install: \`universal.apk\`. iPhone: \`unsigned.ipa\`, which needs [sideloading](https://kalimbook.arnabxd.me/docs/#iphone). [Help](https://github.com/$GITHUB_REPOSITORY#download)"
+
+  # Adds to the release the Android job made, so a failure here does not hold back the APKs.
+  ios:
+    needs: android
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx expo prebuild -p ios
+
+      # There is no paid Apple account. People sign the app with their own when they sideload it.
+      - name: Build the unsigned IPA
+        run: |
+          xcodebuild build -quiet \
+            -workspace ios/Kalimbook.xcworkspace -scheme Kalimbook -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/ios" \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          cp -R "$RUNNER_TEMP/ios/Build/Products/Release-iphoneos/Kalimbook.app" Payload/
+          test -f Payload/Kalimbook.app/main.jsbundle
+          zip -qry "kalimbook-$GITHUB_REF_NAME-unsigned.ipa" Payload
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "kalimbook-$GITHUB_REF_NAME-unsigned.ipa"

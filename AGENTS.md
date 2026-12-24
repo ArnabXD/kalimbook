@@ -8,7 +8,7 @@ Kalimbook, a kalimba tabs and tuner app: Expo, React Native, bun.
 - Share links are `https://kalimbook.arnabxd.me/add/?url=<library>`: people post them, so never move the page or rename `url`. Android opens them in the app because `site/.well-known/assetlinks.json` holds the release key's fingerprint.
 - Do not add `workspaces` to `package.json`: Bun would switch to isolated installs, which some React Native libraries cannot build with.
 - `ios/` and `android/` are generated and gitignored. Never edit them; use `app.json` and config plugins.
-- To release: change `version` in `package.json` (the only place), commit, and push a tag `v<version>`. `.github/workflows/release.yml` builds the APKs.
+- To release: change `version` in `package.json` (the only place), commit, and push a tag `v<version>`. `.github/workflows/release.yml` builds the APKs and an unsigned IPA.
 - Expo Go does not work here. After adding a native library, rebuild with `bunx expo run:ios` or `run:android`.
 - Add packages with `bunx expo install <package>`, never `bun add` (except in `site/`).
 - After adding, updating or removing a package, run `bun scripts/licenses.ts`: it writes the texts on the Licenses page.

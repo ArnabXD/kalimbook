@@ -15,13 +15,13 @@ No accounts, no ads, no tracking.
 
 ## Download
 
-For Android 7 or newer. There is no iPhone download yet.
+For Android 7 or newer. On iPhone, you can [sideload it](https://kalimbook.arnabxd.me/docs/#iphone).
 
 1. On your phone, open the [latest release](https://github.com/ArnabXD/kalimbook/releases/latest).
 2. Under **Assets**, tap the file whose name ends in **`arm64-v8a.apk`**. It fits almost every phone.
 3. Open the downloaded file. If Android asks, allow your browser to install apps, then tap **Install**.
 
-If it says the app can't be installed, get the file ending in **`universal.apk`** instead. It is a bigger download, but works on every phone.
+If it says the app can't be installed, get the file ending in **`universal.apk`** instead. It is a bigger download, but works on every Android phone.
 
 <details>
 <summary>What are the other files?</summary>
@@ -32,6 +32,7 @@ If it says the app can't be installed, get the file ending in **`universal.apk`*
 | `armeabi-v7a.apk` | Old or very cheap phones |
 | `x86_64.apk`, `x86.apk` | Emulators and some Chromebooks |
 | `universal.apk` | Any of the above |
+| `unsigned.ipa` | iPhone and iPad, by [sideloading](https://kalimbook.arnabxd.me/docs/#iphone) |
 | `sourcemap.map.gz`, `mapping.txt.gz`, Source code | Developers |
 
 </details>
