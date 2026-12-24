@@ -534,6 +534,8 @@ const SongPage = memo(function SongPage({
       estimatedItemSize={64}
       // The default of 250 leaves blank gaps on hard flings.
       drawDistance={1000}
+      // On iOS this scrolls the list whenever paddingTop changes, so it would open with the card hidden.
+      maintainVisibleContentPosition={{ size: Platform.OS !== "ios" }}
     />
   );
 });

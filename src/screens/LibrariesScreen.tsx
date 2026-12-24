@@ -1,10 +1,12 @@
-import { useState } from "react";
+import type { StaticScreenProps } from "@react-navigation/native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   TextInput,
   View,
@@ -12,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "../components/Text";
+import { shareLink } from "../links";
 import {
   addLibrary,
   exportLibrary,
@@ -25,12 +28,14 @@ import { FONTS, usePalette } from "../theme";
 const ADDING = "adding";
 const IMPORTING = "importing";
 
-/** Page to add, update and remove song libraries. */
-export default function LibrariesScreen() {
+/** Page to add, update, share and remove song libraries. A share link opens it with `url`. */
+export default function LibrariesScreen({
+  route: { params },
+}: StaticScreenProps<{ url?: string } | undefined>) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const { sources } = useLibraryState();
-  const [address, setAddress] = useState("");
+  const [address, setAddress] = useState(params?.url ?? "");
   /** What is running: ADDING, IMPORTING, or the address of the library being changed. */
   const [busy, setBusy] = useState<string | null>(null);
   /** What to say under the thing that was just changed. */
@@ -39,6 +44,21 @@ export default function LibrariesScreen() {
     text: string;
     failed?: boolean;
   } | null>(null);
+
+  // A link opened while this page is already showing only changes the params.
+  const [seen, setSeen] = useState(params);
+  if (params !== seen) {
+    setSeen(params);
+    if (params?.url) {
+      setAddress(params.url);
+      setNotice(null);
+    }
+  }
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    // The field a link fills in is at the top.
+    if (params?.url) scrollRef.current?.scrollTo({ y: 0 });
+  }, [params]);
 
   const run = async (at: string, task: () => Promise<void>) => {
     if (busy) return;
@@ -88,6 +108,7 @@ export default function LibrariesScreen() {
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={{ backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
@@ -110,7 +131,9 @@ export default function LibrariesScreen() {
           Add a library
         </Text>
         <Text style={[styles.hint, { color: c.muted }]}>
-          Paste the web address of a library to get its songs.
+          {address && address === params?.url
+            ? "Tap Add to get the songs from this address. Only add libraries you trust."
+            : "Paste the web address of a library, or of its GitHub repo, to get its songs."}
         </Text>
         <View style={styles.addRow}>
           <TextInput
@@ -193,6 +216,11 @@ export default function LibrariesScreen() {
                     }
                   }),
                 )}
+                {!isImported(url) &&
+                  action("Share", name, () => {
+                    // Rejects only if the share sheet cannot open, and there is nothing to undo.
+                    Share.share({ message: shareLink(url) }).catch(() => {});
+                  })}
                 {action("Remove", name, () =>
                   run(url, () => removeLibrary(url)),
                 )}

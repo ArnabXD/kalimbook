@@ -16,6 +16,7 @@ import LicensesScreen from "./src/screens/LicensesScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import SongScreen from "./src/screens/SongScreen";
 import TunerScreen from "./src/screens/TunerScreen";
+import { SITE } from "./src/links";
 import { FONTS, usePalette } from "./src/theme";
 
 const PAGE = {
@@ -28,26 +29,17 @@ const RootStack = createNativeStackNavigator({
   screens: {
     Songs: {
       screen: HomeScreen,
-      options: ({ theme }) => ({
+      options: {
         title: "Kalimbook",
-        headerLargeTitle: true,
-        headerLargeTitleShadowVisible: false,
-        // iOS would blur and tint the bar, leaving a seam above the pinned tabs.
-        headerStyle: { backgroundColor: theme.colors.card },
-        // On iOS 26 a solid background hides the large title.
-        headerLargeStyle: { backgroundColor: "transparent" },
-        scrollEdgeEffects: { top: "hidden" },
+        // iOS puts the page behind a large title, or behind any bar with a search field. The card
+        // and tabs on this page are outside the lists, so nothing would move them below it.
+        headerTransparent: false,
         headerShadowVisible: false,
-        headerLargeTitleStyle: {
-          color: theme.colors.text,
-          fontFamily: FONTS.text,
-          fontWeight: "700",
-        },
         headerTitleStyle: {
           fontFamily: FONTS.text,
           fontWeight: "700",
         },
-      }),
+      },
     },
     Song: {
       screen: SongScreen,
@@ -62,6 +54,7 @@ const RootStack = createNativeStackNavigator({
     },
     Libraries: {
       screen: LibrariesScreen,
+      linking: { path: "add", parse: { url: String } },
       options: { ...PAGE, title: "Song libraries" },
     },
     Licenses: {
@@ -76,6 +69,12 @@ const RootStack = createNativeStackNavigator({
 });
 
 const Navigation = createStaticNavigation(RootStack);
+
+const LINKING = {
+  prefixes: ["kalimbook://", SITE],
+  // Keeps Songs under a page opened by a link, so Back works.
+  config: { initialRouteName: "Songs" },
+};
 
 type RootStackParamList = StaticParamList<typeof RootStack>;
 declare global {
@@ -111,7 +110,7 @@ export default function App() {
   return (
     <GestureHandlerRootView>
       <SafeAreaProvider>
-        <Navigation theme={theme} />
+        <Navigation theme={theme} linking={LINKING} />
         <StatusBar style={isDark ? "light" : "dark"} />
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -20,6 +20,8 @@ The scripts are in the `scripts` folder next to this file. `<skill>` below is th
    - Tangled: `https://tangled.org/<user>/<repo>/raw/main/songs.json`
    - GitHub: `https://raw.githubusercontent.com/<user>/<repo>/main/songs.json`
 
+   To share it, give them this link, which opens the app with the library ready to add: `https://kalimbook.arnabxd.me/add/?url=<raw address>`
+
 ## Rules
 
 - Add only songs the user may share: public domain tunes, their own songs, or songs they have permission for. Ask when unsure. Lyrics and transcriptions have their own copyright, apart from the tune.

@@ -52,6 +52,8 @@ bun check.ts path/to/songs.json
 
 ## Publish
 
-Push `songs.json` to a public git repo, then [add its raw address in the app](/docs/libraries/#add-a-library). Or copy the file to your phone and [import it](/docs/libraries/#import-a-file).
+Push `songs.json` to a public git repo, then [add the repo's address in the app](/docs/libraries/#add-a-library). Or copy the file to your phone and [import it](/docs/libraries/#import-a-file).
+
+To let others add it with one link, see [Share a library](/docs/libraries/#share-a-library).
 
 Never change a song's `id` or the file's address: saved songs depend on both.
