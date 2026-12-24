@@ -28,26 +28,17 @@ const RootStack = createNativeStackNavigator({
   screens: {
     Songs: {
       screen: HomeScreen,
-      options: ({ theme }) => ({
+      options: {
         title: "Kalimbook",
-        headerLargeTitle: true,
-        headerLargeTitleShadowVisible: false,
-        // iOS would blur and tint the bar, leaving a seam above the pinned tabs.
-        headerStyle: { backgroundColor: theme.colors.card },
-        // On iOS 26 a solid background hides the large title.
-        headerLargeStyle: { backgroundColor: "transparent" },
-        scrollEdgeEffects: { top: "hidden" },
+        // iOS puts the page behind a large title, or behind any bar with a search field. The card
+        // and tabs on this page are outside the lists, so nothing would move them below it.
+        headerTransparent: false,
         headerShadowVisible: false,
-        headerLargeTitleStyle: {
-          color: theme.colors.text,
-          fontFamily: FONTS.text,
-          fontWeight: "700",
-        },
         headerTitleStyle: {
           fontFamily: FONTS.text,
           fontWeight: "700",
         },
-      }),
+      },
     },
     Song: {
       screen: SongScreen,
