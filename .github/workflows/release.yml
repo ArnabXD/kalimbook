@@ -53,11 +53,13 @@ jobs:
             name=${name#app-}
             cp "$apk" "release/kalimbook-$GITHUB_REF_NAME-${name%-release.apk}.apk"
           done
+          # The download button on the site uses this name, so it must not change.
+          cp "release/kalimbook-$GITHUB_REF_NAME-arm64-v8a.apk" release/kalimbook.apk
           # Turn the minified lines in a crash report back into source lines: JavaScript, then Java.
           gzip -c android/app/build/generated/sourcemaps/react/release/index.android.bundle.map > "release/kalimbook-$GITHUB_REF_NAME-sourcemap.map.gz"
           gzip -c android/app/build/outputs/mapping/release/mapping.txt > "release/kalimbook-$GITHUB_REF_NAME-mapping.txt.gz"
           gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes \
-            --notes "**Which file?** Most phones: \`arm64-v8a.apk\`. If that doesn't install: \`universal.apk\`. iPhone: \`unsigned.ipa\`, which needs [sideloading](https://kalimbook.arnabxd.me/docs/#iphone). [Help](https://github.com/$GITHUB_REPOSITORY#download)"
+            --notes "**Which file?** Most phones: \`kalimbook.apk\`. If that doesn't install: \`universal.apk\`. iPhone: \`unsigned.ipa\`, which needs [sideloading](https://kalimbook.arnabxd.me/docs/#iphone). [Help](https://github.com/$GITHUB_REPOSITORY#download)"
 
   # Adds to the release the Android job made, so a failure here does not hold back the APKs.
   ios:

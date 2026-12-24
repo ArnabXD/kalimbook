@@ -22,8 +22,7 @@
   <header class="top">
     <a class="brand" href="/"><img src="/img/logo.png" width="32" height="32" alt="">Kalimbook</a>
     <nav aria-label="Main">
-      <a href="/docs/"{% if "docs" in (tags or []) %} aria-current="true"{% endif %}>Docs</a>
-      <a href="https://github.com/ArnabXD/kalimbook">GitHub</a>
+      <a href="/docs/"{% if "docs" in (tags or []) %} aria-current="true"{% endif %}>Help</a>
     </nav>
   </header>
   {% if "docs" in (tags or []) %}
@@ -39,11 +38,11 @@
   <div class="docs">
     <aside class="docs-rail">
       <button class="docs-toggle" type="button" aria-expanded="false" aria-controls="docs-nav" hidden>
-        <span>All docs</span>
+        <span>All help pages</span>
         <svg class="docs-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
-      <nav id="docs-nav" class="side" aria-label="Docs">
-        <h2 class="sr-only">Docs</h2>
+      <nav id="docs-nav" class="side" aria-label="Help">
+        <h2 class="sr-only">Help</h2>
         {% for doc in docs %}
         <a href="{{ doc.url }}"{% if doc.url == page.url %} aria-current="page"{% endif %}>{{ doc.data.title }}</a>
         {% endfor %}
@@ -67,7 +66,7 @@
       <h1>{{ title }}</h1>
       {{ content | safe }}
       {% if prev or next %}
-      <nav class="pager" aria-label="More docs">
+      <nav class="pager" aria-label="More help">
         {% if prev %}<a class="pager-prev" href="{{ prev.url }}"><span class="pager-label">Previous</span><span class="pager-title">{{ prev.data.title }}</span></a>{% endif %}
         {% if next %}<a class="pager-next" href="{{ next.url }}"><span class="pager-label">Next</span><span class="pager-title">{{ next.data.title }}</span></a>{% endif %}
       </nav>
@@ -80,6 +79,7 @@
   <footer>
     <a href="https://telegram.dog/xdbotschat">Get help on Telegram</a>
     <a href="https://buymeacoffee.com/arnabxd">Buy me a coffee</a>
+    <a href="https://github.com/ArnabXD/kalimbook">Source code</a>
     <a href="https://github.com/ArnabXD/kalimbook/blob/main/LICENSE">MIT license</a>
   </footer>
 </body>

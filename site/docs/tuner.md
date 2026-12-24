@@ -12,7 +12,7 @@ order: 3
 |---|---|
 | **Too high** | Gently tap the top end of the tine down, towards you, to make it longer. |
 | **Too low** | Gently tap the playing tip of the tine up, towards the bridge, to make it shorter. |
-| **In tune** | Leave it. It is within 5 cents, or a twentieth of a half step. |
+| **In tune** | Leave it. It is so close that you are unlikely to hear a difference. |
 | **Between two tines** | Choose the tine you plucked in the row at the bottom. |
 
 ## Choose a tine

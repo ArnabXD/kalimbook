@@ -17,18 +17,17 @@ No accounts, no ads, no tracking.
 
 For Android 7 or newer. On iPhone, you can [sideload it](https://kalimbook.arnabxd.me/docs/#iphone).
 
-1. On your phone, open the [latest release](https://github.com/ArnabXD/kalimbook/releases/latest).
-2. Under **Assets**, tap the file whose name ends in **`arm64-v8a.apk`**. It fits almost every phone.
-3. Open the downloaded file. If Android asks, allow your browser to install apps, then tap **Install**.
+1. On your phone, [download Kalimbook](https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk).
+2. Open the downloaded file. If Android asks, allow your browser to install apps, then tap **Install**.
 
-If it says the app can't be installed, get the file ending in **`universal.apk`** instead. It is a bigger download, but works on every Android phone.
+If it says the app can't be installed, open the [latest release](https://github.com/ArnabXD/kalimbook/releases/latest) and get the file ending in **`universal.apk`** instead. It is a bigger download, but works on every Android phone.
 
 <details>
 <summary>What are the other files?</summary>
 
 | File ends in | For |
 |---|---|
-| `arm64-v8a.apk` | Almost every phone and tablet |
+| `kalimbook.apk`, `arm64-v8a.apk` | Almost every phone and tablet. They are the same |
 | `armeabi-v7a.apk` | Old or very cheap phones |
 | `x86_64.apk`, `x86.apk` | Emulators and some Chromebooks |
 | `universal.apk` | Any of the above |

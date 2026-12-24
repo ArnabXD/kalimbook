@@ -4,6 +4,8 @@ description: Make your own Kalimbook song library, with an AI agent or by hand.
 order: 5
 ---
 
+This page is for people who are comfortable with a computer's command line. If that isn't you, ask in the [Telegram group](https://telegram.dog/xdbotschat).
+
 A library is one JSON file, `songs.json`, at a public address. You can start from western notes (C4 D4 E4) or sargam (S R G).
 
 Share only songs you have the right to share. Lyrics and transcriptions have their own copyright, apart from the tune.

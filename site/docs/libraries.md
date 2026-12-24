@@ -1,25 +1,27 @@
 ---
-title: Song libraries
+title: Add more songs
 description: Add, share, import, export, update and remove song libraries in Kalimbook.
 order: 4
 ---
 
-A library is one file that holds songs, on the web or on your phone. Kalimbook comes with one, with seven public domain tunes.
+A library is a collection of songs that someone put together. Kalimbook comes with one, with seven well-known tunes. You can add as many as you like.
 
 Libraries are made and hosted by other people, who are responsible for what is in them.
 
 ## Add a library
 
+**Someone sent you a Kalimbook link?** Tap it. The app opens with the address filled in, and you tap **Add**. If a web page opens instead, tap **Open in Kalimbook** there. Links need version 0.2.0 or newer.
+
+**You have a web address?**
+
 1. Open **Settings**, then **Song libraries**.
 2. Paste the library's address and tap **Add**.
 
-If someone sent you a Kalimbook link, tap it. The app opens with the address filled in, and you tap **Add**. Links need a version newer than 0.1.0.
+Paste the address just as you got it. If it doesn't work, ask the person who shared it. These work:
 
-The address can be:
-
+- Any address that gives the library file itself, often ending in `.json`
 - A GitHub or Tangled repo with `songs.json` at the top of its `main` branch: `https://github.com/<user>/<repo>`
 - The page of a file in such a repo
-- Any other address that gives the raw file
 
 ## Share a library
 
@@ -33,7 +35,7 @@ If the address has a `&`, `#` or `%` in it, use **Share** instead, which encodes
 
 ## Import a file
 
-If the library's file is on your phone, tap **Import from file** and pick it. Importing another file with the same library name replaces the first one.
+If someone sent you the library as a file, save it on your phone. Then tap **Import from file** and pick it. Importing another file with the same library name replaces the first one.
 
 ## Export a file
 
@@ -47,4 +49,4 @@ Libraries don't update by themselves. Tap **Update** under a library to get its 
 
 ## Make your own
 
-See [Make a library](/docs/make-a-library/).
+See [Make a library](/docs/make-a-library/). It takes some computer skills.

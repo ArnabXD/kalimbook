@@ -4,37 +4,35 @@ description: How to install Kalimbook on Android or iPhone, which file to choose
 order: 1
 ---
 
-Kalimbook needs Android 7 or newer. It is not in the App Store, but you can [sideload it on an iPhone](#iphone).
+You need a phone with Android 7 or newer. Have an iPhone? [Go to the iPhone steps](#iphone).
 
 ## Install
 
-1. On your phone, open the [latest release](https://github.com/ArnabXD/kalimbook/releases/latest).
-2. Under **Assets**, tap the file whose name ends in **`arm64-v8a.apk`**. It fits almost every phone.
-3. Open the downloaded file. If Android asks, allow your browser to install apps, then tap **Install**.
+1. On your phone, [download Kalimbook](https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk).
+2. Open the downloaded file.
+3. If Android asks, allow your browser to install apps. Then tap **Install**.
 
-If it says the app can't be installed, get the file ending in **`universal.apk`** instead. It is a bigger download, but works on every phone.
+**Why does Android warn me?** It does that for apps that don't come from the Play Store, and Kalimbook isn't there. It is made by [ArnabXD](https://github.com/ArnabXD), and [its code](https://github.com/ArnabXD/kalimbook) is public, so anyone can check what it does. Only download it from this site or its GitHub page.
 
-## Which file?
+**It says the app can't be installed?** Your phone may need the version that works on every Android phone. Open the [list of files](https://github.com/ArnabXD/kalimbook/releases/latest), scroll down to **Assets**, and tap the one ending in **`universal.apk`**. It is a bigger download.
 
-| File ends in | For |
-|---|---|
-| `arm64-v8a.apk` | Almost every phone and tablet |
-| `armeabi-v7a.apk` | Old or very cheap phones |
-| `x86_64.apk`, `x86.apk` | Emulators and some Chromebooks |
-| `universal.apk` | Any of the above |
-| `unsigned.ipa` | iPhone and iPad, by [sideloading](#iphone) |
+## First steps
 
-The other files are for developers.
+1. Open **Settings** and choose 17 or 21 keys under **My kalimba**.
+2. [Tune your kalimba](/docs/tuner/).
+3. Pick a song and [learn to read the tabs](/docs/reading-tabs/).
 
 ## iPhone
 
-For iOS 16.4 or newer. Kalimbook isn't in the App Store, so you install it with a sideloading tool that signs it with your own Apple ID. You need a computer to set the tool up.
+This takes more work than on Android. Kalimbook isn't in the App Store, so you install it yourself with a helper tool. That is called sideloading. You need a computer, an Apple ID, and iOS 16.4 or newer.
 
-1. Set up one of these, following its own guide: [SideStore](https://docs.sidestore.io/docs/intro), [AltStore Classic](https://faq.altstore.io/) or [Sideloadly](https://sideloadly.io/).
+1. Set up one of these tools, following its own guide: [SideStore](https://docs.sidestore.io/docs/intro), [AltStore Classic](https://faq.altstore.io/) or [Sideloadly](https://sideloadly.io/).
 2. Download the file ending in **`unsigned.ipa`** from the [latest release](https://github.com/ArnabXD/kalimbook/releases/latest).
 3. Install that file with the tool.
+4. If iOS says **Untrusted Developer**, open **Settings → General → VPN & Device Management**, tap your Apple ID, then **Trust**.
+5. If iOS asks for Developer Mode, turn it on in **Settings → Privacy & Security → Developer Mode**. The phone restarts.
 
-With a free Apple ID, Apple sets two limits:
+Apple sets two limits for a free Apple ID:
 
 - The app stops opening after 7 days unless the tool refreshes it. SideStore can do that on the phone; the other two need your computer.
 - You can have only 3 sideloaded apps at a time.
@@ -45,8 +43,18 @@ On iPhone, a [shared library link](/docs/libraries/#share-a-library) opens a web
 
 ## Update
 
-Install the new file over the old app. On iPhone, use the same tool and Apple ID. Your songs stay. To see which version you have, open **Settings** and scroll to the bottom.
+[Download Kalimbook](https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk) again and install it over the old app. Your songs stay. On iPhone, use the same tool and Apple ID as before. To see which version you have, open **Settings** and scroll to the bottom.
 
-## First steps
+## All the files
 
-Open **Settings** and choose 17 or 21 keys under **My kalimba**. Then [learn to read the tabs](/docs/reading-tabs/) or [tune your kalimba](/docs/tuner/).
+You only need this if you want to pick a file yourself from the [list of files](https://github.com/ArnabXD/kalimbook/releases/latest).
+
+| File ends in | For |
+|---|---|
+| `kalimbook.apk`, `arm64-v8a.apk` | Almost every phone and tablet. They are the same |
+| `universal.apk` | Every Android phone |
+| `armeabi-v7a.apk` | Old or very cheap phones |
+| `x86_64.apk`, `x86.apk` | Emulators and some Chromebooks |
+| `unsigned.ipa` | [iPhone and iPad](#iphone) |
+
+The other files are for developers.

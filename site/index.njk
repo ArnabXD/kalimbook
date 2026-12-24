@@ -1,20 +1,20 @@
 ---
 layout: base.njk
 title: "Kalimbook: kalimba tabs and a tuner"
-description: Kalimba tabs you can read while playing, and a tuner. Free for Android. No accounts, no ads, no tracking.
+description: Kalimba songs in big, easy numbers, and a tuner that tells you which way to tap. Free for Android. No accounts, no ads, no tracking.
 ---
 {% set download %}
     <p class="actions">
-      <a class="button" href="https://github.com/ArnabXD/kalimbook/releases/latest">Download for Android</a>
-      <a href="/docs/">Which file do I need?</a>
+      <a class="button" href="https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk">Download for Android</a>
+      <a href="/docs/">How to install it</a>
     </p>
 {% endset %}
 <section class="hero">
   <div>
     <h1>Kalimba tabs you can read while playing</h1>
-    <p class="lead">Kalimbook shows songs as large numbers that scroll by themselves, and listens while you tune. No accounts, no ads, no tracking.</p>
+    <p class="lead">Songs in big numbers that scroll by themselves, so your thumbs can stay on the tines. There's a tuner too. No accounts, no ads, no tracking.</p>
     {{ download | safe }}
-    <p class="note">Free, for Android 7 or newer. On iPhone, you can <a href="/docs/#iphone">sideload it</a>.</p>
+    <p class="note">Free, for Android 7 or newer. It works on iPhone too, but <a href="/docs/#iphone">you need a computer to set it up</a>.</p>
   </div>
   <figure>
     <figcaption>Ode to Joy</figcaption>
@@ -28,9 +28,9 @@ description: Kalimba tabs you can read while playing, and a tuner. Free for Andr
 <section class="feature flip">
   <div>
     <h2>Made for your kalimba</h2>
-    <p>Choose 17 or 21 keys. Every song shows the tines it uses and the ones to retune first.</p>
-    <p>If a song sits too high, <b>Lower</b> moves it down when your kalimba has the keys for it.</p>
-    <p><a href="/docs/reading-tabs/">How to read tabs</a></p>
+    <p>Tell it if yours has 17 or 21 keys. Every song shows you which tines you'll play, and which ones to retune first.</p>
+    <p>Too high for your taste? If your kalimba has the keys, <b>Lower</b> gives you the same tune, deeper.</p>
+    <p><a href="/docs/reading-tabs/">New to tabs? Start here</a></p>
   </div>
   <picture>
     <source srcset="/img/keys-dark.png" media="(prefers-color-scheme: dark)">
@@ -41,7 +41,7 @@ description: Kalimba tabs you can read while playing, and a tuner. Free for Andr
 <section class="feature">
   <div>
     <h2>A tuner that says which way to tap</h2>
-    <p>Pluck a tine to see if it is too high or too low, and how to fix it.</p>
+    <p>Pluck a tine. Kalimbook listens, says if it's too high or too low, and shows you how to fix it.</p>
     <p><a href="/docs/tuner/">How to use the tuner</a></p>
   </div>
   <picture>
@@ -51,10 +51,12 @@ description: Kalimba tabs you can read while playing, and a tuner. Free for Andr
 </section>
 
 <section class="songs">
-  <h2>Your songs, on your phone</h2>
+  <h2>Start with seven tunes you already know</h2>
   <div>
-    <p>Kalimbook comes with seven public domain tunes. Add more from a library: one file, on the web or on your phone, made by you or someone else. Songs stay on your phone, so they work offline, and you can search them by title, film, singer or lyrics.</p>
-    <p><a href="/docs/libraries/">Add a library</a> or <a href="/docs/make-a-library/">make your own</a></p>
+    <p>Twinkle, Twinkle, Little Star. Ode to Joy. Jingle Bells. Frère Jacques. Mary Had a Little Lamb. London Bridge Is Falling Down. Au clair de la lune.</p>
+    <p>Want more? Anyone can put songs together in a library and share it. If someone sends you a link to one, open it and tap <b>Add</b>.</p>
+    <p>Your songs stay on your phone, so you can play without internet. Only remember a line of the lyrics? Search for that.</p>
+    <p><a href="/docs/libraries/">How to add more songs</a></p>
     {{ download | safe }}
   </div>
 </section>
