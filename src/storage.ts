@@ -2,6 +2,7 @@ import { openDatabaseSync } from "expo-sqlite";
 import { Directory, File } from "expo-file-system";
 import Storage from "expo-sqlite/kv-store";
 import { startTransition, useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 
 import {
   type Source,
@@ -221,10 +222,16 @@ export async function exportLibrary(url: string): Promise<string | null> {
     throw e;
   }
   const library = readLibrary(getDb(), url);
-  const name = `${library.name.replace(/[\\/:*?"<>|]/g, "-")}.json`;
+  const base = library.name.replace(/[\\/:*?"<>|]/g, "-");
+  let name = `${base}.json`;
+  // Android numbers a taken name itself; iOS throws instead.
+  if (Platform.OS === "ios") {
+    for (let n = 1; new File(folder, name).exists; n++) name = `${base} (${n}).json`;
+  }
   const file = folder.createFile(name, "application/json");
   await file.write(JSON.stringify(library));
-  return file.name;
+  // Some Android folders give a file an id in its address, not its name.
+  return file.name.endsWith(".json") ? file.name : name;
 }
 
 function keepLibrary(url: string, file: LibraryFile): void {

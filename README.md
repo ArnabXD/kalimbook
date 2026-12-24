@@ -45,7 +45,7 @@ To update, install the new file over the old app. Your songs stay.
 
 ## Songs
 
-Kalimbook comes with seven public domain tunes. The rest come from **libraries**: a library is one JSON file at a URL, which you add in Settings → Song libraries.
+Kalimbook comes with seven public domain tunes. The rest come from **libraries**: a library is one JSON file, which you add in Settings → Song libraries by its URL or import from your phone. You can export any library to a file there too.
 
 [Make your own library](https://tangled.org/arnabxd.bsky.social/kalimba-notes), by hand or with an AI agent. It can convert western notes and sargam.
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Platform,
   Pressable,
@@ -145,7 +146,7 @@ export default function LibrariesScreen() {
           Or import a library file from this phone. It replaces an imported
           library with the same name.
         </Text>
-        {action("Import", "library file", () => run(IMPORTING, importLibrary), "Import from file")}
+        {action("Import", "from file", () => run(IMPORTING, importLibrary), "Import from file")}
         {noticeAt(IMPORTING)}
       </View>
 
@@ -184,7 +185,12 @@ export default function LibrariesScreen() {
                 {action("Export", name, () =>
                   run(url, async () => {
                     const file = await exportLibrary(url);
-                    if (file) setNotice({ at: url, text: `Saved ${file}` });
+                    if (!file) return;
+                    setNotice({ at: url, text: `Saved ${file}` });
+                    // accessibilityLiveRegion is Android only.
+                    if (Platform.OS === "ios") {
+                      AccessibilityInfo.announceForAccessibility(`Saved ${file}`);
+                    }
                   }),
                 )}
                 {action("Remove", name, () =>
