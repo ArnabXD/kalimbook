@@ -27,8 +27,8 @@ You need a phone with Android 7 or newer. Have an iPhone? [Go to the iPhone step
 This takes more work than on Android. Kalimbook isn't in the App Store, so you install it yourself with a helper tool. That is called sideloading. You need a computer, an Apple ID, and iOS 16.4 or newer.
 
 1. Set up one of these tools, following its own guide: [SideStore](https://docs.sidestore.io/docs/intro), [AltStore Classic](https://faq.altstore.io/) or [Sideloadly](https://sideloadly.io/).
-2. Download the file ending in **`unsigned.ipa`** from the [latest release](https://github.com/ArnabXD/kalimbook/releases/latest).
-3. Install that file with the tool.
+2. On your iPhone, tap [Add to SideStore](sidestore://source?url=https%3A%2F%2Fkalimbook.arnabxd.me%2Faltstore.json) or [Add to AltStore](altstore://source?url=https%3A%2F%2Fkalimbook.arnabxd.me%2Faltstore.json). Then install Kalimbook from there.
+3. Using Sideloadly? Download the file ending in **`unsigned.ipa`** from the [latest release](https://github.com/ArnabXD/kalimbook/releases/latest) on your computer, and install that.
 4. If iOS says **Untrusted Developer**, open **Settings → General → VPN & Device Management**, tap your Apple ID, then **Trust**.
 5. If iOS asks for Developer Mode, turn it on in **Settings → Privacy & Security → Developer Mode**. The phone restarts.
 
@@ -43,7 +43,7 @@ On iPhone, a [shared library link](/docs/libraries/#share-a-library) opens a web
 
 ## Update
 
-[Download Kalimbook](https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk) again and install it over the old app. Your songs stay. On iPhone, use the same tool and Apple ID as before. To see which version you have, open **Settings** and scroll to the bottom.
+[Download Kalimbook](https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk) again and install it over the old app. Your songs stay. On iPhone, SideStore and AltStore show the update themselves. With Sideloadly, install the new file with the same Apple ID as before. To see which version you have, open **Settings** and scroll to the bottom.
 
 ## All the files
 
@@ -51,7 +51,7 @@ You only need this if you want to pick a file yourself from the [list of files](
 
 | File ends in | For |
 |---|---|
-| `kalimbook.apk`, `arm64-v8a.apk` | Almost every phone and tablet. They are the same |
+| `kalimbook.apk` | Almost every phone and tablet |
 | `universal.apk` | Every Android phone |
 | `armeabi-v7a.apk` | Old or very cheap phones |
 | `x86_64.apk`, `x86.apk` | Emulators and some Chromebooks |

@@ -27,7 +27,7 @@ If it says the app can't be installed, open the [latest release](https://github.
 
 | File ends in | For |
 |---|---|
-| `kalimbook.apk`, `arm64-v8a.apk` | Almost every phone and tablet. They are the same |
+| `kalimbook.apk` | Almost every phone and tablet |
 | `armeabi-v7a.apk` | Old or very cheap phones |
 | `x86_64.apk`, `x86.apk` | Emulators and some Chromebooks |
 | `universal.apk` | Any of the above |
