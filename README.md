@@ -4,10 +4,10 @@
 
 <img src="assets/icon.png" width="96" alt="">
 
-Kalimba tabs and a tuner, for Android and iOS.<br>
-No accounts, no ads, no tracking.
+Kalimba songs in big numbers that scroll by themselves,<br>so your thumbs can stay on the tines. There's a tuner too.<br>
+For Android and iPhone. No accounts, no ads, no tracking.
 
-**[Website](https://kalimbook.arnabxd.me)** · **[Docs](https://kalimbook.arnabxd.me/docs/)**
+**[Website](https://kalimbook.arnabxd.me)** · **[Help](https://kalimbook.arnabxd.me/docs/)**
 
 <img src="docs/song.png" width="30%" alt="Ode to Joy as number tabs, with auto-scroll"> <img src="docs/keys.png" width="30%" alt="The keys the song uses, shown on a kalimba"> <img src="docs/tuner.png" width="30%" alt="The tuner hearing a note between two tines">
 
@@ -15,7 +15,7 @@ No accounts, no ads, no tracking.
 
 ## Download
 
-For Android 7 or newer. On iPhone, you can [sideload it](https://kalimbook.arnabxd.me/docs/#iphone).
+For Android 7 or newer. Have an iPhone? [See below](#iphone).
 
 1. On your phone, [download Kalimbook](https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk).
 2. Open the downloaded file. If Android asks, allow your browser to install apps, then tap **Install**.
@@ -38,18 +38,24 @@ If it says the app can't be installed, open the [latest release](https://github.
 
 To update, install the new file over the old app. Your songs stay.
 
+### iPhone
+
+It works on iPhone too, but it isn't in the App Store, so you need a computer to set it up. You can install it through SideStore, AltStore or Sideloadly: [follow the iPhone steps](https://kalimbook.arnabxd.me/docs/#iphone).
+
 ## What it does
 
-- **Tabs you can read while playing:** large notes, auto-scroll, lyrics on or off.
-- **Made for your kalimba:** 17 or 21 keys. It shows which tines a song uses and which ones to retune.
-- **Tuner:** pluck a tine and see how far off it is.
-- **Offline:** songs stay on your phone. Search by title, film, singer or lyrics.
+- **Tabs you can read while playing.** The numbers are big and scroll by themselves. Show the lyrics, or hide them.
+- **Made for your kalimba.** Tell it if yours has 17 or 21 keys. Every song shows you which tines you'll play, and which ones to retune first.
+- **A tuner that says which way to tap.** Pluck a tine. It tells you if it's too high or too low, and how to fix it.
+- **Works without internet.** Your songs stay on your phone. Only remember a line of the lyrics? Search for that.
 
 ## Songs
 
-Kalimbook comes with seven public domain tunes. The rest come from **libraries**: a library is one JSON file, which you add in Settings → Song libraries by its URL or import from your phone. You can export any library to a file there too.
+You start with seven tunes you already know: *Twinkle, Twinkle, Little Star*, *Ode to Joy*, *Jingle Bells*, *Frère Jacques*, *Mary Had a Little Lamb*, *London Bridge Is Falling Down* and *Au clair de la lune*.
 
-[Make your own library](https://kalimbook.arnabxd.me/docs/make-a-library/), by hand or with an AI agent. It can convert western notes and sargam.
+Want more? Anyone can put songs together in a library and share it. If someone sends you a link to one, open it and tap **Add**. [More about adding songs](https://kalimbook.arnabxd.me/docs/libraries/)
+
+You can also [make your own library](https://kalimbook.arnabxd.me/docs/make-a-library/). It is one JSON file, written by hand or by an AI agent, which can convert western notes and sargam for you.
 
 Libraries are made and hosted by other people, who are responsible for what is in them.
 
