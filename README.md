@@ -7,7 +7,9 @@
 Kalimba tabs and a tuner, for Android and iOS.<br>
 No accounts, no ads, no tracking.
 
-<img src="docs/song.png" width="30%" alt="Ode to Joy as number tabs, with auto-scroll"> <img src="docs/keys.png" width="30%" alt="The keys the song uses, shown on a kalimba"> <img src="docs/tuner.png" width="30%" alt="The tuner showing A3 in tune">
+**[Website](https://kalimbook.arnabxd.me)** · **[Docs](https://kalimbook.arnabxd.me/docs/)**
+
+<img src="docs/song.png" width="30%" alt="Ode to Joy as number tabs, with auto-scroll"> <img src="docs/keys.png" width="30%" alt="The keys the song uses, shown on a kalimba"> <img src="docs/tuner.png" width="30%" alt="The tuner hearing a note between two tines">
 
 </div>
 
@@ -47,7 +49,7 @@ To update, install the new file over the old app. Your songs stay.
 
 Kalimbook comes with seven public domain tunes. The rest come from **libraries**: a library is one JSON file, which you add in Settings → Song libraries by its URL or import from your phone. You can export any library to a file there too.
 
-[Make your own library](https://tangled.org/arnabxd.bsky.social/kalimba-notes), by hand or with an AI agent. It can convert western notes and sargam.
+[Make your own library](https://kalimbook.arnabxd.me/docs/make-a-library/), by hand or with an AI agent. It can convert western notes and sargam.
 
 Libraries are made and hosted by other people, who are responsible for what is in them.
 
@@ -60,7 +62,7 @@ bun install
 bunx expo run:android   # or run:ios
 ```
 
-Built with Expo and React Native. Read [AGENTS.md](AGENTS.md) before changing the code.
+Built with Expo and React Native. The website is in `site/`, and the agent skill that makes libraries is in `skills/`. Read [AGENTS.md](AGENTS.md) before changing the code.
 
 ## Help
 

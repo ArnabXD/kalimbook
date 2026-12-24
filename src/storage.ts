@@ -29,8 +29,10 @@ const KEYS = {
   sources: "kalimba:sources",
 } as const;
 
-/** Where src/starter.json comes from, so Update in Settings gets newer tunes. */
-const STARTER_URL =
+/** The site publishes src/starter.json here, so Update in Settings gets newer tunes. */
+const STARTER_URL = "https://kalimbook.arnabxd.me/songs.json";
+/** Where v0.1.0 got the starter tunes. */
+const OLD_STARTER_URL =
   "https://tangled.org/arnabxd.bsky.social/kalimba-notes/raw/main/songs.json";
 
 let database: ReturnType<typeof openDatabaseSync> | null = null;
@@ -39,6 +41,7 @@ function getDb() {
     const db = openDatabaseSync("library.db");
     const isNew = createTables(db);
     moveOldLibraries(db);
+    moveOldStarter(db);
     // Only once, so the tunes stay away after the user removes them.
     if (isNew && readSources(db).length === 0) {
       saveSource(db, STARTER_URL, parseLibrary(JSON.stringify(starter)));
@@ -58,6 +61,20 @@ function moveOldLibraries(db: ReturnType<typeof openDatabaseSync>): void {
   }
   Storage.removeItemSync(KEYS.sources);
   for (const { url } of old) Storage.removeItemSync(songsKey(url));
+}
+
+/** Gives the starter tunes from v0.1.0 their new address, and keeps their stars. */
+function moveOldStarter(db: ReturnType<typeof openDatabaseSync>): void {
+  if (!readSources(db).some((s) => s.url === OLD_STARTER_URL)) return;
+  const oldPrefix = appId(OLD_STARTER_URL, "");
+  const move = (id: string) =>
+    id.startsWith(oldPrefix) ? appId(STARTER_URL, id.slice(oldPrefix.length)) : id;
+  setFavorites(getFavorites().map(move));
+  const last = getLastSongId();
+  if (last !== null) writeSync(KEYS.lastSongId, move(last));
+  // The old library goes last, so a failure before that is tried again on the next start.
+  saveSource(db, STARTER_URL, parseLibrary(JSON.stringify(starter)));
+  deleteSource(db, OLD_STARTER_URL);
 }
 
 function readSync(key: string): string | null {
