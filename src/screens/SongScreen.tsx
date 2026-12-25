@@ -338,6 +338,8 @@ export default function SongScreen({
       setScrolling(false);
       setFailed(null);
       setTuneAt({ time: 0, index: -1 });
+      // Edits are made to the song as it is written, not an octave down.
+      setPlayLower(false);
       setDraft((d) =>
         d?.id === original.id
           ? d

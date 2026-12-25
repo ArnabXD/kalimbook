@@ -62,9 +62,13 @@ test('blips join the note around them or go, and a long gap starts a line', () =
 
 const line = (...midis: number[]) => midis.map((midi, i) => ({ start: i * 50, end: i * 50 + 40, midi }));
 
-test('cleaning keeps 7 pitch classes, folds leaps and drops stubs', () => {
+test('cleaning keeps one major scale, folds leaps and drops stubs', () => {
   const out = clean([line(...SCALE, 61, 86, 62), line(60, 62)]);
   assert.deepEqual(out.map(pitches), [[...SCALE, 74, 74]]);
+  // A harmonic minor: its G sharp goes, so no tine has to be retuned.
+  const minor = clean([line(57, 59, 60, 62, 64, 65, 68, 69, 64, 60)]);
+  assert.deepEqual(minor.map(pitches), [[57, 59, 60, 62, 64, 65, 69, 64, 60]]);
+  assert.deepEqual(toSongTab(minor)!.tuning, []);
 });
 
 test('notes outside the range fold in by octaves', () => {

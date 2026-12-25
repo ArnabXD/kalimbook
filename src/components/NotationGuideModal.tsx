@@ -24,7 +24,7 @@ const SYMBOLS: SymbolRow[] = [
   {
     token: "1 – 7",
     title: "Lower octave tines",
-    detail: "1 is middle C, with 2, 4, 6 to its left and 3, 5, 7 to its right.",
+    detail: "1 is middle C. Going up, the notes take turns: 2 on its left, 3 on its right, and so on.",
   },
   {
     token: "1° – 7°",
@@ -52,7 +52,7 @@ const SYMBOLS: SymbolRow[] = [
   {
     token: "×",
     title: "Unplayable note",
-    detail: "Falls outside a 17-key C kalimba even after retuning 1–2 tines. Skip or hum it.",
+    detail: "Does not fit the kalimba, even after retuning a tine or two. Skip or hum it.",
     tone: "warn",
   },
 ];
@@ -130,8 +130,9 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
           Hands-free tip
         </Text>
         <Text style={[styles.tipText, { color: c.text }]}>
-          Inside any song, tap Auto-scroll in the bottom bar to gently glide
-          through the tabs while both thumbs stay on the tines.
+          Inside a song, tap Scroll in the bottom bar to gently glide
+          through the tabs while both thumbs stay on the tines. A tab made
+          from a recording has Play there, which follows the tune for you.
         </Text>
       </View>
     </Sheet>

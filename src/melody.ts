@@ -13,6 +13,7 @@ const THRESHOLD = 0.4; // confidence below this = nobody singing
 const MEDIAN_HALF = 3; // 70 ms
 const MIN_NOTE = 9; // frames
 const MERGE_GAP = 5;
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const MAX_LEAD = 20;
 const PHRASE_GAP = 60;
 const SPAN = 28; // semitones from the lowest to the highest tine of 17 keys
@@ -240,19 +241,21 @@ export function toPhrases(notes: Note[], f0: number[]): Note[][] {
 }
 
 /**
- * Keeps the 7 commonest pitch classes and folds leaps back towards the note before.
+ * Keeps the notes of the one major scale that holds most of them, so the tab plays on a
+ * kalimba as it is, with no tine to retune, and folds leaps back towards the note before.
  * Lines left with fewer than 3 notes are dropped: they are mostly noise.
  */
 export function clean(phrases: Note[][]): Note[][] {
   const all = phrases.flat().map((n) => n.midi);
   const count = new Map<number, number>();
   for (const m of all) count.set(m % 12, (count.get(m % 12) ?? 0) + 1);
-  const scale = new Set(
-    [...count]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 7)
-      .map(([pc]) => pc),
+  const scales = Array.from(
+    { length: 12 },
+    (_, root) => new Set(MAJOR.map((step) => (root + step) % 12)),
   );
+  const held = (scale: Set<number>) =>
+    [...count].reduce((sum, [pc, n]) => sum + (scale.has(pc) ? n : 0), 0);
+  const scale = scales.reduce((best, s) => (held(s) > held(best) ? s : best));
   // The median, so a stray first note can't set the octave.
   let prev = sorted(all)[all.length >> 1];
   return phrases.flatMap((line) => {
@@ -311,8 +314,8 @@ export function toSongTab(phrases: Note[][]): (Tab & { shift: number }) | null {
     if (tried.has(text)) continue;
     tried.add(text);
     const tab = fromWestern(text);
-    // The app hides songs with skipped notes, so those don't count as fitting.
-    if (!tab || tab.skipped) continue;
+    // The app hides songs with skipped notes, and nobody retunes for a first try, so those don't count as fitting.
+    if (!tab || tab.skipped || tab.tuning.length) continue;
     const lines = tab.lines.map((l, i) => ({
       ...l,
       times: phrases[i].map((n) => (n.start * HOP) / SAMPLE_RATE),
