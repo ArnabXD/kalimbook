@@ -2,6 +2,20 @@
  * The sound of one kalimba tine, as samples from -1.5 to 1.5: the note, the out-of-tune
  * overtones of a clamped metal bar, the nail leaving the tine and the knock of the box.
  */
+// sin(phase), sin(phase + step), ... one at each call, each from the two before: asking Math.sin and
+// Math.exp for every sample took Hermes long enough to feel.
+function sine(step: number, phase: number): () => number {
+  const twice = 2 * Math.cos(step);
+  let before = Math.sin(phase - 2 * step);
+  let last = Math.sin(phase - step);
+  return () => {
+    const next = twice * last - before;
+    before = last;
+    last = next;
+    return next;
+  };
+}
+
 /** The longest a tine sounds, in seconds. */
 export const RING = 2.5;
 
@@ -23,29 +37,37 @@ export function tine(hz: number, rate: number): Float32Array<ArrayBuffer> {
     const phase = Math.random() * 0.3;
     // Seven time constants down is silence, so the short overtones cost little.
     const n = Math.min(out.length, Math.round(7 * ring * decay * rate));
+    const wave = sine((2 * Math.PI * f) / rate, phase);
+    const fall = Math.exp(-1 / (ring * decay * rate));
+    let height = level;
     for (let i = 0; i < n; i++) {
-      const t = i / rate;
-      out[i] +=
-        level *
-        Math.exp(-t / (ring * decay)) *
-        Math.sin(2 * Math.PI * f * t + phase);
+      out[i] += height * wave();
+      height *= fall;
     }
   }
-  const beat = Math.random() * 6;
+  const beat = sine((2 * Math.PI * 4.6) / rate, Math.random() * 6);
   const rise = Math.round(0.0012 * rate);
   const fade = Math.round(0.05 * rate);
+  // The slow beat between the tine and the box.
+  let beating = 0.05;
+  const beatFall = Math.exp(-1 / (1.5 * rate));
+  // The nail lasts a moment: its noise, and the knock of the box.
+  const struck = Math.ceil(0.2 * rate);
+  const knock = sine((2 * Math.PI * 185) / rate, 0);
+  let knocking = 0.13;
+  const knockFall = Math.exp(-1 / (0.022 * rate));
+  let tick = 1;
+  const tickFall = Math.exp(-1 / (0.0022 * rate));
   let nail = 0;
   for (let i = 0; i < out.length; i++) {
-    const t = i / rate;
-    // The slow beat between the tine and the box.
-    out[i] *=
-      1 + 0.05 * Math.sin(2 * Math.PI * 4.6 * t + beat) * Math.exp(-t / 1.5);
-    if (t < 0.2) {
+    out[i] *= 1 + beating * beat();
+    beating *= beatFall;
+    if (i < struck) {
       // Noise through a small filter, so the nail is a tick and not a hiss.
-      nail += ((Math.random() * 2 - 1) * Math.exp(-t / 0.0022) - nail) / 3;
-      out[i] +=
-        0.25 * nail +
-        0.13 * Math.exp(-t / 0.022) * Math.sin(2 * Math.PI * 185 * t);
+      nail += ((Math.random() * 2 - 1) * tick - nail) / 3;
+      out[i] += 0.25 * nail + knocking * knock();
+      knocking *= knockFall;
+      tick *= tickFall;
     }
     if (i < rise) out[i] *= i / rise;
     if (i >= out.length - fade) out[i] *= (out.length - i) / fade;

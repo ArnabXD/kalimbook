@@ -63,8 +63,9 @@ function timeFor(lines: Line[], row: number, n: number): number {
 /** The chip in its line: the tokens, where it is in them, and how many notes come before it. */
 function locate(line: Line, chip: number) {
   const tokens = tokenizeNoteLine(line.text);
-  const found = chipsOf(line.text)[chip];
-  return { tokens, ...found, n: notesIn(tokens.slice(0, found.at)) };
+  // An empty line, or chip -1, has no chip: at -1 is before its first token.
+  const found = chipsOf(line.text)[chip] ?? { type: "other" as const, value: "", at: -1 };
+  return { tokens, ...found, n: notesIn(tokens.slice(0, Math.max(0, found.at))) };
 }
 
 /** Makes the chip this note. A × becomes a note. */
@@ -128,23 +129,25 @@ export function splitLine(lines: Line[], row: number, chip: number): Line[] {
   const line = lines[row];
   const { tokens, at, n } = locate(line, chip);
   const halves = [tokens.slice(0, at), tokens.slice(at)];
-  if (!halves.every(playable)) return [line];
+  if (at < 0 || !halves.every(playable)) return [line];
   return [
     lineOf(halves[0], line.times?.slice(0, n)),
     lineOf(halves[1], line.times?.slice(n)),
   ];
 }
 
-/** The line, and a new line after it that starts with its last note again. */
-export function addLine(lines: Line[], row: number): Line[] {
-  const last = chipsOf(lines[row].text).length - 1;
-  const longer = addNote(lines, row, last);
-  return splitLine(
-    [...lines.slice(0, row), ...longer, ...lines.slice(row + 1)],
-    row,
-    last + 1,
-  );
-}
+/** A notes line with nothing in it yet. Timed like `like`, so that its notes get times too. */
+export const emptyLine = (like?: Line): Line => ({
+  text: "",
+  notes: true,
+  ...(like?.times && { times: [] }),
+});
+
+/** The line, and an empty one after it. */
+export const addLine = (lines: Line[], row: number): Line[] => [
+  lines[row],
+  emptyLine(lines[row]),
+];
 
 /** Where the words sung over notes line `row` are, or -1: the song page shows the line before as them. */
 export function lyricRow(lines: Line[], row: number): number {
@@ -172,6 +175,37 @@ export function withLyric(
 /** The lines without notes line `row` and its words. */
 export const withoutBlock = (lines: Line[], row: number): Line[] =>
   lines.filter((_, i) => i !== row && i !== lyricRow(lines, row));
+
+/** A first block for a song that has none left. */
+export const firstBlock = (lines: Line[]): Line[] => [...lines, emptyLine()];
+
+type Text = { title: string; lines: Line[] };
+/** Whether saving would write something else. Empty lines are not saved. */
+export const isChanged = (a: Text, b: Text): boolean => {
+  const written = (s: Text) =>
+    JSON.stringify([s.title, s.lines.filter((l) => l.text.trim())]);
+  return written(a) !== written(b);
+};
+
+/** The undo history with one more step. Typing on in the same `field` is still the same step. */
+export const remember = <T extends { field?: string }>(
+  history: T[],
+  step: T,
+): T[] =>
+  step.field && history[history.length - 1]?.field === step.field
+    ? history
+    : [...history, step].slice(-100);
+
+/** Why the song cannot be saved, in words for the person editing, or null. */
+export function saveProblem({ title, lines }: Text): string | null {
+  if (!title.trim()) return "Give the song a title before saving. Tap the title to type one.";
+  if (!lines.some((l) => l.notes && l.text.trim()))
+    return "Add at least one note before saving.";
+  // Empty blocks are not saved, so their words would move to the next block.
+  if (lines.some((l, i) => l.notes && !l.text.trim() && lines[lyricRow(lines, i)]?.text.trim()))
+    return "A block has words but no notes. Add its notes, or delete the block.";
+  return null;
+}
 
 /** The credits a song can carry. The song page reads them from the lines above the first block. */
 export const CREDITS = ["Movie", "Singer", "Music", "Lyrics"] as const;
@@ -208,31 +242,32 @@ export const skippedIn = (lines: Line[]) =>
     0,
   );
 
-/**
- * The id to save a song under in My songs, from its app id. A copy from another library
- * never takes a taken id, so it can't overwrite an earlier edit.
- */
-export function ownId(
-  id: string,
-  sources: string[],
-  ownSource: string,
-  taken: (id: string) => boolean,
-): string {
+/** The library a song is in, from its app id and every library's address. */
+export const sourceOf = (id: string, sources: string[]): string | undefined =>
   // Longest first: one address may start with another.
-  const source = [...sources]
+  [...sources]
     .sort((a, b) => b.length - a.length)
     .find((url) => id.startsWith(appId(url, "")));
-  const raw = source === undefined ? id : id.slice(appId(source, "").length);
-  if (source === ownSource) return raw;
-  let free = raw;
-  for (let n = 2; taken(free); n++) free = `${raw}-${n}`;
+
+/** `base`, or the first of its numbered forms that is not taken: a copy must never overwrite what is there. */
+export function firstFree(
+  base: string,
+  taken: (text: string) => boolean,
+  numbered: (n: number) => string,
+): string {
+  let free = base;
+  for (let n = 2; taken(free); n++) free = numbered(n);
   return free;
 }
 
-/** My songs with this song replaced or added. Throws what the library reader says is wrong. */
-export function ownLibrary(songs: Song[], song: Song): LibraryFile {
+/** A library of the user's with this song replaced or added. Throws what the library reader says is wrong. */
+export function ownLibrary(
+  songs: Song[],
+  song: Song,
+  name = OWN_NAME,
+): LibraryFile {
   const next = songs.some((s) => s.id === song.id)
     ? songs.map((s) => (s.id === song.id ? song : s))
     : [...songs, song];
-  return parseLibrary(JSON.stringify({ name: OWN_NAME, songs: next }));
+  return parseLibrary(JSON.stringify({ name, songs: next }));
 }

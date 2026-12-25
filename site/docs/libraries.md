@@ -35,7 +35,9 @@ If the address has a `&`, `#` or `%` in it, use **Share** instead, which encodes
 
 ## Import a file
 
-If someone sent you the library as a file, save it on your phone. Then tap **Import from file** and pick it. Importing another file with the same library name replaces the first one.
+If someone sent you the library as a file, save it on your phone. Then tap **Import from file** and pick it. You can [edit](/docs/edit-songs/) the songs of an imported library, because it is only on your phone.
+
+If you already have a library with that name, the app asks: **Replace** drops the one on your phone, edits included, and **Keep both** adds the new one with a number after its name.
 
 ## Export a file
 
@@ -49,7 +51,7 @@ Libraries don't update by themselves. Tap **Update** under a library to get its 
 
 ## My songs
 
-When you [edit a song](/docs/edit-songs/) or [make a tab from a recording](/docs/make-a-tab/), the app saves it in a library called **My songs**. It works like an imported library: you can export it, and **Remove** takes its songs off your phone. Importing a file named "My songs" replaces it.
+When you [write a song](/docs/edit-songs/#write-a-new-song), [edit one](/docs/edit-songs/) or [make a tab from a recording](/docs/make-a-tab/), the app saves it in a library called **My songs**. It works like an imported library: you can export it, and **Remove** takes its songs off your phone. Importing a file named "My songs" asks before it replaces it.
 
 ## From a recording
 

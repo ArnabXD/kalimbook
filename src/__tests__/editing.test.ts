@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { addLine, addNote, creditOf, lyricRow, nudge, withCredit, chipsOf, ownId, ownLibrary, putNote, removeChip, skippedIn, splitLine, withLyric, withoutBlock } from '../editing';
+import { addLine, addNote, firstBlock, isChanged, remember, saveProblem, creditOf, lyricRow, nudge, withCredit, chipsOf, firstFree, ownLibrary, sourceOf, putNote, removeChip, skippedIn, splitLine, withLyric, withoutBlock } from '../editing';
 import { songs } from './fixture';
 
 const [twinkle, ode] = songs;
@@ -27,6 +27,17 @@ test('a new note sounds halfway to the next one, also across lines', () => {
   assert.deepEqual(addNote(timed, 2, 1), [{ text: '4 5 5', notes: true, times: [5, 6, 6.5] }]);
 });
 
+test('an empty line takes a first note, with a time if the line is timed', () => {
+  const empty = { text: '', notes: true as const };
+  assert.deepEqual(addNote([empty], 0, -1, '5'), [{ text: '5', notes: true }]);
+  assert.deepEqual(addNote([timed[0], { ...empty, times: [] }, timed[2]], 1, -1, '5'), [{ text: '5', notes: true, times: [4] }]);
+  assert.deepEqual(addNote([{ ...empty, times: [] }], 0, -1, '5')[0].times, [0.5]);
+  assert.deepEqual(splitLine([empty], 0, -1), [empty]);
+  assert.deepEqual(splitLine(timed, 0, -1), [timed[0]]);
+  assert.deepEqual(putNote([empty], 0, -1, '5'), [empty]);
+  assert.deepEqual(nudge([empty], 0, -1, 1), [empty]);
+});
+
 test('a tapped tine goes in after the chosen note, and a note moves in time between its neighbours', () => {
   assert.deepEqual(addNote(timed, 0, 0, '5°'), [{ text: '1 5° 2 3', notes: true, times: [1, 1.5, 2, 3] }]);
   assert.deepEqual(nudge(timed, 0, 1, 0.05)[0].times, [1, 2.05, 3]);
@@ -48,7 +59,8 @@ test('a line splits at a note, with its times', () => {
     { text: '3', notes: true, times: [3] },
   ]);
   assert.deepEqual(splitLine(timed, 0, 0), [timed[0]]);
-  assert.deepEqual(addLine(timed, 0), [timed[0], { text: '3', notes: true, times: [4] }]);
+  assert.deepEqual(addLine(timed, 0), [timed[0], { text: '', notes: true, times: [] }]);
+  assert.deepEqual(addLine(timed, 1), [timed[1], { text: '', notes: true }]);
 });
 
 test('edited lines still make a library, and × are counted', () => {
@@ -70,12 +82,15 @@ test('saving replaces the song with that id, or adds it', () => {
   assert.deepEqual(ownLibrary(two.songs, { ...twinkle, title: 'New' }).songs.map((s) => s.title), ['New', 'Ode']);
 });
 
-test('a copy does not take an id that My songs already has', () => {
-  const sources = ['file:A', 'file:My songs'];
+test('a song is found in its library, and a copy does not take a taken id', () => {
+  const sources = ['file:A', 'file:A#b', 'https://x/songs.json'];
+  assert.equal(sourceOf('file:A#b#1', sources), 'file:A#b');
+  assert.equal(sourceOf('file:A#1', sources), 'file:A');
+  assert.equal(sourceOf('1', sources), undefined);
   const taken = (id: string) => id === '1' || id === '1-2';
-  assert.equal(ownId('file:A#1', sources, 'file:My songs', taken), '1-3');
-  assert.equal(ownId('file:A#x#y', sources, 'file:My songs', taken), 'x#y');
-  assert.equal(ownId('file:My songs#1', sources, 'file:My songs', taken), '1');
+  assert.equal(firstFree('1', taken, (n) => `1-${n}`), '1-3');
+  assert.equal(firstFree('x', taken, (n) => `x-${n}`), 'x');
+  assert.equal(ownLibrary([], twinkle, 'Mine').name, 'Mine');
 });
 
 test('credits are set, changed and taken out above the first block', () => {
@@ -89,4 +104,20 @@ test('credits are set, changed and taken out above the first block', () => {
   assert.deepEqual(withCredit(sung, 'Singer', ''), song);
   // The words of the first block are still its words, not a credit.
   assert.equal(lyricRow(sung, 3), 2);
+});
+
+test('edits are told apart, undone by the field, and checked before saving', () => {
+  const lines = firstBlock([{ text: 'Singer:' }, { text: 'Lata' }]);
+  assert.deepEqual(lines[2], { text: '', notes: true });
+  assert.match(saveProblem({ title: 'A', lines })!, /at least one note/);
+  assert.match(saveProblem({ title: 'A', lines: [...timed, { text: 'la' }, lines[2]] })!, /words but no notes/);
+  assert.equal(isChanged(twinkle, { ...twinkle, lines: [...twinkle.lines, { text: ' ' }] }), false);
+  assert.equal(isChanged(twinkle, { ...twinkle, title: 'New' }), true);
+  const one = remember<{ field?: string }>([], { field: 'title' });
+  assert.equal(remember(one, { field: 'title' }), one);
+  assert.equal(remember(one, { field: 'words' }).length, 2);
+  assert.equal(remember(remember(one, {}), {}).length, 3);
+  assert.equal(saveProblem(twinkle), null);
+  assert.match(saveProblem({ title: ' ', lines })!, /title/);
+  assert.match(saveProblem({ title: 'A', lines: [{ text: 'la' }] })!, /at least one note/);
 });

@@ -1,7 +1,7 @@
 import { openDatabaseSync } from "expo-sqlite";
 import { Directory, File, Paths } from "expo-file-system";
 import Storage from "expo-sqlite/kv-store";
-import { startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
 import {
@@ -16,7 +16,7 @@ import {
   readSummaries,
   saveSource,
 } from "./database";
-import { OWN_NAME, ownId, ownLibrary } from "./editing";
+import { OWN_NAME, firstFree, ownLibrary, sourceOf } from "./editing";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
 import { SITE, fileUrl } from "./links";
 import type { KeyCount, SongSummary } from "./songs";
@@ -230,17 +230,34 @@ const FILE_SOURCE = "file:";
 /** Imported libraries have no web address to update from. */
 export const isImported = (url: string) => url.startsWith(FILE_SOURCE);
 
-/** Adds a library from a file on the phone. One with the same name as an earlier import replaces it. */
-export async function importLibrary(): Promise<void> {
+/**
+ * Adds a library from a file on the phone. If one with its name is here already, `ask` says
+ * whether to replace it, keep both (the new one gets a number), or stop (null).
+ */
+export async function importLibrary(
+  ask: (name: string) => Promise<"replace" | "both" | null>,
+): Promise<void> {
   // No type filter: phones disagree on what type a .json file is.
   const picked = await File.pickFileAsync();
   if (picked.canceled) return;
   const file = parseLibrary(await picked.result.text());
-  keepLibrary(FILE_SOURCE + file.name, file);
+  const sources = readSources(getDb()).map((s) => s.url);
+  const has = (name: string) => sources.includes(FILE_SOURCE + name);
+  let { name } = file;
+  if (has(name)) {
+    // Its songs can be edited here, so it is not replaced without a word.
+    const answer = await ask(name);
+    if (!answer) return;
+    if (answer === "both") name = firstFree(name, has, (n) => `${file.name} (${n})`);
+  }
+  keepLibrary(FILE_SOURCE + name, { ...file, name });
 }
 
 const OWN_SOURCE = FILE_SOURCE + OWN_NAME;
-export const isOwnSong = (id: string) => id.startsWith(appId(OWN_SOURCE, ""));
+/** The song page's id for a song not saved yet. A real id always has a "#". */
+export const NEW_SONG = `${FILE_SOURCE}new`;
+/** A song in a library that is only on this phone: edits change it. One from an address is copied first. */
+export const isOwnSong = (id: string) => id.startsWith(FILE_SOURCE);
 
 const recordings = () => new Directory(Paths.document, "recordings");
 
@@ -259,23 +276,27 @@ export function keepRecording(id: string, bytes: ArrayBuffer, shift: number): vo
 
 export const recordingShift = (id: string) => Number(readSync(shiftKey(id)) ?? 0);
 
-/** Puts a song into My songs, replacing one with its id. Returns its app id. */
-export function saveOwnSong(song: Song): string {
+/** Puts a song into a library on this phone, My songs unless told, replacing one with its id. Returns its app id. */
+export function saveOwnSong(song: Song, source = OWN_SOURCE): string {
   const db = getDb();
-  const exists = readSources(db).some((s) => s.url === OWN_SOURCE);
-  const songs = exists ? readLibrary(db, OWN_SOURCE).songs : [];
-  keepLibrary(OWN_SOURCE, ownLibrary(songs, song));
-  return appId(OWN_SOURCE, song.id);
+  const exists = readSources(db).some((s) => s.url === source);
+  const { name, songs } = exists
+    ? readLibrary(db, source)
+    : { name: OWN_NAME, songs: [] };
+  keepLibrary(source, ownLibrary(songs, song, name));
+  return appId(source, song.id);
 }
 
-/** Saves an edited song, which still has the app's id of the one it came from. */
+/**
+ * Saves an edited song, which still has the app's id of the one it came from: in its place
+ * if its library is on this phone, or as a copy in My songs.
+ */
 export function saveOwnCopy(song: Song): string {
-  const sources = readSources(getDb()).map((s) => s.url);
-  const taken = (id: string) => getSong(appId(OWN_SOURCE, id)) !== null;
-  return saveOwnSong({
-    ...song,
-    id: ownId(song.id, sources, OWN_SOURCE, taken),
-  });
+  const home = sourceOf(song.id, readSources(getDb()).map((s) => s.url));
+  const id = home === undefined ? song.id : song.id.slice(appId(home, "").length);
+  if (home !== undefined && isImported(home)) return saveOwnSong({ ...song, id }, home);
+  const taken = (free: string) => getSong(appId(OWN_SOURCE, free)) !== null;
+  return saveOwnSong({ ...song, id: firstFree(id, taken, (n) => `${id}-${n}`) });
 }
 
 /** Writes a library into a folder the user picks. Returns the file's name, or null if they cancel. */
@@ -340,6 +361,16 @@ export function recordLastSong(id: string): void {
   setLastSongId(id);
   // Low priority: only the hidden Home screen shows it, and the song is still opening.
   startTransition(() => updateLibrary({ lastSongId: id }));
+}
+
+const subscribe = (tell: () => void) => {
+  listeners.add(tell);
+  return () => void listeners.delete(tell);
+};
+
+/** One thing from the library: redraws only when that changes. */
+export function useLibrary<T>(select: (library: ReturnType<typeof getLibrary>) => T): T {
+  return useSyncExternalStore(subscribe, () => select(getLibrary()));
 }
 
 export function useLibraryState() {

@@ -308,7 +308,8 @@ export function parseSongBlocks(s: Song): {
   for (let i = 0; i < body.length; i++) {
     const line = body[i];
     const trimmed = line.text.trim();
-    if (!trimmed) continue;
+    // An empty notes line is a block still being written.
+    if (!trimmed && !line.notes) continue;
 
     if (line.notes) {
       blocks.push({
@@ -497,6 +498,37 @@ export function tokenizeNoteLine(line: string): NoteToken[] {
   }
 
   return tokens;
+}
+
+/** A note or mark in words, for a screen reader, which reads "1°" as "one degree". */
+export function spokenToken({ type, value }: NoteToken): string {
+  if (type === "note") {
+    const up = value.split("°").length - 1;
+    if (up) return `${value[0]}, ${up > 1 ? "two octaves" : "one octave"} up`;
+    return value.includes("\u0323") ? `${value[0]}, one octave down` : value;
+  }
+  if (type === "skip") return "Unplayable note";
+  if (type === "repeat") return `Repeat ${value.replace(/\D/g, "")} times`;
+  if (type === "bar") return "Bar";
+  if (type === "hold") return "Hold or slide";
+  return value
+    .replace(/[([{]/g, " opening bracket ")
+    .replace(/[)\]}]/g, " closing bracket ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** A whole line in words, octaves cut short: "1 high, 5 low, Bar". "one octave up" at every note tires. */
+export function spokenLine(line: string): string {
+  return tokenizeNoteLine(line)
+    .map((token) => {
+      if (token.type !== "note") return spokenToken(token);
+      const up = token.value.split("°").length - 1;
+      const octave = up > 1 ? " very high" : up ? " high" : token.value.includes("\u0323") ? " low" : "";
+      return token.value[0] + octave;
+    })
+    .filter(Boolean)
+    .join(", ");
 }
 
 /**

@@ -1,7 +1,6 @@
-import { memo } from "react";
 import { StyleSheet, Text } from "react-native";
 
-import { noteRuns } from "../songs";
+import { noteRuns, spokenLine } from "../songs";
 import { FONTS, type Palette } from "../theme";
 
 type Props = {
@@ -15,12 +14,13 @@ type Props = {
  * playable digits pop in high-contrast ink, bar dividers and holds recede,
  * repeats get an accent tint, and unplayable `×` notes stand out clearly.
  */
-export const NoteLine = memo(function NoteLine({ text, size, c }: Props) {
+export function NoteLine({ text, size, c }: Props) {
   const tokens = noteRuns(text);
   const lineHeight = Math.round(size * 1.55);
 
   return (
     <Text
+      accessibilityLabel={spokenLine(text)}
       style={[
         styles.base,
         {
@@ -93,7 +93,7 @@ export const NoteLine = memo(function NoteLine({ text, size, c }: Props) {
       })}
     </Text>
   );
-});
+}
 
 const styles = StyleSheet.create({
   base: {

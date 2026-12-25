@@ -43,7 +43,7 @@ import {
   needs,
   searchSongs,
 } from "../songs";
-import { findSongs, useLibraryState } from "../storage";
+import { NEW_SONG, findSongs, useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
 
@@ -144,6 +144,12 @@ export default function HomeScreen() {
       },
       headerRight: () => (
         <View style={styles.headerButtons}>
+          <HeaderButton
+            icon="plus"
+            label="New song"
+            c={c}
+            onPress={() => navigation.navigate("Song", { id: NEW_SONG })}
+          />
           {/* The audio library has no microphone recorder on web. */}
           {Platform.OS !== "web" && (
             <HeaderButton

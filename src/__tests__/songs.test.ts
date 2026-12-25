@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { type Song, keysUsedOf, lowerOf, noteRuns, plucksOf, searchSongs, searchTextOf, summaryOf, tinesOf, tokenizeNoteLine } from '../songs';
+import { type Song, keysUsedOf, lowerOf, noteRuns, parseSongBlocks, plucksOf, searchSongs, searchTextOf, spokenLine, spokenToken, summaryOf, tinesOf, tokenizeNoteLine } from '../songs';
 import { songs } from './fixture';
 
 const search = (list: Song[], query: string) =>
@@ -101,4 +101,29 @@ test('timed lines become plucks, with retuned pitches and long silences cut', ()
   // With the recording, the times stay as they are in it.
   assert.deepEqual(plucksOf(blocks, [], false).map((p) => p.at), [10, 10.5, 30, 31]);
   assert.equal(Math.round(plucksOf(blocks, [], false, -2)[0].hz), 294); // D, two semitones up
+});
+
+test('an empty notes line still makes a block', () => {
+  const lines = [{ text: 'words' }, { text: '', notes: true as const, times: [] }, { text: '' }];
+  const { blocks } = parseSongBlocks({ ...songs[0], lines });
+  assert.deepEqual(blocks, [{ type: 'phrase', line: 1, lyric: 'words', notes: '', suspect: undefined, times: [] }]);
+  assert.deepEqual(plucksOf(blocks, [], true), []);
+});
+
+test('notes and marks are spoken in words', () => {
+  assert.deepEqual(tokenizeNoteLine('{1°}×3|×2°°4\u0323…').map(spokenToken), [
+    'opening bracket',
+    '1, one octave up',
+    'closing bracket',
+    'Repeat 3 times',
+    'Bar',
+    'Unplayable note',
+    '2, two octaves up',
+    '4, one octave down',
+    'Hold or slide',
+  ]);
+});
+
+test('a line is read aloud with short octave words', () => {
+  assert.equal(spokenLine('1° 2°° 5\u0323 3 |'), '1 high, 2 very high, 5 low, 3, Bar');
 });

@@ -6,6 +6,7 @@ import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -79,6 +80,23 @@ export default function LibrariesScreen({
       setBusy(null);
     }
   };
+  const askReplace = (name: string) =>
+    new Promise<"replace" | "both" | null>((resolve) =>
+      Alert.alert(
+        `You already have “${name}”`,
+        "Replacing it drops the songs and edits in the one on this phone.",
+        [
+          { text: "Cancel", style: "cancel", onPress: () => resolve(null) },
+          { text: "Keep both", onPress: () => resolve("both") },
+          {
+            text: "Replace",
+            style: "destructive",
+            onPress: () => resolve("replace"),
+          },
+        ],
+        { cancelable: true, onDismiss: () => resolve(null) },
+      ),
+    );
   const add = () =>
     run(ADDING, async () => {
       await addLibrary(address);
@@ -194,13 +212,12 @@ export default function LibrariesScreen({
         </View>
         {noticeAt(ADDING)}
         <Text style={[styles.hint, { color: c.muted }]}>
-          Or import a library file from this phone. It replaces an imported
-          library with the same name.
+          Or import a library file from this phone. You can edit its songs.
         </Text>
         {action(
           "Import",
           "from file",
-          () => run(IMPORTING, importLibrary),
+          () => run(IMPORTING, () => importLibrary(askReplace)),
           "Import from file",
         )}
         {noticeAt(IMPORTING)}

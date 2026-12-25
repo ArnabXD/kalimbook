@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 
-import { useLibraryState } from "../storage";
+import { useLibrary } from "../storage";
 import { FONTS, type Palette } from "../theme";
 import { KalimbaDiagram } from "./KalimbaDiagram";
 import { Sheet } from "./Sheet";
@@ -58,7 +58,7 @@ const SYMBOLS: SymbolRow[] = [
 ];
 
 export function NotationGuideModal({ visible, onClose, c }: Props) {
-  const { keyCount } = useLibraryState();
+  const keyCount = useLibrary((library) => library.keyCount);
   return (
     <Sheet title="How to read tabs" visible={visible} onClose={onClose} c={c}>
       <Text style={[styles.lead, { color: c.muted }]}>
@@ -139,6 +139,7 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
   );
 }
 
+// Closed, it must not be redrawn with the song that is being typed in.
 const styles = StyleSheet.create({
   lead: { fontSize: 15, lineHeight: 22 },
   sectionTitle: {
