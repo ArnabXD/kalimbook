@@ -12,6 +12,7 @@ import {
   toSongTab,
 } from "./melody";
 import { keepRecording, saveOwnSong } from "./storage";
+import { titleIn } from "./tags";
 
 // A fixed commit, so a later upload to the repo cannot change what the app runs.
 const MODEL_URL =
@@ -132,7 +133,8 @@ export async function transcribeSong(
     const id = saveOwnSong({
       ...tab,
       id: `tab-${Date.now()}`,
-      title: titleOf(picked.result.name),
+      // The title written in the file first: Android gives no file name, only an id.
+      title: titleIn(bytes) || titleOf(picked.result.name),
     });
     try {
       keepRecording(id, bytes, tab.shift);
