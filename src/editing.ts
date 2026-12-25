@@ -8,16 +8,12 @@ import {
 import {
   type NoteToken,
   type NoteTokenType,
-  PITCH_ORDER,
   isHeading,
   parseSong,
   tokenizeNoteLine,
 } from "./songs";
 
 export const OWN_NAME = "My songs";
-
-/** The tines a library file may use, lowest first: the format has no 21-key low tines. */
-export const PITCHES = PITCH_ORDER.filter((k) => !k.includes("\u0323"));
 
 /** One thing to tap in a notes line: a note, or a mark such as a bar or a repeat. */
 export type Chip = { type: NoteTokenType; value: string; at: number };
@@ -47,21 +43,19 @@ const spliced = (
   ...add: number[]
 ) => [...times.slice(0, at), ...add, ...times.slice(at + remove)];
 
+/** The start times next to notes `from` to `to` of line `row`: the one before, and the one after if any. */
+function around(lines: Line[], row: number, from: number, to: number): [number, number | undefined] {
+  const times = lines[row].times ?? [];
+  const before = [...lines.slice(0, row).flatMap((l) => l.times ?? []), ...times.slice(0, from)];
+  const after = [...times.slice(to), ...lines.slice(row + 1).flatMap((l) => l.times ?? [])];
+  return [before[before.length - 1] ?? 0, after[0]];
+}
+const hundredth = (seconds: number) => Math.round(seconds * 100) / 100;
+
 /** A start time for a new note `n` of line `row`: halfway between the notes around it. */
 function timeFor(lines: Line[], row: number, n: number): number {
-  const times = lines[row].times ?? [];
-  const before = [
-    ...lines.slice(0, row).flatMap((l) => l.times ?? []),
-    ...times.slice(0, n),
-  ];
-  const after = [
-    ...times.slice(n),
-    ...lines.slice(row + 1).flatMap((l) => l.times ?? []),
-  ];
-  const prev = before[before.length - 1] ?? 0;
-  return (
-    Math.round((after.length ? (prev + after[0]) / 2 : prev + 0.5) * 100) / 100
-  );
+  const [prev, next] = around(lines, row, n, n);
+  return hundredth(next === undefined ? prev + 0.5 : (prev + next) / 2);
 }
 
 // Each edit below gives the lines to put in place of line `row`. `chip` counts `chipsOf`.
@@ -91,25 +85,27 @@ export function putNote(
   return [lineOf(tokens, times)];
 }
 
-/** Adds a note after the chip: the same note again, for the player to change. */
-export function addNote(lines: Line[], row: number, chip: number): Line[] {
+/** Adds a note after the chip: `value`, or the same note again. */
+export function addNote(lines: Line[], row: number, chip: number, value?: string): Line[] {
   const line = lines[row];
-  const { tokens, at, type, value, n } = locate(line, chip);
+  const { tokens, at, type, value: same, n } = locate(line, chip);
   const after = type === "note" ? n + 1 : n;
   const space: NoteToken = { type: "other", value: " " };
-  tokens.splice(
-    at + 1,
-    0,
-    space,
-    { type: "note", value: type === "note" ? value : "1" },
-    space,
-  );
+  const note = value ?? (type === "note" ? same : "1");
+  tokens.splice(at + 1, 0, space, { type: "note", value: note }, space);
   return [
-    lineOf(
-      tokens,
-      line.times && spliced(line.times, after, 0, timeFor(lines, row, after)),
-    ),
+    lineOf(tokens, line.times && spliced(line.times, after, 0, timeFor(lines, row, after))),
   ];
+}
+
+/** Moves a note `by` seconds, never past the notes before and after it. */
+export function nudge(lines: Line[], row: number, chip: number, by: number): Line[] {
+  const line = lines[row];
+  const { type, n } = locate(line, chip);
+  if (type !== "note" || !line.times) return [line];
+  const [prev, next] = around(lines, row, n, n + 1);
+  const time = hundredth(Math.max(prev, Math.min(next ?? Infinity, line.times[n] + by)));
+  return [{ ...line, times: spliced(line.times, n, 1, time) }];
 }
 
 /** Takes the chip out. A line left with nothing to play goes too. A chip the line needs stays. */
@@ -176,6 +172,30 @@ export function withLyric(
 /** The lines without notes line `row` and its words. */
 export const withoutBlock = (lines: Line[], row: number): Line[] =>
   lines.filter((_, i) => i !== row && i !== lyricRow(lines, row));
+
+/** The credits a song can carry. The song page reads them from the lines above the first block. */
+export const CREDITS = ["Movie", "Singer", "Music", "Lyrics"] as const;
+const named = (credit: string) =>
+  ({ Movie: /^(movie|film|album)\s*:?$/i, Singer: /^singers?\s*:?$/i })[credit] ??
+  new RegExp(`^${credit}\\s*:?$`, "i");
+
+/** Where a credit's name is, with what it says on the line after. -1 if the song has none. */
+function creditRow(lines: Line[], credit: string): number {
+  const body = lines.length - parseSong({ lines }).body.length;
+  return lines.findIndex((l, i) => i + 1 < body && named(credit).test(l.text.trim()));
+}
+
+export const creditOf = (lines: Line[], credit: string): string =>
+  lines[creditRow(lines, credit) + 1 || -1]?.text ?? "";
+
+/** The lines with this credit set, or taken out when `text` is empty. */
+export function withCredit(lines: Line[], credit: string, text: string): Line[] {
+  const at = creditRow(lines, credit);
+  const pair = text.trim() ? [{ text: `${credit}:` }, { text }] : [];
+  if (at >= 0) return [...lines.slice(0, at), ...pair, ...lines.slice(at + 2)];
+  const body = lines.length - parseSong({ lines }).body.length;
+  return [...lines.slice(0, body), ...pair, ...lines.slice(body)];
+}
 
 /** How many notes of the song are still ×. */
 export const skippedIn = (lines: Line[]) =>

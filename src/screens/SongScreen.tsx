@@ -3,6 +3,7 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import {
+  type ComponentProps,
   Fragment,
   type ReactNode,
   useCallback,
@@ -10,6 +11,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useSyncExternalStore,
   useRef,
   useState,
 } from "react";
@@ -39,30 +41,45 @@ import { scheduleOnRN } from "react-native-worklets";
 import { HeaderButton, Icon } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
-import { NoteChips, NoteTools } from "../components/NoteEditor";
+import { NoteChips, Tines } from "../components/NoteEditor";
 import { NoteLine } from "../components/NoteLine";
 import { Slider } from "../components/Slider";
 import { TimedLine } from "../components/TimedLine";
 import type { AudioBuffer } from "react-native-audio-api";
 
 import {
+  CREDITS,
   addLine,
   addNote,
+  chipsOf,
+  creditOf,
   lyricRow,
+  nudge,
   putNote,
   removeChip,
   skippedIn,
   splitLine,
+  withCredit,
   withLyric,
   withoutBlock,
 } from "../editing";
 import type { Line } from "../library";
-import { type Tune, type Volumes, decodeRecording, play } from "../playback";
 import {
+  type Range,
+  type Tune,
+  type Volumes,
+  decodeRecording,
+  play,
+  pluck,
+  rest,
+} from "../playback";
+import {
+  type Pluck,
   lowerOf,
   parseSongBlocks,
   plucksOf,
   parseTuning,
+  tineHz,
   usedTines,
 } from "../songs";
 import {
@@ -78,11 +95,33 @@ import {
   setNotesOnly as persistNotesOnly,
   useLibraryState,
 } from "../storage";
-import { FONTS, NOTE_SIZES, usePalette } from "../theme";
+import { FONTS, NOTE_SIZES, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+// Where the tune is: its seconds, and which note sounded last. Not the screen's state, or every
+// note would redraw every block of the song, and the page would show it late.
+const START = { time: 0, index: -1 };
+let tuneAt = START;
+const watchers = new Set<() => void>();
+const setTuneAt = (next: typeof START) => {
+  tuneAt = next;
+  watchers.forEach((tell) => tell());
+};
+const watch = (tell: () => void) => {
+  watchers.add(tell);
+  return () => void watchers.delete(tell);
+};
+/** Something read from where the tune is. Redraws only when that something changes, so pick a plain value. */
+const useTuneAt = <T,>(pick: (at: typeof START) => T): T =>
+  useSyncExternalStore(watch, () => pick(tuneAt));
+
+// The line and chip chosen in the editor, -1 for none, and whether tapped tines go in after the chip.
+const NOTHING = { row: -1, chip: -1, insert: false };
+const VOLUMES: Volumes = { song: 0.6, kalimba: 1, room: 0.35 };
+const RATES = [1, 0.75, 0.5];
 
 const SCROLL_SPEEDS = [
   { label: "Slow", pxPerSec: 18 },
@@ -113,7 +152,9 @@ export default function SongScreen({
   } | null>(null);
   // Only for the song it was started on: the page can be given another song.
   const draft = drafted && drafted.id === original?.id ? drafted : null;
-  const [choice, setChoice] = useState({ row: -1, chip: -1 });
+  const [choice, setChoice] = useState(NOTHING);
+  // How fast a block plays while it is edited: slow, to find its notes.
+  const [rate, setRate] = useState(1);
   const [failed, setFailed] = useState<string | null>(null);
   const song = useMemo(
     () =>
@@ -233,17 +274,14 @@ export default function SongScreen({
     () => Boolean(recordingFile?.exists),
     [recordingFile],
   );
+  // Over the recording, the notes sound in the singer's key.
+  const shift = useMemo(
+    () => (hasRecording && original ? recordingShift(original.id) : 0),
+    [hasRecording, original],
+  );
   const plucks = useMemo(
-    () =>
-      song && original
-        ? plucksOf(
-            blocks,
-            song.tuning,
-            !hasRecording,
-            hasRecording ? recordingShift(original.id) : 0,
-          )
-        : [],
-    [blocks, song, original, hasRecording],
+    () => (song ? plucksOf(blocks, song.tuning, !hasRecording, shift) : []),
+    [blocks, song, hasRecording, shift],
   );
   // For each timed line: its start, the silence before it, and how long each note lasts.
   const timed = useMemo(() => {
@@ -263,12 +301,8 @@ export default function SongScreen({
     return lines;
   }, [plucks]);
   const [playing, setPlaying] = useState<"no" | "loading" | "yes">("no");
-  const [tuneAt, setTuneAt] = useState({ time: 0, index: -1 });
-  const [volumes, setVolumes] = useState<Volumes>({
-    song: 0.6,
-    kalimba: 1,
-    room: 0.35,
-  });
+  // Not state: a slider being dragged must not redraw the song.
+  const volumes = useRef(VOLUMES);
   const [mixOpen, setMixOpen] = useState(false);
   const tune = useRef<Tune | null>(null);
   const decoded = useRef<{ id: string; buffer: AudioBuffer } | null>(null);
@@ -276,8 +310,11 @@ export default function SongScreen({
   const run = useRef(0);
   const sheetY = useRef(0);
   const cardY = useRef<number[]>([]);
-  const sounding = plucks[tuneAt.index];
-  const soundingBlock = sounding?.block;
+  const soundingBlock = useTuneAt((at) =>
+    draft ? undefined : plucks[at.index]?.block,
+  );
+  // The next song starts from its start.
+  useEffect(() => () => setTuneAt(START), [songId]);
 
   const pauseTune = useCallback(() => {
     run.current += 1;
@@ -285,8 +322,9 @@ export default function SongScreen({
     tune.current = null;
     setPlaying("no");
   }, []);
-  const playFrom = async (from: number) => {
-    if (!original || !recordingFile) return;
+  /** Plays these notes from `from`, over the recording when the phone has it. */
+  const playTune = async (list: Pluck[], from: number, range: Range, onEnd: () => void) => {
+    if (!original || !recordingFile || !list.length) return;
     pauseTune();
     const mine = run.current;
     setScrolling(false);
@@ -303,23 +341,26 @@ export default function SongScreen({
     setPlaying("yes");
     setTuneAt({ time: from, index: -1 });
     tune.current = play(
-      plucks,
+      list,
       from,
       decoded.current?.id === original.id ? decoded.current.buffer : null,
-      volumes,
+      volumes.current,
       (time, index) => setTuneAt({ time, index }),
-      () => {
-        pauseTune();
-        setTuneAt({ time: 0, index: -1 });
-      },
+      onEnd,
+      range,
     );
   };
+  const playFrom = (from: number) =>
+    playTune(plucks, from, {}, () => {
+      pauseTune();
+      setTuneAt(START);
+    });
   const changeVolumes = (next: Volumes) => {
-    setVolumes(next);
+    volumes.current = next;
     tune.current?.setVolumes(next);
   };
   // Leaving the song, or switching it to the lower key, stops the tune.
-  useEffect(() => pauseTune, [song, pauseTune]);
+  useEffect(() => pauseTune, [songId, playLower, pauseTune]);
   /** Brings a block near the top of the page, clear of the dock. */
   const showBlock = useCallback(
     (block: number) => {
@@ -337,7 +378,8 @@ export default function SongScreen({
       if (!original) return;
       setScrolling(false);
       setFailed(null);
-      setTuneAt({ time: 0, index: -1 });
+      pauseTune();
+      setTuneAt(START);
       // Edits are made to the song as it is written, not an octave down.
       setPlayLower(false);
       setDraft((d) =>
@@ -345,10 +387,28 @@ export default function SongScreen({
           ? d
           : { id: original.id, title: original.title, lines: original.lines },
       );
-      setChoice({ row, chip: -1 });
+      setChoice({ ...NOTHING, row });
     },
-    [original],
+    [original, pauseTune],
   );
+
+  const lines = useMemo(() => draft?.lines ?? [], [draft]);
+  const { row, chip, insert } = choice;
+  const openLine = lines[row]?.notes ? lines[row] : undefined;
+  // The open block alone, to loop while its notes are found.
+  const blockTune = useMemo(() => {
+    if (!openLine || !song) return [];
+    const count = chipsOf(openLine.text).filter((t) => t.type === "note").length;
+    // A line without timings plays evenly, to hear what is written.
+    const times = openLine.times ?? Array.from({ length: count }, (_, i) => i * 0.4);
+    const block = { type: "phrase" as const, line: row, notes: openLine.text, times };
+    return plucksOf([block], song.tuning, false, shift);
+  }, [openLine, song, row, shift]);
+  // What each round of the loop plays: the block as it is by then, at the speed chosen by then.
+  const loop = useRef({ list: blockTune, rate });
+  useEffect(() => {
+    loop.current = { list: blockTune, rate };
+  }, [blockTune, rate]);
 
   useLayoutEffect(() => {
     if (!song) return;
@@ -396,56 +456,86 @@ export default function SongScreen({
     );
   }
 
-  const lines = draft?.lines ?? [];
   const withLines = (next: Line[]) =>
     draft && setDraft({ ...draft, lines: next });
-  /** Puts `next` in place of the chosen line, then chooses a line and a chip. */
-  const { row, chip } = choice;
-  const swap = (next: Line[], toRow: number, toChip: number) => {
+  /** Puts `next` in place of the open line, then chooses a line and a chip. */
+  const swap = (next: Line[], toRow: number, toChip: number, toInsert = false) => {
     withLines([...lines.slice(0, row), ...next, ...lines.slice(row + 1)]);
-    setChoice({ row: toRow, chip: toChip });
+    setChoice({ row: toRow, chip: toChip, insert: toInsert });
   };
   const setLyric = (text: string) => {
     const next = withLyric(lines, row, text);
     withLines(next.lines);
-    setChoice({ row: next.row, chip });
+    setChoice({ ...choice, row: next.row });
+  };
+  const setCredit = (name: string, text: string) => {
+    const next = withCredit(lines, name, text);
+    withLines(next);
+    // The credits are above the open line, which moves down or up with them.
+    if (row >= 0) setChoice({ ...choice, row: row + next.length - lines.length });
+  };
+  const chips = openLine ? chipsOf(openLine.text) : [];
+  const chosen = chips[chip];
+  const sound = (tine: string) => pluck(tineHz(tine, song.tuning, shift));
+  /** A tap on the kalimba: heard, and written as the chosen note or after it. */
+  const onTine = (tine: string) => {
+    sound(tine);
+    if (!openLine) return;
+    if (chosen && !insert) return swap(putNote(lines, row, chip, tine), row, chip);
+    const after = chosen ? chip : chips.length - 1;
+    swap(addNote(lines, row, after, tine), row, after + 1, true);
+  };
+  const dropBlock = () => {
+    withLines(withoutBlock(lines, row));
+    setChoice(NOTHING);
   };
   const actions: [string, boolean, () => void][] = [
-    ["Add note", true, () => swap(addNote(lines, row, chip), row, chip + 1)],
     [
       "Remove",
       true,
       () => {
         const left = removeChip(lines, row, chip);
-        if (left.length) return swap(left, row, -1);
-        // The last note: the line goes, and its words with it.
-        withLines(withoutBlock(lines, row));
-        setChoice({ row: -1, chip: -1 });
+        // The last note: the block goes, and its words with it.
+        if (!left.length) return dropBlock();
+        // Like a backspace: the note before is chosen next. A chip the line needs stays chosen.
+        swap(left, row, left[0] === openLine ? chip : Math.max(0, chip - 1), insert);
       },
     ],
+    ...(openLine?.times && chosen?.type === "note"
+      ? ([
+          ["Earlier", true, () => swap(nudge(lines, row, chip, -0.05), row, chip, insert)],
+          ["Later", true, () => swap(nudge(lines, row, chip, 0.05), row, chip, insert)],
+        ] as [string, boolean, () => void][])
+      : []),
     [
       "Split here",
-      chip >= 0 && splitLine(lines, row, chip).length === 2,
+      chosen !== undefined && splitLine(lines, row, chip).length === 2,
       () => swap(splitLine(lines, row, chip), row + 1, 0),
     ],
-    ["New line", true, () => swap(addLine(lines, row), row + 1, 0)],
-    [
-      "Delete line",
-      true,
-      () => {
-        withLines(withoutBlock(lines, row));
-        setChoice({ row: -1, chip: -1 });
-      },
-    ],
+    ["New block", true, () => swap(addLine(lines, row), row + 1, 0)],
+    ["Delete block", true, dropBlock],
   ];
   /** Edits a block, moved up the page to clear the tools at the bottom. */
   const openBlock = (block: number, line: number) => {
     startEdit(line);
-    showBlock(block);
+    // After the page has made room for the title and credit boxes, which push the block down.
+    setTimeout(() => showBlock(block), 80);
+  };
+  /** Plays the open block round and round, until it is stopped. */
+  const playBlock = () => {
+    const { list, rate: speed } = loop.current;
+    if (!list.length) return;
+    const from = Math.max(0, list[0].at - 0.3);
+    const until = list[list.length - 1].at + 1.2;
+    void playTune(list, from, { until, rate: speed }, playBlock);
   };
   const stopEdit = () => {
+    pauseTune();
+    rest();
+    // Not left where the last block played.
+    setTuneAt(START);
     setDraft(null);
-    setChoice({ row: -1, chip: -1 });
+    setChoice(NOTHING);
   };
   const saveEdit = () => {
     if (!original || !draft) return;
@@ -498,7 +588,7 @@ export default function SongScreen({
             paddingLeft: leftPad,
             paddingRight: rightPad,
             // The editing tools are taller than the dock.
-            paddingBottom: (draft ? 340 : 120) + dockBottomPad,
+            paddingBottom: (draft ? 420 : 120) + dockBottomPad,
           },
         ]}
       >
@@ -526,7 +616,27 @@ export default function SongScreen({
             </Text>
           )}
 
-          {credits.length > 0 && (
+          {draft &&
+            CREDITS.map((credit) => (
+              <View key={credit} style={styles.creditField}>
+                <Text style={[styles.creditKey, styles.creditName, { color: c.subtle }]}>
+                  {credit}
+                </Text>
+                <TextInput
+                  accessibilityLabel={credit}
+                  // Not `value`: the first letter adds two lines to the song, and a slow redraw of it dropped the second.
+                  defaultValue={creditOf(lines, credit)}
+                  onChangeText={(text) => setCredit(credit, text)}
+                  style={[
+                    styles.lyric,
+                    styles.field,
+                    styles.root,
+                    { color: c.text, backgroundColor: c.well },
+                  ]}
+                />
+              </View>
+            ))}
+          {!draft && credits.length > 0 && (
             <View style={styles.creditsWrap}>
               {credits.map(([k, v]) => (
                 <View
@@ -819,22 +929,28 @@ export default function SongScreen({
                     )
                   )}
                   {open ? (
-                    <NoteChips
+                    <HeardChips
+                      tune={playing === "yes" ? blockTune : NO_TUNE}
                       text={block.notes}
                       chosen={chip}
+                      inserting={insert}
+                      lengths={line?.lengths}
                       c={c}
                       onChoose={(n) => {
                         Keyboard.dismiss();
-                        setChoice({ row, chip: n });
+                        const picked = chips[n];
+                        if (picked.type === "note") sound(picked.value);
+                        setChoice({ row, chip: n, insert: false });
                       }}
+                      onInsert={() => setChoice({ ...choice, insert: true })}
                     />
                   ) : line ? (
-                    <TimedLine
+                    <HeardLine
                       text={block.notes}
                       lengths={line.lengths}
                       size={noteSize}
                       c={c}
-                      active={soundingBlock === i ? sounding?.note : undefined}
+                      tune={soundingBlock === i ? plucks : NO_TUNE}
                     />
                   ) : (
                     <NoteLine text={block.notes} size={noteSize} c={c} />
@@ -895,22 +1011,84 @@ export default function SongScreen({
       >
         {draft ? (
           <View style={[styles.dock, styles.editDock, dockColors]}>
-            {chip >= 0 ? (
-              <NoteTools
-                text={lines[row].text}
-                chosen={chip}
+            <View style={styles.tuneRow}>
+              <DockButton hint="Drop the changes" compact onPress={stopEdit}>
+                <DockLabel color={c.text}>Cancel</DockLabel>
+              </DockButton>
+              <View style={styles.root} />
+              {openLine && (
+                <>
+                  <DockButton
+                    hint={playing === "no" ? "Play this block, again and again" : "Stop"}
+                    compact
+                    background={c.accentSoft}
+                    onPress={playing === "no" ? playBlock : pauseTune}
+                  >
+                    <Icon
+                      name={playing === "no" ? "play" : "pause"}
+                      filled
+                      size={18}
+                      color={c.accent}
+                    />
+                    <DockLabel color={c.accent}>
+                      {playing === "loading" ? "Loading" : playing === "yes" ? "Stop" : "Block"}
+                    </DockLabel>
+                  </DockButton>
+                  <DockButton
+                    hint={`Speed ${rate}. Tap to change.`}
+                    compact
+                    onPress={() => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length])}
+                  >
+                    <DockLabel color={c.text}>{`${rate}×`}</DockLabel>
+                  </DockButton>
+                  <View style={styles.root} />
+                </>
+              )}
+              <DockButton
+                hint="Save the changes"
+                compact
+                background={c.accent}
+                onPress={saveEdit}
+              >
+                <DockLabel color={c.onAccent}>Save</DockLabel>
+              </DockButton>
+            </View>
+            {openLine && (
+              <Tines
+                lit={chosen?.type === "note" && !insert ? chosen.value : undefined}
                 c={c}
-                onPitch={(pitch) =>
-                  swap(putNote(lines, row, chip, pitch), row, chip)
-                }
-                actions={actions}
+                onPluck={onTine}
               />
-            ) : (
-              <Text style={[styles.editHint, { color: c.muted }]}>
-                {row >= 0
-                  ? "Tap a note to change it, or to add, remove and split around it."
-                  : "Tap a line to edit it."}
-              </Text>
+            )}
+            <Text style={[styles.editHint, { color: c.muted }]}>
+              {!openLine
+                ? "Tap a block to edit it."
+                : chosen && !insert
+                  ? "Tap a tine to change this note. Tap + to add notes after it."
+                  : "Tap tines to add notes here."}
+            </Text>
+            {chosen && (
+              <View style={styles.actions}>
+                {actions.map(([label, enabled, run]) => (
+                  <Pressable
+                    key={label}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !enabled }}
+                    disabled={!enabled}
+                    onPress={run}
+                    style={[styles.action, { borderColor: c.border, opacity: enabled ? 1 : 0.4 }]}
+                  >
+                    <Text
+                      style={[
+                        styles.actionText,
+                        { color: label.startsWith("Delete") ? c.warn : c.text },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             )}
             {failed && (
               <Text
@@ -925,47 +1103,15 @@ export default function SongScreen({
                 Saving makes a copy in My songs. The original stays as it is.
               </Text>
             )}
-            <View style={styles.tuneRow}>
-              <DockButton hint="Drop the changes" compact onPress={stopEdit}>
-                <DockLabel color={c.text}>Cancel</DockLabel>
-              </DockButton>
-              <View style={styles.root} />
-              <DockButton
-                hint="Save the changes"
-                compact
-                background={c.accent}
-                onPress={saveEdit}
-              >
-                <DockLabel color={c.onAccent}>Save</DockLabel>
-              </DockButton>
-            </View>
           </View>
         ) : plucks.length > 0 ? (
           <View style={[styles.dock, styles.tuneDock, dockColors]}>
-            {mixOpen && (
-              <View style={styles.mix}>
-                {hasRecording && (
-                  <Slider
-                    label="Song"
-                    value={volumes.song}
-                    onChange={(v) => changeVolumes({ ...volumes, song: v })}
-                    c={c}
-                  />
-                )}
-                <Slider
-                  label="Kalimba"
-                  value={volumes.kalimba}
-                  onChange={(v) => changeVolumes({ ...volumes, kalimba: v })}
-                  c={c}
-                />
-                <Slider
-                  label="Reverb"
-                  value={volumes.room}
-                  onChange={(v) => changeVolumes({ ...volumes, room: v })}
-                  c={c}
-                />
-              </View>
-            )}
+            <Mixer
+              open={mixOpen}
+              withSong={hasRecording}
+              c={c}
+              onChange={changeVolumes}
+            />
             <View style={styles.tuneRow}>
               <DockButton
                 hint={playing === "no" ? "Play the tune" : "Pause the tune"}
@@ -989,9 +1135,10 @@ export default function SongScreen({
                       : "Play"}
                 </DockLabel>
               </DockButton>
-              <Text style={[styles.clock, { color: c.muted }]}>
-                {clock(tuneAt.time)} / {clock(plucks[plucks.length - 1].at)}
-              </Text>
+              <Clock
+                until={plucks[plucks.length - 1].at}
+                color={c.muted}
+              />
               <DockButton
                 hint="Volumes and reverb"
                 compact
@@ -1106,6 +1253,75 @@ export default function SongScreen({
         visible={guideOpen}
         onClose={() => setGuideOpen(false)}
         c={c}
+      />
+    </View>
+  );
+}
+
+const NO_TUNE: Pluck[] = [];
+
+/** A timed line that shows which of its notes sounds. `tune` is what plays, or nothing when this line is not in it. */
+function HeardLine({
+  tune,
+  ...line
+}: Omit<ComponentProps<typeof TimedLine>, "active"> & { tune: Pluck[] }) {
+  const active = useTuneAt((at) => tune[at.index]?.note);
+  return <TimedLine {...line} active={active} />;
+}
+
+/** The same for the block being edited. */
+function HeardChips({
+  tune,
+  ...chips
+}: Omit<ComponentProps<typeof NoteChips>, "sounding"> & { tune: Pluck[] }) {
+  const sounding = useTuneAt((at) => tune[at.index]?.note);
+  return <NoteChips {...chips} sounding={sounding} />;
+}
+
+function Clock({ until, color }: { until: number; color: string }) {
+  const now = useTuneAt((at) => clock(at.time));
+  return (
+    <Text style={[styles.clock, { color }]}>
+      {now} / {clock(until)}
+    </Text>
+  );
+}
+
+/** The volumes. On its own, so that dragging a slider redraws only this and not the song. */
+function Mixer(p: {
+  open: boolean;
+  withSong: boolean;
+  c: Palette;
+  onChange: (volumes: Volumes) => void;
+}) {
+  const [volumes, setVolumes] = useState(VOLUMES);
+  const change = (next: Volumes) => {
+    setVolumes(next);
+    p.onChange(next);
+  };
+  // Kept while closed, or the sliders would start again from the middle.
+  if (!p.open) return null;
+  return (
+    <View style={styles.mix}>
+      {p.withSong && (
+        <Slider
+          label="Song"
+          value={volumes.song}
+          onChange={(song) => change({ ...volumes, song })}
+          c={p.c}
+        />
+      )}
+      <Slider
+        label="Kalimba"
+        value={volumes.kalimba}
+        onChange={(kalimba) => change({ ...volumes, kalimba })}
+        c={p.c}
+      />
+      <Slider
+        label="Reverb"
+        value={volumes.room}
+        onChange={(room) => change({ ...volumes, room })}
+        c={p.c}
       />
     </View>
   );
@@ -1428,6 +1644,17 @@ const styles = StyleSheet.create({
     gap: 10,
     borderRadius: 22,
   },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  action: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    justifyContent: "center",
+  },
+  actionText: { fontSize: 14, fontWeight: "600" },
+  creditField: { flexDirection: "row", alignItems: "center", gap: 8 },
+  creditName: { width: 52 },
   editHint: { fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
   field: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
   tuneRow: {

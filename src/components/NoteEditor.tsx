@@ -1,37 +1,59 @@
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { PITCHES, chipsOf } from "../editing";
+import { chipsOf } from "../editing";
+import { GUIDE_TINES, KALIMBA_TINES, tineHeight } from "../songs";
 import { FONTS, type Palette } from "../theme";
 import { Text } from "./Text";
-
-const plays = (type: string | undefined) => type === "note" || type === "skip";
 
 type ChipsProps = {
   text: string;
   /** The chosen chip, or -1. */
   chosen: number;
+  /** Tapped tines go in after the chosen chip, where a + shows it. */
+  inserting: boolean;
+  /** Seconds from each note to the next, when the line has timings: a longer note is wider. */
+  lengths?: number[];
+  /** Which note is sounding, counted from 0. */
+  sounding?: number;
   c: Palette;
   onChoose: (chip: number) => void;
+  onInsert: () => void;
 };
 
 /** A notes line to edit: each note, bar or other mark is a button. */
-export function NoteChips({ text, chosen, c, onChoose }: ChipsProps) {
+export function NoteChips(p: ChipsProps) {
+  const { c } = p;
+  const chips = chipsOf(p.text);
+  // Which note each chip is, counting only the notes.
+  const order = chips.map(
+    (_, i) => chips.slice(0, i).filter((x) => x.type === "note").length,
+  );
   return (
     <View style={styles.row}>
-      {chipsOf(text).map((chip, i) => {
-        const on = i === chosen;
-        const note = plays(chip.type);
-        return (
+      {chips.map((chip, i) => {
+        const on = i === p.chosen && !p.inserting;
+        const plays = chip.type === "note" || chip.type === "skip";
+        const note = order[i];
+        const heard = chip.type === "note" && note === p.sounding;
+        const length = chip.type === "note" ? p.lengths?.[note] : undefined;
+        return [
           <Pressable
             key={i}
             accessibilityRole="button"
             accessibilityLabel={chip.value}
             accessibilityState={{ selected: on }}
-            onPress={() => onChoose(i)}
+            onPress={() => p.onChoose(i)}
             style={[
               styles.chip,
+              length !== undefined && { width: length * 85, alignItems: "flex-start" },
               {
-                backgroundColor: on ? c.accent : note ? c.well : "transparent",
+                backgroundColor: on
+                  ? c.accent
+                  : heard
+                    ? c.accentSoft
+                    : plays
+                      ? c.well
+                      : "transparent",
               },
             ]}
           >
@@ -41,9 +63,11 @@ export function NoteChips({ text, chosen, c, onChoose }: ChipsProps) {
                 {
                   color: on
                     ? c.onAccent
-                    : chip.type === "skip"
+                    : heard
+                      ? c.accent
+                      : chip.type === "skip"
                       ? c.warn
-                      : note
+                      : plays
                         ? c.text
                         : c.muted,
                 },
@@ -51,6 +75,66 @@ export function NoteChips({ text, chosen, c, onChoose }: ChipsProps) {
             >
               {chip.value}
             </Text>
+          </Pressable>,
+          i === p.chosen && (
+            <Pressable
+              key="add"
+              accessibilityRole="button"
+              accessibilityLabel="Add notes here"
+              accessibilityState={{ selected: p.inserting }}
+              onPress={p.onInsert}
+              style={[
+                styles.chip,
+                styles.add,
+                {
+                  borderColor: c.accent,
+                  backgroundColor: p.inserting ? c.accent : "transparent",
+                },
+              ]}
+            >
+              <Text
+                style={[styles.chipText, { color: p.inserting ? c.onAccent : c.accent }]}
+              >
+                +
+              </Text>
+            </Pressable>
+          ),
+        ];
+      })}
+    </View>
+  );
+}
+
+type TinesProps = {
+  /** The tine to show as the chosen note. */
+  lit?: string;
+  c: Palette;
+  onPluck: (tine: string) => void;
+};
+
+/** A 17-key kalimba to tap, laid out as the real one: long tines in the middle, high notes outwards. */
+export function Tines({ lit, c, onPluck }: TinesProps) {
+  return (
+    <View style={styles.tines}>
+      {KALIMBA_TINES.map((tine, i) => {
+        const on = tine === lit;
+        return (
+          <Pressable
+            key={tine}
+            accessibilityRole="button"
+            accessibilityLabel={`Tine ${tine}`}
+            accessibilityState={{ selected: on }}
+            onPress={() => onPluck(tine)}
+            style={({ pressed }) => [
+              styles.tine,
+              {
+                height: TINE * tineHeight(i, 17),
+                // The painted tines of a real kalimba, to find your place by.
+                backgroundColor: on || pressed ? c.accent : GUIDE_TINES.has(tine) ? c.accentSoft : c.well,
+              },
+            ]}
+          >
+            <Text style={[styles.tineText, { color: on ? c.onAccent : c.text }]}>{tine}</Text>
           </Pressable>
         );
       })}
@@ -58,78 +142,8 @@ export function NoteChips({ text, chosen, c, onChoose }: ChipsProps) {
   );
 }
 
-type ToolsProps = {
-  /** The line with the chosen chip, and which chip. */
-  text: string;
-  chosen: number;
-  c: Palette;
-  onPitch: (pitch: string) => void;
-  /** Label, whether it can be used now, and what it does. */
-  actions: [string, boolean, () => void][];
-};
-
-/** Every note of the kalimba to change the chosen chip to, and what else can be done with it. */
-export function NoteTools({ text, chosen, c, onPitch, actions }: ToolsProps) {
-  const chip = chipsOf(text)[chosen];
-  const note = plays(chip?.type);
-  return (
-    <>
-      <View style={styles.row}>
-        {PITCHES.map((pitch) => {
-          const on = note && chip.value === pitch;
-          return (
-            <Pressable
-              key={pitch}
-              accessibilityRole="button"
-              accessibilityLabel={`Change to ${pitch}`}
-              accessibilityState={{ selected: on, disabled: !note }}
-              disabled={!note}
-              onPress={() => onPitch(pitch)}
-              style={[
-                styles.chip,
-                styles.pitch,
-                {
-                  backgroundColor: on ? c.accent : c.well,
-                  opacity: note ? 1 : 0.4,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.chipText, { color: on ? c.onAccent : c.text }]}
-              >
-                {pitch}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.actions}>
-        {actions.map(([label, enabled, run]) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !enabled }}
-            disabled={!enabled}
-            onPress={run}
-            style={[
-              styles.action,
-              { borderColor: c.border, opacity: enabled ? 1 : 0.4 },
-            ]}
-          >
-            <Text
-              style={[
-                styles.actionText,
-                { color: label.startsWith("Delete") ? c.warn : c.text },
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </>
-  );
-}
+// The longest tine: tall, because 17 across a phone leaves each one narrow.
+const TINE = 112;
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
@@ -141,16 +155,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Narrow enough for all 17 in two rows on a phone.
-  pitch: { minWidth: 34, paddingHorizontal: 4 },
+  add: { minWidth: 28, paddingHorizontal: 0, borderWidth: 1, borderStyle: "dashed" },
   chipText: { fontFamily: FONTS.notes, fontSize: 17, fontWeight: "700" },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  action: {
-    minHeight: 40,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    justifyContent: "center",
+  tines: { flexDirection: "row", alignItems: "flex-start", gap: 2, height: TINE },
+  tine: {
+    flex: 1,
+    justifyContent: "flex-end",
+    alignItems: "center",
+    paddingBottom: 5,
+    borderBottomLeftRadius: 9,
+    borderBottomRightRadius: 9,
   },
-  actionText: { fontSize: 14, fontWeight: "600" },
+  tineText: { fontFamily: FONTS.notes, fontSize: 12, fontWeight: "700" },
 });

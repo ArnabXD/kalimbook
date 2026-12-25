@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { PITCHES, addLine, addNote, lyricRow, chipsOf, ownId, ownLibrary, putNote, removeChip, skippedIn, splitLine, withLyric, withoutBlock } from '../editing';
+import { addLine, addNote, creditOf, lyricRow, nudge, withCredit, chipsOf, ownId, ownLibrary, putNote, removeChip, skippedIn, splitLine, withLyric, withoutBlock } from '../editing';
 import { songs } from './fixture';
 
 const [twinkle, ode] = songs;
@@ -25,6 +25,14 @@ test('a new note sounds halfway to the next one, also across lines', () => {
   assert.deepEqual(addNote(timed, 0, 0), [{ text: '1 1 2 3', notes: true, times: [1, 1.5, 2, 3] }]);
   assert.deepEqual(addNote(timed, 0, 2), [{ text: '1 2 3 3', notes: true, times: [1, 2, 3, 4] }]);
   assert.deepEqual(addNote(timed, 2, 1), [{ text: '4 5 5', notes: true, times: [5, 6, 6.5] }]);
+});
+
+test('a tapped tine goes in after the chosen note, and a note moves in time between its neighbours', () => {
+  assert.deepEqual(addNote(timed, 0, 0, '5°'), [{ text: '1 5° 2 3', notes: true, times: [1, 1.5, 2, 3] }]);
+  assert.deepEqual(nudge(timed, 0, 1, 0.05)[0].times, [1, 2.05, 3]);
+  assert.deepEqual(nudge(timed, 0, 1, -5)[0].times, [1, 1, 3]);
+  assert.deepEqual(nudge(timed, 0, 2, 9)[0].times, [1, 2, 5]); // the next line starts at 5
+  assert.deepEqual(nudge(timed, 1, 1, 1), [timed[1]]); // no times
 });
 
 test('a removed note takes its time along, and an emptied line goes', () => {
@@ -54,7 +62,6 @@ test('edited lines still make a library, and × are counted', () => {
   assert.deepEqual(withoutBlock(sung, 1), [timed[2]]);
   assert.equal(skippedIn(timed), 1);
   assert.equal(skippedIn(lines), 0);
-  assert.ok(PITCHES.length === 17 && PITCHES[0] === '1');
 });
 
 test('saving replaces the song with that id, or adds it', () => {
@@ -69,4 +76,17 @@ test('a copy does not take an id that My songs already has', () => {
   assert.equal(ownId('file:A#1', sources, 'file:My songs', taken), '1-3');
   assert.equal(ownId('file:A#x#y', sources, 'file:My songs', taken), 'x#y');
   assert.equal(ownId('file:My songs#1', sources, 'file:My songs', taken), '1');
+});
+
+test('credits are set, changed and taken out above the first block', () => {
+  const song = [{ text: 'la' }, { text: '1 2 3', notes: true as const }];
+  const sung = withCredit(song, 'Singer', 'Lata ');
+  assert.deepEqual(sung, [{ text: 'Singer:' }, { text: 'Lata ' }, ...song]);
+  assert.equal(creditOf(sung, 'Singer'), 'Lata ');
+  assert.equal(creditOf(sung, 'Movie'), '');
+  const film = withCredit([{ text: 'Film' }, { text: 'Old' }, ...sung], 'Movie', 'New');
+  assert.deepEqual(film.slice(0, 2), [{ text: 'Movie:' }, { text: 'New' }]);
+  assert.deepEqual(withCredit(sung, 'Singer', ''), song);
+  // The words of the first block are still its words, not a credit.
+  assert.equal(lyricRow(sung, 3), 2);
 });

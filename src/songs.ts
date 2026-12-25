@@ -120,8 +120,7 @@ export function parseTuning(tuning: string[]): TuningChange[] {
   });
 }
 
-/** Every tine, from the lowest to the highest. */
-export const PITCH_ORDER = [
+const PITCH_ORDER = [
   ...LOW_TINES,
   "1",
   "2",
@@ -532,6 +531,16 @@ export function phraseCountOf(s: Song): number {
   return count;
 }
 
+/** How many semitones each retuned tine is moved. */
+const retunedBy = (tuning: string[]) =>
+  new Map(parseTuning(tuning).map((t) => [t.label, t.direction === "sharp" ? 1 : -1]));
+const hzOf = (label: string, retuned: Map<string, number>, shift: number) =>
+  261.63 * 2 ** ((semitone(label) + (retuned.get(label) ?? 0) - shift) / 12);
+
+/** The pitch of a tine in a song with this tuning, `shift` semitones down. */
+export const tineHz = (label: string, tuning: string[], shift = 0) =>
+  hzOf(label, retunedBy(tuning), shift);
+
 /** One note to sound: when, until the next one, at what pitch, and where it is on the page. */
 export type Pluck = {
   at: number;
@@ -553,9 +562,7 @@ export function plucksOf(
   cut: boolean,
   shift = 0,
 ): Pluck[] {
-  const retuned = new Map(
-    parseTuning(tuning).map((t) => [t.label, t.direction === "sharp" ? 1 : -1]),
-  );
+  const retuned = retunedBy(tuning);
   const plucks: Pluck[] = [];
   let at = 0;
   let last = 0;
@@ -568,11 +575,10 @@ export function plucksOf(
       if (!cut) at = time;
       else if (plucks.length) at += Math.min(2, Math.max(0, time - last));
       last = time;
-      const fromC4 = semitone(value) + (retuned.get(value) ?? 0) - shift;
       plucks.push({
         at,
         length: 1,
-        hz: 261.63 * 2 ** (fromC4 / 12),
+        hz: hzOf(value, retuned, shift),
         block,
         note,
       });
