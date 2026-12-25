@@ -32,9 +32,16 @@ const NATIVE: Record<string, string> = {
   miniaudio: "mackron/miniaudio/master/LICENSE",
   Oboe: "google/oboe/main/LICENSE",
   Ogg: "xiph/ogg/master/COPYING",
+  "ONNX Runtime": "microsoft/onnxruntime/v1.24.3/LICENSE",
+  // These two packages come without a copy of the license.
+  "onnxruntime-common": "microsoft/onnxruntime/v1.24.3/LICENSE",
+  "onnxruntime-react-native": "microsoft/onnxruntime/v1.24.3/LICENSE",
   "OkHttp and Okio": "square/okhttp/master/LICENSE.txt",
   Opus: "xiph/opus/main/COPYING",
   opusfile: "xiph/opusfile/master/COPYING",
+  // The pitch model the app downloads: weights from RVC, architecture from the paper's code.
+  "RMVPE model (architecture)": "Dream-High/RMVPE/main/LICENSE",
+  "RMVPE model weights (RVC Project)": "RVC-Project/Retrieval-based-Voice-Conversion-WebUI/main/LICENSE",
   "react-native-audio-api": "software-mansion/react-native-audio-api/main/LICENSE",
   SoLoader: "facebook/SoLoader/main/LICENSE",
   "sqlite-vec": "asg017/sqlite-vec/main/LICENSE-MIT",

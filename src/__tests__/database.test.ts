@@ -42,6 +42,14 @@ test('the starter tunes are a valid library with nothing hidden', () => {
 const A = 'https://a.example/songs.json';
 const B = 'https://b.example/songs.json';
 
+test('note times are stored and given back', () => {
+  const db = open();
+  const timed = { ...songs[2], lines: [{ text: '1 2', notes: true as const, times: [0.5, 1] }] };
+  saveSource(db, A, { name: 'A', songs: [timed] });
+  assert.deepEqual(readSong(db, `${A}#${timed.id}`)!.lines, timed.lines);
+  assert.deepEqual(readLibrary(db, A).songs[0].lines, timed.lines);
+});
+
 test('songs come back unchanged, by title, with the library in their id', () => {
   const db = open();
   assert.deepEqual([readSources(db), readSummaries(db)], [[], []]);

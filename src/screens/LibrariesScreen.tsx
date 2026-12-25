@@ -1,4 +1,7 @@
-import type { StaticScreenProps } from "@react-navigation/native";
+import {
+  type StaticScreenProps,
+  useNavigation,
+} from "@react-navigation/native";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -23,10 +26,12 @@ import {
   removeLibrary,
   useLibraryState,
 } from "../storage";
+import { transcribeSong } from "../transcribe";
 import { FONTS, usePalette } from "../theme";
 
 const ADDING = "adding";
 const IMPORTING = "importing";
+const LISTENING = "listening";
 
 /** Page to add, update, share and remove song libraries. A share link opens it with `url`. */
 export default function LibrariesScreen({
@@ -34,9 +39,10 @@ export default function LibrariesScreen({
 }: StaticScreenProps<{ url?: string } | undefined>) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const { sources } = useLibraryState();
   const [address, setAddress] = useState(params?.url ?? "");
-  /** What is running: ADDING, IMPORTING, or the address of the library being changed. */
+  /** What is running: ADDING, IMPORTING, LISTENING, or the address of the library being changed. */
   const [busy, setBusy] = useState<string | null>(null);
   /** What to say under the thing that was just changed. */
   const [notice, setNotice] = useState<{
@@ -79,6 +85,20 @@ export default function LibrariesScreen({
       setAddress("");
     });
 
+  const makeTab = () =>
+    run(LISTENING, async () => {
+      const id = await transcribeSong((step, done) => {
+        const label = step === "download" ? "Downloading" : "Listening";
+        setNotice({
+          at: LISTENING,
+          text: `${label}… ${Math.round(done * 100)}%`,
+        });
+      });
+      setNotice(null);
+      // Not if the user has gone elsewhere meanwhile: the tab is in My songs.
+      if (id && navigation.isFocused()) navigation.navigate("Song", { id });
+    });
+
   const noticeAt = (at: string) =>
     notice?.at === at && (
       <Text
@@ -90,7 +110,12 @@ export default function LibrariesScreen({
       </Text>
     );
 
-  const action = (label: string, name: string, onPress: () => void, shown = label) => (
+  const action = (
+    label: string,
+    name: string,
+    onPress: () => void,
+    shown = label,
+  ) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label} ${name}`}
@@ -152,7 +177,10 @@ export default function LibrariesScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add library"
-            accessibilityState={{ disabled: busy !== null, busy: busy === ADDING }}
+            accessibilityState={{
+              disabled: busy !== null,
+              busy: busy === ADDING,
+            }}
             disabled={busy !== null}
             onPress={add}
             style={[styles.addBtn, { backgroundColor: c.accent }]}
@@ -169,8 +197,28 @@ export default function LibrariesScreen({
           Or import a library file from this phone. It replaces an imported
           library with the same name.
         </Text>
-        {action("Import", "from file", () => run(IMPORTING, importLibrary), "Import from file")}
+        {action(
+          "Import",
+          "from file",
+          () => run(IMPORTING, importLibrary),
+          "Import from file",
+        )}
         {noticeAt(IMPORTING)}
+      </View>
+
+      <View style={styles.section}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.sectionTitle, { color: c.text }]}
+        >
+          Make a tab from a song
+        </Text>
+        <Text style={[styles.hint, { color: c.muted }]}>
+          Pick a recording of a song with a singer to get a draft tab, then
+          check it by ear. The first time, this downloads about 100 MB.
+        </Text>
+        {action("Choose", "a song", makeTab, "Choose a song")}
+        {noticeAt(LISTENING)}
       </View>
 
       {sources.length > 0 && (
@@ -212,7 +260,9 @@ export default function LibrariesScreen({
                     setNotice({ at: url, text: `Saved ${file}` });
                     // accessibilityLiveRegion is Android only.
                     if (Platform.OS === "ios") {
-                      AccessibilityInfo.announceForAccessibility(`Saved ${file}`);
+                      AccessibilityInfo.announceForAccessibility(
+                        `Saved ${file}`,
+                      );
                     }
                   }),
                 )}

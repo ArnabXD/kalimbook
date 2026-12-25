@@ -42,6 +42,9 @@
       "./plugins/withSearchFont",
       "./plugins/withApkSplits",
       "expo-sqlite",
+      "onnxruntime-react-native",
+      "./plugins/withOrtPod",
+      "./plugins/withOrtGradle",
       [
         "expo-splash-screen",
         {

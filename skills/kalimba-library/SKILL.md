@@ -61,6 +61,7 @@ The scripts are in the `scripts` folder next to this file. `<skill>` below is th
 | `tuning` | no | Tines to retune by a half step, such as `"4: F → F♯"` or `"7°: B → B♭"`. Use at most two |
 | `lines` | yes | The song from top to bottom. At least one line has `"notes": true` |
 | `octavesUnsure` | no | `true` if the source left out octave marks |
+| `times` | no | On a notes line: each note's start in seconds. See Lines |
 | `skipped` | no | How many notes are written as `×` because no tine plays them. The app hides songs above 0 |
 
 Lines:
@@ -69,6 +70,7 @@ Lines:
 - A line in capitals that ends in a colon, such as `CHORUS:`, is a heading.
 - A lyric goes right above the notes it is sung to.
 - `"suspect": true` on a notes line asks the player to check its octave by ear.
+- `"times"` on a notes line is optional: when each note starts, in seconds from the start of the recording, one number per note and never going down, such as `[0.5, 0.92, 1.4]`. The app writes it when it makes a tab from a recording; do not make it up.
 
 ## Notes
 

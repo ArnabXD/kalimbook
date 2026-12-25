@@ -1,6 +1,7 @@
 // The library file format. The app uses this file too, and the skill is installed on its own, so it imports nothing.
 
-export type Line = { text: string; notes?: true; suspect?: true };
+/** `times`: when each note starts, in seconds. */
+export type Line = { text: string; notes?: true; suspect?: true; times?: number[] };
 /** `octavesUnsure`: the source left out octave marks, so notes may be an octave off. */
 export type Tab = { tuning: string[]; skipped: number; octavesUnsure?: true; lines: Line[] };
 export type Song = Tab & { id: string; title: string; url?: string };
@@ -9,6 +10,12 @@ export type LibraryFile = { name: string; songs: Song[] };
 const TUNING = /^[1-7]°{0,2}: [A-G] → [A-G][♯♭]$/;
 // The highest tine of a 17-key kalimba is 3°°. A dot below is a low key only 21-key kalimbas have.
 const OFF_THE_KEYS = /[4-7]°°|°°°|\u0323/;
+
+// What the app's tokenizer reads as a repeat, whose digits are not notes.
+const REPEATS = /\(\s*[x×]\s*\d+\s*\)|(?<![^\s|।)}\]])x\s*\d+(?![°\d])|(?<=[})])×\s*\d+(?![°\d])/gi;
+const noteCount = (text: string) => text.replace(REPEATS, " ").match(/[1-7]/g)?.length ?? 0;
+const isTimes = (x: unknown, count: number): x is number[] =>
+  Array.isArray(x) && x.length === count && x.every((t, i) => Number.isFinite(t) && t >= (i ? x[i - 1] : 0));
 
 const isText = (x: unknown): x is string => typeof x === "string" && x.trim() !== "";
 
@@ -53,7 +60,15 @@ export function parseLibrary(json: string): LibraryFile {
       if (!/[1-7×]/.test(l.text)) fail(`line ${n + 1} has no notes 1 to 7.`);
       const off = l.text.match(OFF_THE_KEYS);
       if (off) fail(`line ${n + 1}: ${off[0]} is not on a 17-key kalimba.`);
-      return { text: l.text, notes: true, ...(l.suspect === true && { suspect: true }) };
+      if (l.times !== undefined && !isTimes(l.times, noteCount(l.text))) {
+        fail(`line ${n + 1}: "times" needs one start time in seconds for each note, in order.`);
+      }
+      return {
+        text: l.text,
+        notes: true,
+        ...(l.suspect === true && { suspect: true }),
+        ...(l.times !== undefined && { times: l.times }),
+      };
     });
     return {
       id,

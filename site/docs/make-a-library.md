@@ -1,7 +1,7 @@
 ---
 title: Make a library
 description: Make your own Kalimbook song library, with an AI agent or by hand.
-order: 5
+order: 7
 ---
 
 This page is for people who are comfortable with a computer's command line. If that isn't you, ask in the [Telegram group](https://telegram.dog/xdbotschat).

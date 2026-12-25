@@ -1,5 +1,5 @@
 import { openDatabaseSync } from "expo-sqlite";
-import { Directory, File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import Storage from "expo-sqlite/kv-store";
 import { startTransition, useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
@@ -16,6 +16,7 @@ import {
   readSummaries,
   saveSource,
 } from "./database";
+import { OWN_NAME, ownId, ownLibrary } from "./editing";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
 import { SITE, fileUrl } from "./links";
 import type { KeyCount, SongSummary } from "./songs";
@@ -69,7 +70,9 @@ function moveOldStarter(db: ReturnType<typeof openDatabaseSync>): void {
   if (!readSources(db).some((s) => s.url === OLD_STARTER_URL)) return;
   const oldPrefix = appId(OLD_STARTER_URL, "");
   const move = (id: string) =>
-    id.startsWith(oldPrefix) ? appId(STARTER_URL, id.slice(oldPrefix.length)) : id;
+    id.startsWith(oldPrefix)
+      ? appId(STARTER_URL, id.slice(oldPrefix.length))
+      : id;
   setFavorites(getFavorites().map(move));
   const last = getLastSongId();
   if (last !== null) writeSync(KEYS.lastSongId, move(last));
@@ -177,7 +180,10 @@ type Library = {
 let library: Library | null = null;
 const getLibrary = (): Library => {
   if (!library) {
-    let libraries: ReturnType<typeof readLibraries> = { sources: [], songs: [] };
+    let libraries: ReturnType<typeof readLibraries> = {
+      sources: [],
+      songs: [],
+    };
     try {
       libraries = readLibraries();
     } catch (e) {
@@ -211,9 +217,12 @@ export async function addLibrary(address: string): Promise<void> {
   try {
     res = await fetch(url, { cache: "no-store" });
   } catch {
-    throw new Error("Could not reach this address. Check it and your connection.");
+    throw new Error(
+      "Could not reach this address. Check it and your connection.",
+    );
   }
-  if (!res.ok) throw new Error(`This address answered with error ${res.status}.`);
+  if (!res.ok)
+    throw new Error(`This address answered with error ${res.status}.`);
   keepLibrary(url, parseLibrary(await res.text()));
 }
 
@@ -230,6 +239,45 @@ export async function importLibrary(): Promise<void> {
   keepLibrary(FILE_SOURCE + file.name, file);
 }
 
+const OWN_SOURCE = FILE_SOURCE + OWN_NAME;
+export const isOwnSong = (id: string) => id.startsWith(appId(OWN_SOURCE, ""));
+
+const recordings = () => new Directory(Paths.document, "recordings");
+
+/** The recording a tab was made from, if this phone made it. Kept to play along with. */
+export const recordingOf = (id: string) =>
+  new File(recordings(), id.slice(id.lastIndexOf("#") + 1));
+
+const shiftKey = (id: string) => `shift:${recordingOf(id).name}`;
+
+/** `shift`: how many semitones the tab is above the singing, to play the notes in the singer's key. */
+export function keepRecording(id: string, bytes: ArrayBuffer, shift: number): void {
+  recordings().create({ idempotent: true });
+  recordingOf(id).write(new Uint8Array(bytes));
+  writeSync(shiftKey(id), String(shift));
+}
+
+export const recordingShift = (id: string) => Number(readSync(shiftKey(id)) ?? 0);
+
+/** Puts a song into My songs, replacing one with its id. Returns its app id. */
+export function saveOwnSong(song: Song): string {
+  const db = getDb();
+  const exists = readSources(db).some((s) => s.url === OWN_SOURCE);
+  const songs = exists ? readLibrary(db, OWN_SOURCE).songs : [];
+  keepLibrary(OWN_SOURCE, ownLibrary(songs, song));
+  return appId(OWN_SOURCE, song.id);
+}
+
+/** Saves an edited song, which still has the app's id of the one it came from. */
+export function saveOwnCopy(song: Song): string {
+  const sources = readSources(getDb()).map((s) => s.url);
+  const taken = (id: string) => getSong(appId(OWN_SOURCE, id)) !== null;
+  return saveOwnSong({
+    ...song,
+    id: ownId(song.id, sources, OWN_SOURCE, taken),
+  });
+}
+
 /** Writes a library into a folder the user picks. Returns the file's name, or null if they cancel. */
 export async function exportLibrary(url: string): Promise<string | null> {
   let folder: Directory;
@@ -244,7 +292,8 @@ export async function exportLibrary(url: string): Promise<string | null> {
   let name = `${base}.json`;
   // Android numbers a taken name itself; iOS throws instead.
   if (Platform.OS === "ios") {
-    for (let n = 1; new File(folder, name).exists; n++) name = `${base} (${n}).json`;
+    for (let n = 1; new File(folder, name).exists; n++)
+      name = `${base} (${n}).json`;
   }
   const file = folder.createFile(name, "application/json");
   await file.write(JSON.stringify(library));
@@ -269,6 +318,7 @@ function keepLibrary(url: string, file: LibraryFile): void {
 /** Saved songs stay saved, and show again if the library is added back. */
 export async function removeLibrary(url: string): Promise<void> {
   deleteSource(getDb(), url);
+  if (url === OWN_SOURCE && recordings().exists) recordings().delete();
   updateLibrary(readLibraries());
 }
 
@@ -293,7 +343,8 @@ export function recordLastSong(id: string): void {
 }
 
 export function useLibraryState() {
-  const [{ favorites, lastSongId, keyCount, sources, songs }, setLibrary] = useState(getLibrary);
+  const [{ favorites, lastSongId, keyCount, sources, songs }, setLibrary] =
+    useState(getLibrary);
 
   useEffect(() => {
     const sync = () => setLibrary(getLibrary());
@@ -310,5 +361,13 @@ export function useLibraryState() {
     [favorites],
   );
 
-  return { favorites, lastSongId, keyCount, sources, songs, toggleFavorite, isFavorite };
+  return {
+    favorites,
+    lastSongId,
+    keyCount,
+    sources,
+    songs,
+    toggleFavorite,
+    isFavorite,
+  };
 }

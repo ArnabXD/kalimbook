@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { fromLetters, fromPiano, fromWestern, isNotes, problem, toTab } from '../convert';
+import { fromLetters, fromPiano, fromWestern, isNotes, problem, toTab } from '../tab';
 
 const notes = (...lines: string[]) => toTab(lines)!.lines.map((l) => l.text);
 

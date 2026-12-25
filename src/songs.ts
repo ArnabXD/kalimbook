@@ -120,7 +120,8 @@ export function parseTuning(tuning: string[]): TuningChange[] {
   });
 }
 
-const PITCH_ORDER = [
+/** Every tine, from the lowest to the highest. */
+export const PITCH_ORDER = [
   ...LOW_TINES,
   "1",
   "2",
@@ -194,13 +195,17 @@ export function lowerOf(
       octave: drop === 12,
       song: {
         ...song,
-        tuning: song.tuning.map((t) => t.replace(/^[^:]+/, (k) => lowered.get(k) ?? k)),
+        tuning: song.tuning.map((t) =>
+          t.replace(/^[^:]+/, (k) => lowered.get(k) ?? k),
+        ),
         lines: song.lines.map((line) =>
           line.notes
             ? {
                 ...line,
                 text: tokenizeNoteLine(line.text)
-                  .map((t) => (t.type === "note" ? lowered.get(t.value) : t.value))
+                  .map((t) =>
+                    t.type === "note" ? lowered.get(t.value) : t.value,
+                  )
                   .join(""),
               }
             : line,
@@ -240,7 +245,8 @@ export function searchSongs(
   const elsewhere: SongSummary[] = [];
   songs.forEach((s) => {
     const title = s.title.toLowerCase();
-    if (words.length > 0 && words.every((w) => title.includes(w))) inTitle.push(s);
+    if (words.length > 0 && words.every((w) => title.includes(w)))
+      inTitle.push(s);
     else if (found.has(s.id)) elsewhere.push(s);
   });
   return [...inTitle, ...elsewhere];
@@ -255,16 +261,23 @@ const HEADING = /^[A-Z][A-Z0-9 ]*:$/;
 export const isHeading = (t: string) =>
   HEADING.test(t.trim().replace(/\s+:$/, ":"));
 
-const BOILERPLATE_INTRO =
-  /^sargam\s+(for|of|notations?\s+for)\b/i;
+const BOILERPLATE_INTRO = /^sargam\s+(for|of|notations?\s+for)\b/i;
 
 export type SongBlock =
   | { type: "heading"; text: string }
-  | { type: "phrase"; lyric?: string; notes: string; suspect?: boolean }
+  // `line`: where the notes are in the song's lines.
+  | {
+      type: "phrase";
+      line: number;
+      lyric?: string;
+      notes: string;
+      suspect?: boolean;
+      times?: number[];
+    }
   | { type: "text"; text: string };
 
 /** Splits the header ("Singer:", "Lata", ...) from the playable body. */
-export function parseSong(s: Song): {
+export function parseSong(s: Pick<Song, "lines">): {
   credits: [string, string][];
   body: Line[];
 } {
@@ -301,9 +314,11 @@ export function parseSongBlocks(s: Song): {
     if (line.notes) {
       blocks.push({
         type: "phrase",
+        line: s.lines.length - body.length + i,
         lyric: pendingLyric,
         notes: line.text,
         suspect: line.suspect,
+        times: line.times,
       });
       pendingLyric = undefined;
       continue;
@@ -330,7 +345,11 @@ export function parseSongBlocks(s: Song): {
     const next = body[i + 1];
     if (next?.notes) {
       pendingLyric = trimmed;
-    } else if (i === 0 && BOILERPLATE_INTRO.test(trimmed) && credits.length > 0) {
+    } else if (
+      i === 0 &&
+      BOILERPLATE_INTRO.test(trimmed) &&
+      credits.length > 0
+    ) {
       continue;
     } else {
       blocks.push({ type: "text", text: trimmed });
@@ -377,7 +396,8 @@ export function subtitleOf(s: Song): string {
   return "";
 }
 
-export type NoteTokenType = "note" | "skip" | "repeat" | "bar" | "hold" | "other";
+export type NoteTokenType =
+  "note" | "skip" | "repeat" | "bar" | "hold" | "other";
 export type NoteToken = { type: NoteTokenType; value: string };
 
 /**
@@ -493,7 +513,9 @@ export function noteRuns(line: string): NoteToken[] {
         ? prev?.type === "note"
         : type === "other" &&
           !value.trim() &&
-          (prev?.type === "note" || prev?.type === "bar" || prev?.type === "hold");
+          (prev?.type === "note" ||
+            prev?.type === "bar" ||
+            prev?.type === "hold");
     if (joins) prev.value += value;
     else runs.push({ type, value });
   }
@@ -508,4 +530,57 @@ export function phraseCountOf(s: Song): number {
   const count = s.lines.reduce((acc, l) => acc + (l.notes ? 1 : 0), 0);
   noteCountCache.set(s, count);
   return count;
+}
+
+/** One note to sound: when, until the next one, at what pitch, and where it is on the page. */
+export type Pluck = {
+  at: number;
+  length: number;
+  hz: number;
+  block: number;
+  note: number;
+};
+
+/**
+ * The notes of the lines that have timings, in order. With `cut`, a silence longer than
+ * two seconds is cut to two: without the recording there is nothing to hear in it.
+ * `shift` semitones are taken off each pitch: a tab is moved to a key that fits the kalimba,
+ * and over the recording the notes have to sound in the singer's key.
+ */
+export function plucksOf(
+  blocks: SongBlock[],
+  tuning: string[],
+  cut: boolean,
+  shift = 0,
+): Pluck[] {
+  const retuned = new Map(
+    parseTuning(tuning).map((t) => [t.label, t.direction === "sharp" ? 1 : -1]),
+  );
+  const plucks: Pluck[] = [];
+  let at = 0;
+  let last = 0;
+  blocks.forEach((b, block) => {
+    if (b.type !== "phrase" || !b.times) return;
+    const notes = tokenizeNoteLine(b.notes).filter((t) => t.type === "note");
+    if (notes.length !== b.times.length) return;
+    notes.forEach(({ value }, note) => {
+      const time = b.times![note];
+      if (!cut) at = time;
+      else if (plucks.length) at += Math.min(2, Math.max(0, time - last));
+      last = time;
+      const fromC4 = semitone(value) + (retuned.get(value) ?? 0) - shift;
+      plucks.push({
+        at,
+        length: 1,
+        hz: 261.63 * 2 ** (fromC4 / 12),
+        block,
+        note,
+      });
+    });
+  });
+  // The time to the next pluck is what a player needs: a kalimba note cannot be held.
+  plucks.forEach((p, i) => {
+    if (plucks[i + 1]) p.length = Math.min(1.5, plucks[i + 1].at - p.at);
+  });
+  return plucks;
 }

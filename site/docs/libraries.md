@@ -47,6 +47,14 @@ Libraries don't update by themselves. Tap **Update** under a library to get its 
 
 **Remove** takes its songs off your phone. Your stars are kept, and show again if you add the same address back, or import a file with the same library name.
 
+## My songs
+
+When you [edit a song](/docs/edit-songs/) or [make a tab from a recording](/docs/make-a-tab/), the app saves it in a library called **My songs**. It works like an imported library: you can export it, and **Remove** takes its songs off your phone. Importing a file named "My songs" replaces it.
+
+## From a recording
+
+No tab for a song? Kalimbook can [make one from a recording](/docs/make-a-tab/) with a singer. It is a draft, saved in **My songs**.
+
 ## Make your own
 
 See [Make a library](/docs/make-a-library/). It takes some computer skills.

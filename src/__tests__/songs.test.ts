@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { type Song, keysUsedOf, lowerOf, noteRuns, searchSongs, searchTextOf, summaryOf, tinesOf, tokenizeNoteLine } from '../songs';
+import { type Song, keysUsedOf, lowerOf, noteRuns, plucksOf, searchSongs, searchTextOf, summaryOf, tinesOf, tokenizeNoteLine } from '../songs';
 import { songs } from './fixture';
 
 const search = (list: Song[], query: string) =>
@@ -86,3 +86,19 @@ for (const keyCount of [17, 21] as const) {
     assert.ok(octaves > 0 && count > octaves); // both kinds were checked
   });
 }
+
+test('timed lines become plucks, with retuned pitches and long silences cut', () => {
+  const blocks = [
+    { type: 'text' as const, text: 'words' },
+    { type: 'phrase' as const, line: 1, notes: '1 6 | 4°', times: [10, 10.5, 30] },
+    { type: 'phrase' as const, line: 2, notes: '1 2' },
+    { type: 'phrase' as const, line: 3, notes: '1°', times: [31] },
+  ];
+  const plucks = plucksOf(blocks, ['4°: F → F♯'], true);
+  assert.deepEqual(plucks.map((p) => [p.at, p.block, p.note]), [[0, 1, 0], [0.5, 1, 1], [2.5, 1, 2], [3.5, 3, 0]]);
+  assert.deepEqual(plucks.map((p) => p.length), [0.5, 1.5, 1, 1]);
+  assert.deepEqual(plucks.map((p) => Math.round(p.hz)), [262, 440, 740, 523]);
+  // With the recording, the times stay as they are in it.
+  assert.deepEqual(plucksOf(blocks, [], false).map((p) => p.at), [10, 10.5, 30, 31]);
+  assert.equal(Math.round(plucksOf(blocks, [], false, -2)[0].hz), 294); // D, two semitones up
+});
