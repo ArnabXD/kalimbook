@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
 import { parseLibrary } from '../library';
-import { type Note, SAMPLE_RATE, clean, decodeSalience, f0Track, fold, melSpectrogram, toNotes, toPhrases, toSongTab } from '../melody';
+import { type Note, SAMPLE_RATE, type Track, clean, decodeSalience, f0Track, fold, melSpectrogram, toNotes, toPhrases, toSongTab } from '../melody';
 import { tokenizeNoteLine } from '../songs';
 
 test('the mel spectrogram matches the prototype', async () => {
@@ -23,19 +23,21 @@ test('salience becomes Hz, or nothing when unsure', () => {
   salience[360 + 100] = salience[360 + 101] = 0.6;
   salience[720 + 100] = 0.3;
   const hz = (bin: number) => 10 * 2 ** ((20 * bin + 1997.3794084376191) / 1200);
-  const [one, between, none] = decodeSalience(salience, 3);
+  const { f0: [one, between, none], sure } = decodeSalience(salience, 3);
   assert.ok(Math.abs(one - hz(100)) < 1e-6 && Math.abs(between - hz(100.5)) < 1e-6);
   assert.equal(none, 0);
+  assert.deepEqual(sure.map((x) => x.toFixed(1)), ['0.9', '0.6', '0.3']);
 });
 
 test('the model gets 30 s at a time, and the frames join up', async () => {
   const seen: number[] = [];
-  const f0 = await f0Track(new Float32Array(31 * SAMPLE_RATE), async (_, frames) => {
+  const { f0, sure } = await f0Track(new Float32Array(31 * SAMPLE_RATE), async (_, frames) => {
     seen.push(frames);
     return new Float32Array(frames * 360);
   });
   assert.deepEqual(seen, [3008, 128]);
   assert.equal(f0.length, 3000 + 101);
+  assert.equal(sure.length, f0.length);
 });
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -43,19 +45,20 @@ const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 const sing = (parts: number[][], cents = 0) =>
   parts.flatMap(([midi, length]) =>
     Array.from({ length }, (_, i) => (midi ? hz(midi + cents / 100 + 0.3 * Math.sin((2 * Math.PI * 5.5 * i) / 100)) : 0)));
+const heard = (f0: number[], sure = 0.9): Track => ({ f0, sure: f0.map((hz) => (hz ? sure : 0)) });
 const SCALE = [60, 62, 64, 65, 67, 69, 71, 72];
 const pitches = (notes: Note[]) => notes.map((n) => n.midi);
 
 test('a scale with vibrato gives its notes, in tune or not', () => {
   const parts = SCALE.map((m) => [m, 40]);
-  for (const cents of [0, 15, -15]) assert.deepEqual(pitches(toNotes(sing(parts, cents))), SCALE, `${cents} cents`);
-  assert.deepEqual(toNotes(sing(parts))[1], { start: 40, end: 80, midi: 62 });
-  assert.deepEqual(toNotes([0, 0, 0]), []);
+  for (const cents of [0, 15, -15]) assert.deepEqual(pitches(toNotes(heard(sing(parts, cents)))), SCALE, `${cents} cents`);
+  assert.deepEqual(toNotes(heard(sing(parts)))[1], { start: 40, end: 80, midi: 62 });
+  assert.deepEqual(toNotes(heard([0, 0, 0])), []);
 });
 
 test('blips join the note around them or go, and a long gap starts a line', () => {
   const f0 = sing([[60, 30], [0, 2], [60, 5], [0, 20], [67, 5], [0, 20], [62, 30], [0, 61], [64, 30], [0, 60], [65, 30]]);
-  const notes = toNotes(f0);
+  const notes = toNotes(heard(f0));
   assert.deepEqual(notes.map((n) => [n.start, n.end, n.midi]), [[0, 37, 60], [82, 112, 62], [173, 203, 64], [263, 293, 65]]);
   assert.deepEqual(toPhrases(notes, f0).map(pitches), [[60, 62], [64, 65]]);
 });
@@ -93,6 +96,31 @@ test('a tune that needs too many retuned tines does not fit', () => {
 
 test('a note starts where the slide into it starts', () => {
   // Two silent frames, a 6 frame slide from below, then the note.
-  const notes = toNotes([...sing([[0, 2], [60, 6]]), ...Array.from({ length: 40 }, () => hz(64))]);
+  const notes = toNotes(heard([...sing([[0, 2], [60, 6]]), ...Array.from({ length: 40 }, () => hz(64))]));
   assert.deepEqual(notes, [{ start: 2, end: 48, midi: 64 }]);
+});
+
+test('a dip between two syllables plays the note again, and adds no other', () => {
+  const twice = toNotes(heard(sing([[60, 40], [58, 7], [60, 40]])));
+  assert.deepEqual(twice, [{ start: 0, end: 47, midi: 60 }, { start: 47, end: 87, midi: 60 }]);
+  // A small dip counts only once the note has been held.
+  assert.equal(toNotes(heard(sing([[60, 40], [59.1, 4], [60, 40]]))).length, 2);
+  assert.equal(toNotes(heard(sing([[60, 18], [59.1, 4], [60, 20]]))).length, 1);
+  // Vibrato, and a dip too close to the start of the note.
+  assert.equal(toNotes(heard(sing([[60, 80]]))).length, 1);
+  assert.equal(toNotes(heard(sing([[60, 6], [58, 4], [60, 40]]))).length, 1);
+});
+
+test('notes too quick to play are left out', () => {
+  // Long enough to be notes, but 0.12 s apart.
+  const run = toNotes(heard(sing([[60, 40], [64, 12], [67, 12], [72, 40]])));
+  run.slice(1).forEach((n, i) => assert.ok(n.start - run[i].start >= 15));
+  assert.deepEqual([run[0].midi, run[run.length - 1].midi], [60, 72]);
+});
+
+test('a note the model is unsure of is left out', () => {
+  const sure = heard(sing([[60, 40], [0, 20]]));
+  const unsure = heard(sing([[67, 40]]), 0.5);
+  const both = { f0: [...sure.f0, ...unsure.f0], sure: [...sure.sure, ...unsure.sure] };
+  assert.deepEqual(pitches(toNotes(both)), [60]);
 });

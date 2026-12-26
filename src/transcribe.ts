@@ -5,6 +5,7 @@ import { decodeAudioData } from "react-native-audio-api";
 
 import {
   SAMPLE_RATE,
+  type Track,
   clean,
   f0Track,
   toNotes,
@@ -108,9 +109,9 @@ export async function transcribeSong(
 
     onProgress("listen", 0);
     const session = await InferenceSession.create(model.uri);
-    let f0: number[];
+    let track: Track;
     try {
-      f0 = await f0Track(
+      track = await f0Track(
         audio,
         async (mel, frames) => {
           const output = await session.run({
@@ -125,7 +126,7 @@ export async function transcribeSong(
       await session.release();
     }
 
-    const phrases = clean(toPhrases(toNotes(f0), f0));
+    const phrases = clean(toPhrases(toNotes(track), track.f0));
     if (!phrases.length)
       throw new Error("No singing was found. This needs a song with a singer.");
     const tab = toSongTab(phrases);

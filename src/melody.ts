@@ -10,8 +10,15 @@ const N_FFT = 1024;
 const N_MELS = 128;
 const BINS = 360;
 const THRESHOLD = 0.4; // confidence below this = nobody singing
-const MEDIAN_HALF = 3; // 70 ms
+// The settings below were picked against singing written down by hand (Vocadito) and timed lyrics (JamendoLyrics).
+const SURE = 0.6; // below this a note is more often an instrument than the singer
+const CHANGE = 8; // how far off, in semitones times frames, the voice must be to count as a new note
+const APART = 15; // frames between two notes: faster is hard to play
+const LOWEST = 23; // MIDI, just under the lowest pitch the model hears
+const PITCHES = 76;
 const MIN_NOTE = 9; // frames
+const DIP = 2; // frames a voice leaves its note between two syllables
+const HELD = 25; // frames until a tine has faded enough to be played again for a smaller dip
 const MERGE_GAP = 5;
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const MAX_LEAD = 20;
@@ -20,6 +27,8 @@ const SPAN = 28; // semitones from the lowest to the highest tine of 17 keys
 
 /** `start` and `end` are frames. */
 export type Note = { start: number; end: number; midi: number };
+/** For each frame, the Hz sung, 0 where nobody sings, and how sure the model is, 0 to 1. */
+export type Track = { f0: number[]; sure: number[] };
 
 const WINDOW = Float64Array.from(
   { length: N_FFT },
@@ -118,15 +127,17 @@ export async function melSpectrogram(
   return { data, frames };
 }
 
-/** The model's [frames, 360] salience -> Hz per frame, 0 where nobody sings. */
+/** The model's [frames, 360] salience -> the pitch of each frame. */
 export function decodeSalience(
   salience: Float32Array,
   frames: number,
-): number[] {
-  return Array.from({ length: frames }, (_, t) => {
+): Track {
+  const sure: number[] = [];
+  const f0 = Array.from({ length: frames }, (_, t) => {
     const row = salience.subarray(t * BINS, (t + 1) * BINS);
     let peak = 0;
     for (let i = 1; i < BINS; i++) if (row[i] > row[peak]) peak = i;
+    sure.push(row[peak]);
     if (row[peak] <= THRESHOLD) return 0;
     let sum = 0;
     let total = 0;
@@ -140,16 +151,17 @@ export function decodeSalience(
     }
     return 10 * 2 ** (sum / total / 1200);
   });
+  return { f0, sure };
 }
 
-/** Hz per 10 ms of the whole song, running the model on one 30 s chunk at a time. */
+/** The pitch per 10 ms of the whole song, running the model on one 30 s chunk at a time. */
 export async function f0Track(
   audio: Float32Array,
   runModel: (mel: Float32Array, frames: number) => Promise<Float32Array>,
   onProgress?: (done: number) => void,
   pause?: () => Promise<void>,
-): Promise<number[]> {
-  const f0: number[] = [];
+): Promise<Track> {
+  const track: Track = { f0: [], sure: [] };
   for (let a = 0; a < audio.length; a += CHUNK) {
     onProgress?.(a / audio.length);
     const part = audio.subarray(a, a + CHUNK);
@@ -158,65 +170,116 @@ export async function f0Track(
         ? Math.floor(part.length / HOP) + 1
         : CHUNK / HOP;
     const mel = await melSpectrogram(part, pause);
-    for (const hz of decodeSalience(
+    const { f0, sure } = decodeSalience(
       await runModel(mel.data, mel.frames),
       count,
-    ))
-      f0.push(hz);
+    );
+    for (const hz of f0) track.f0.push(hz);
+    for (const x of sure) track.sure.push(x);
   }
   onProgress?.(1);
-  return f0;
+  return track;
 }
 
 const sorted = (values: number[]) => [...values].sort((a, b) => a - b);
 
-export function toNotes(f0: number[]): Note[] {
+/** The steadiest tune that stays near the sung pitches: a change of note costs `CHANGE`, being off costs by how far. */
+function steady(pitches: number[], sure: number[]): number[] {
+  let cost = new Float64Array(PITCHES);
+  const from = pitches.map((pitch, t) => {
+    let best = 0;
+    for (let p = 1; p < PITCHES; p++) if (cost[p] < cost[best]) best = p;
+    const back = new Uint8Array(PITCHES);
+    const next = new Float64Array(PITCHES);
+    for (let p = 0; p < PITCHES; p++) {
+      const moves = cost[best] + CHANGE < cost[p];
+      back[p] = moves ? best : p;
+      // Two semitones off is as wrong as any more, so that a slip of an octave costs no extra.
+      next[p] =
+        (moves ? cost[best] + CHANGE : cost[p]) +
+        sure[t] * Math.min(2, Math.abs(pitch - LOWEST - p));
+    }
+    cost = next;
+    return back;
+  });
+  let p = cost.indexOf(Math.min(...cost));
+  const path = new Array<number>(pitches.length);
+  for (let t = pitches.length - 1; t >= 0; t--) {
+    path[t] = LOWEST + p;
+    p = from[t][p];
+  }
+  return path;
+}
+
+/** Adds a note, or makes the last one longer if this is the same note going on. */
+function join(notes: Note[], note: Note): void {
+  const last = notes[notes.length - 1];
+  if (last?.midi === note.midi && note.start - last.end < MERGE_GAP)
+    last.end = note.end;
+  else notes.push(note);
+}
+
+/** A note played again where the voice dips from it and comes back: a tine fades, so one long note sounds empty. */
+function syllables(note: Note, pitches: number[]): Note[] {
+  const out = [{ ...note }];
+  // Not yet on the note: the slide into it is no dip.
+  let away = -Infinity;
+  for (let t = note.start; t < note.end; t++) {
+    const last = out[out.length - 1];
+    if (Math.abs(pitches[t] - note.midi) > (t - last.start < HELD ? 1 : 0.5)) {
+      away++;
+      continue;
+    }
+    if (away >= DIP && t - last.start >= APART && note.end - t >= MIN_NOTE) {
+      last.end = t;
+      out.push({ ...note, start: t });
+    }
+    away = 0;
+  }
+  return out;
+}
+
+export function toNotes({ f0, sure }: Track): Note[] {
   const midi = f0.map((hz) => (hz > 0 ? 69 + 12 * Math.log2(hz / 440) : 0));
   const off = sorted(midi.filter((m) => m > 0).map((m) => m - Math.round(m)));
   if (!off.length) return [];
   // shortcut: a plain median wraps when a song sits ~50 cents off, use a circular mean if that shows up
   const tuning = (off[(off.length - 1) >> 1] + off[off.length >> 1]) / 2;
 
-  const notes: Note[] = [];
+  const pitches = midi.map((m) => m - tuning);
+  const sung: Note[] = [];
   for (let a = 0; a < f0.length; a++) {
     if (!f0[a]) continue;
     let b = a;
     while (b < f0.length && f0[b]) b++;
-    const semitones = midi.slice(a, b).map((m) => Math.round(m - tuning));
-    semitones.forEach((_, i) => {
-      const near = sorted(
-        semitones.slice(Math.max(0, i - MEDIAN_HALF), i + MEDIAN_HALF + 1),
-      );
-      const pitch = near[near.length >> 1];
-      const last = notes[notes.length - 1];
-      if (i && last.midi === pitch) last.end = a + i + 1;
-      else notes.push({ start: a + i, end: a + i + 1, midi: pitch });
-    });
+    steady(pitches.slice(a, b), sure.slice(a, b)).forEach((pitch, i) =>
+      join(sung, { start: a + i, end: a + i + 1, midi: pitch }),
+    );
     a = b;
   }
 
-  // A blip joins a neighbour of the same pitch, or is dropped.
-  for (let i = 0; i < notes.length;) {
-    const { start, end, midi: pitch } = notes[i];
-    const before = notes[i - 1];
-    const after = notes[i + 1];
-    if (end - start >= MIN_NOTE) {
-      i++;
-      continue;
-    }
-    if (before?.midi === pitch && start - before.end < MERGE_GAP)
-      before.end = end;
-    else if (after?.midi === pitch && after.start - end < MERGE_GAP)
-      after.start = start;
-    notes.splice(i, 1);
-  }
+  const held = sung.filter((n) => n.end - n.start >= MIN_NOTE);
   // A singer slides into a note, and the slide was dropped above as a blip: the note
   // starts where the slide did, or the kalimba plays after the voice.
-  notes.forEach((note, i) => {
-    const floor = Math.max(notes[i - 1]?.end ?? 0, note.start - MAX_LEAD);
+  held.forEach((note, i) => {
+    const floor = Math.max(held[i - 1]?.end ?? 0, note.start - MAX_LEAD);
     while (note.start > floor && f0[note.start - 1]) note.start--;
   });
-  return notes;
+
+  const notes: Note[] = [];
+  for (const note of held) {
+    if (sorted(sure.slice(note.start, note.end))[(note.end - note.start) >> 1] < SURE)
+      continue;
+    // Of two notes too close to play, the longer is the tune and the other is on the way to it.
+    const last = notes[notes.length - 1];
+    if (last && note.start - last.start < APART) {
+      if (note.end - note.start <= last.end - last.start) continue;
+      note.start = last.start;
+      notes.pop();
+    }
+    join(notes, note);
+  }
+  return notes.flatMap((note) => syllables(note, pitches));
 }
 
 /** A new line after 0.6 s without singing. */
