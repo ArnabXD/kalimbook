@@ -1,0 +1,43 @@
+# The kalimba on the landing page. Rebuild: sculta eval --strict --scene --out kalimba.glb kalimba.sculta
+# Millimeters, playing side up, tines pointing to -y. Each tine pivots where it leaves the bridge.
+units("mm")
+by = 44.0
+top = 30.0
+def brass(s) = s | mat("brass", color=(0.80, 0.56, 0.25), metallic=1, roughness=0.25) | smooth(35)
+def dark(s) = s | mat("dark_wood", color=(0.10, 0.045, 0.022), metallic=0, roughness=0.45) | smooth(35)
+
+_plan = fillet2d([(-60, -88, 26), (60, -88, 26), (67, 86, 18), (-67, 86, 18)], segs=20)
+# A hollow box: the sound hole opens the top only, onto a wider chamber with a 5 mm floor.
+_hole = revolve([(0, 5), (31, 5), (31, top - 5), (16, top - 5), (16, top - 1.2), (16.35, top - 0.35), (17.2, top + 1), (0, top + 1)], segs=96) | move(0, -52, 0)
+body = extrude2d(_plan, 0, top) | bevel(outer_rim, 5, segs=8) | cut(_hole)
+  | mat("wood", color=(0.56, 0.33, 0.19), metallic=0, roughness=0.5) | smooth(35)
+rosette = pipe(20.4, 18.4, 0.6, segs=96) | move(0, -52, top) | brass()
+
+def rail(y0, y1, h) = extrude2d(fillet2d([(y0, top - 0.5, 0), (y1, top - 0.5, 0), (y1 - 1, top + h, 1.6), (y0 + 1, top + h, 1.6)], segs=8), -58.5, 58.5, plane="yz")
+saddle = rail(by - 4.5, by + 4.5, 5.6) | dark()
+backstop = rail(by + 20, by + 29, 7) | dark()
+fret = cyl(1.5, 117, segs=32, axis=x) | move(0, by, top + 5.5) | brass()
+pressure_bar = cyl(2.6, 122, segs=48, axis=x) | move(0, by + 12, top + 9.7) | brass()
+_screw = revolve([(0, top - 1), (2, top - 1), (2, top + 11.5), (4.4, top + 11.5), (4.7, top + 11.9), (4.7, top + 13.2), (4.2, top + 14), (2.6, top + 14.6), (0, top + 14.8)], segs=64) | cut(box(11, 1.1, 2) | move(0, 0, top + 14.8))
+screw_left = _screw | rot(0, 0, 24) | move(-60, by + 12, 0) | brass()
+screw_right = _screw | rot(0, 0, -38) | move(60, by + 12, 0) | brass()
+
+# One tine per length: kalimba.js places them, mirrored. i counts from the middle, which has the longest tine.
+# s runs along a tine: 0 on the bridge, l at the tip. The last 14 mm bend down. lift() is repeated in kalimba.js to place the numbers.
+def tl(i) = 78 * (1 - i / 8 * 0.5)
+def tip(s, l) = -2.8 * (s - l + 14) * (s - l + 14) / 196 if s > l - 14 else 0
+def lift(s, l) = 0.6 + 3.5 * s / l + tip(s, l) if s > 0 else (0.6 - 0.35 * (1 - cos(2 * pi * s / 24)) if s > -24 else 0.6)
+def half(s, l) = 2.6 if s < l - 2.6 else 0.25 + 2.35 * sqrt(1 - (s - l + 2.6) * (s - l + 2.6) / 6.77)
+_edge = [(0.990, 0.442), (0.912, 0.745), (0.745, 0.912), (0.442, 0.990), (-0.442, 0.990), (-0.745, 0.912), (-0.912, 0.745), (-0.990, 0.442), (-0.990, -0.442), (-0.912, -0.745), (-0.745, -0.912), (-0.442, -0.990), (0.442, -0.990), (0.745, -0.912), (0.912, -0.745), (0.990, -0.442)]
+def slice(w, h, t) = [(w * x, h + t * y) for (x, y) in _edge]
+def stops(l) = [-30, -29.6] + [-24 + 2 * k for k in range(12)] + [(l - 24) * k / 8 for k in range(9)] + [l - 22 + 2 * k for k in range(10)] + [l - 2.6 + 2.6 * sin(pi * k / 16) for k in range(9)]
+def tine(i) = loft([(s, slice(half(s, tl(i)), lift(s, tl(i)), 0.35 if s < -29.8 else 0.55)) for s in stops(tl(i))]) | rot(90, 0, 0) | mat("steel", color=(0.86, 0.85, 0.83), metallic=1, roughness=0.2) | smooth(60) | move(0, by, top + 7) | pivot((0, by, top + 7))
+tine_0 = tine(0)
+tine_1 = tine(1)
+tine_2 = tine(2)
+tine_3 = tine(3)
+tine_4 = tine(4)
+tine_5 = tine(5)
+tine_6 = tine(6)
+tine_7 = tine(7)
+tine_8 = tine(8)

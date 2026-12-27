@@ -60,6 +60,32 @@ picture { display: contents; }
 source { display: none; }
 picture img { display: block; width: 100%; max-width: 36rem; height: auto; }
 .framed { border: 1px solid var(--border); border-radius: 1.25rem; }
+
+.stage { position: relative; aspect-ratio: 1; margin: -1rem; }
+.stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage.live img { opacity: 0; }
+.now { text-align: center; }
+.now p { margin: 0; }
+.now .n { font-size: clamp(1.6rem, 7.2vw, 4.25rem); line-height: 1.35; word-spacing: .15em; }
+.now span { transition: color .4s; }
+.now .on { color: var(--accent); transition: none; }
+.player { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.names { display: grid; }
+.names b { font-weight: 400; }
+/* Two names take turns. With reduced motion they stay, one above the other. */
+@media (prefers-reduced-motion: no-preference) {
+  .names b { grid-area: 1 / 1; animation: name 12s ease-in-out infinite backwards; }
+  .names b + b { animation-delay: 6s; }
+}
+@keyframes name {
+  0% { opacity: 0; transform: translateY(.35em); }
+  7%, 50% { opacity: 1; transform: none; }
+  57%, 100% { opacity: 0; transform: translateY(-.35em); }
+}
+.player button { display: grid; padding: .5rem; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.player button:first-of-type { margin-left: .35rem; }
+.player button:hover { color: var(--text); background: var(--well); }
+.player [hidden], .player [aria-pressed="true"] .if-off, .player [aria-pressed="false"] .if-on { display: none; }
 .lead { font-size: 1.3rem; line-height: 1.5; max-width: 32rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin: 2rem 0 1rem; }
 .actions a { padding: .5rem 0; }
@@ -164,7 +190,9 @@ pre code { padding: 0; background: none; font-size: 1em; overflow-wrap: normal; 
 
 @media (min-width: 48rem) {
   .hero, .feature, .songs { grid-template-columns: 5fr 7fr; column-gap: clamp(2.5rem, 6vw, 5rem); }
-  .hero { grid-template-columns: 1fr 1fr; }
+  .hero { row-gap: 1rem; padding-top: 0; }
+  .now { grid-column: 1 / -1; }
+  .stage { margin: -4rem -3rem -5rem -4rem; }
   .flip { grid-template-columns: 7fr 5fr; }
   .flip img { order: -1; }
   .docs { display: grid; grid-template-columns: clamp(11rem, 18vw, 13rem) minmax(0, 41.5rem); gap: clamp(2rem, 5vw, 4.5rem); }
