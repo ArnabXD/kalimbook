@@ -69,7 +69,8 @@ picture img { display: block; width: 100%; max-width: 36rem; height: auto; }
 .now .n { font-size: clamp(1.6rem, 7.2vw, 4.25rem); line-height: 1.35; word-spacing: .15em; }
 .now span { transition: color .4s; }
 .now .on { color: var(--accent); transition: none; }
-.player { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+/* Positioned to stay above the canvas and the numbers, which overlap the buttons. */
+.player { position: relative; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .names { display: grid; }
 .names b { font-weight: 400; }
 /* Two names take turns. With reduced motion they stay, one above the other. */
