@@ -48,11 +48,25 @@
       "source": "software-mansion/argent",
       "sourceType": "github"
     },
+    "react-native-best-practices": {
+      "commit": "c957b4e0874ec9b907911478a0d44508e12e6787",
+      "computedHash": "23e2193a08aa5d63240e92dd2a4028d93354a92b785f5325b5442e0a6f542571",
+      "skillPath": "skills/react-native-best-practices/SKILL.md",
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
+    },
     "rozenite": {
       "commit": "bc4b7e7fbe038dcb33c129eac0c8be8521ca8cce",
       "computedHash": "4d2c8855b95e1a7bc061ffc4b6c21b29b52cac4f87d4f537601cc8c85d379386",
       "skillPath": "packages/cli/skills/rozenite/SKILL.md",
       "source": "callstackincubator/rozenite",
+      "sourceType": "github"
+    },
+    "sculta": {
+      "commit": "6b63c235f32a2a57ebeb0b914f04cd6b4e669208",
+      "computedHash": "98f5069925e52e2e589878358fdc80f07455f40e6bbd43df9665ba8a6516f9c6",
+      "skillPath": "skills/sculta/SKILL.md",
+      "source": "wrong-nebula/sculta",
       "sourceType": "github"
     }
   },
