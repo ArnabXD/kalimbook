@@ -27,10 +27,12 @@ screw_right = _screw | rot(0, 0, -38) | move(60, by + 12, 0) | brass()
 def tl(i) = 78 * (1 - i / 8 * 0.5)
 def tip(s, l) = -2.8 * (s - l + 14) * (s - l + 14) / 196 if s > l - 14 else 0
 def lift(s, l) = 0.6 + 3.5 * s / l + tip(s, l) if s > 0 else (0.6 - 0.35 * (1 - cos(2 * pi * s / 24)) if s > -24 else 0.6)
-def half(s, l) = 2.6 if s < l - 2.6 else 0.25 + 2.35 * sqrt(1 - (s - l + 2.6) * (s - l + 2.6) / 6.77)
+# Both ends are round.
+def round_end(d) = 0.25 + 2.35 * sqrt(1 - d * d / 6.77)
+def half(s, l) = round_end(s - l + 2.6) if s > l - 2.6 else (round_end(s + 27.4) if s < -27.4 else 2.6)
 _edge = [(0.990, 0.442), (0.912, 0.745), (0.745, 0.912), (0.442, 0.990), (-0.442, 0.990), (-0.745, 0.912), (-0.912, 0.745), (-0.990, 0.442), (-0.990, -0.442), (-0.912, -0.745), (-0.745, -0.912), (-0.442, -0.990), (0.442, -0.990), (0.745, -0.912), (0.912, -0.745), (0.990, -0.442)]
 def slice(w, h, t) = [(w * x, h + t * y) for (x, y) in _edge]
-def stops(l) = [-30, -29.6] + [-24 + 2 * k for k in range(12)] + [(l - 24) * k / 8 for k in range(9)] + [l - 22 + 2 * k for k in range(10)] + [l - 2.6 + 2.6 * sin(pi * k / 16) for k in range(9)]
+def stops(l) = [-27.4 - 2.6 * cos(pi * k / 16) for k in range(9)] + [-24 + 2 * k for k in range(12)] + [(l - 24) * k / 8 for k in range(9)] + [l - 22 + 2 * k for k in range(10)] + [l - 2.6 + 2.6 * sin(pi * k / 16) for k in range(9)]
 def tine(i) = loft([(s, slice(half(s, tl(i)), lift(s, tl(i)), 0.35 if s < -29.8 else 0.55)) for s in stops(tl(i))]) | rot(90, 0, 0) | mat("steel", color=(0.86, 0.85, 0.83), metallic=1, roughness=0.2) | smooth(60) | move(0, by, top + 7) | pivot((0, by, top + 7))
 tine_0 = tine(0)
 tine_1 = tine(1)
