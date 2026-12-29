@@ -2,17 +2,18 @@
 
 /** `ticks`: for each note of the line, the time until the next one. */
 export type Line = { text: string; notes?: true; suspect?: true; ticks?: number[] };
-/** `cycle`: beats in each group of a bar or taal, [4] or [3, 3]. `start`: ticks into the cycle where the first note falls. */
-export type Timing = { bpm: number; cycle: number[]; start: number };
+/** `cycle`: beats in each group of a bar or taal, [4] or [3, 3]. `start`: ticks into the cycle where the first note falls. `bpmUnsure`: the source gives no tempo, so `bpm` is a guess. */
+export type Timing = { bpm: number; bpmUnsure?: true; cycle: number[]; start: number };
 export const TICKS_PER_BEAT = 24;
 /** `octavesUnsure`: the source left out octave marks, so notes may be an octave off. */
 export type Tab = { tuning: string[]; skipped: number; octavesUnsure?: true; lines: Line[] };
 export type Song = Tab & { id: string; title: string; url?: string; timing?: Timing };
 export type LibraryFile = { name: string; songs: Song[] };
 
-const TUNING = /^[1-7]°{0,2}: [A-G] → [A-G][♯♭]$/;
-// The highest tine of a 17-key kalimba is 3°°. A dot below is a low key only 21-key kalimbas have.
-const OFF_THE_KEYS = /[4-7]°°|°°°|\u0323/;
+const TUNING = /^[1-7](°{0,2}|\u0323): [A-G] → [A-G][♯♭]?$/;
+// The highest tine of a 17-key kalimba is 3°°. A dot below is a low tine, which only a
+// 21-key kalimba has.
+const OFF_THE_KEYS = /[4-7]°°|°°°/;
 
 // Repeats would leave it open which ticks belong to which note.
 const REPEAT = /x|[({})]\s*×/i;
@@ -56,7 +57,12 @@ export function parseLibrary(json: string): LibraryFile {
     }
     const skipped = s.skipped ?? 0;
     if (!Number.isInteger(skipped) || skipped < 0) fail('"skipped" must be a count of notes.');
-    const timing = s.timing && { bpm: s.timing.bpm, cycle: s.timing.cycle, start: s.timing.start ?? 0 };
+    const timing = s.timing && {
+      bpm: s.timing.bpm,
+      ...(s.timing.bpmUnsure === true && { bpmUnsure: true }),
+      cycle: s.timing.cycle,
+      start: s.timing.start ?? 0,
+    };
     if (timing) {
       const { bpm, cycle, start } = timing;
       if (!(typeof bpm === "number" && bpm >= 20 && bpm <= 400)) fail('"timing" needs a "bpm" from 20 to 400.');
@@ -76,6 +82,8 @@ export function parseLibrary(json: string): LibraryFile {
       if (!/[1-7×]/.test(l.text)) fail(`line ${n + 1} has no notes 1 to 7.`);
       const off = l.text.match(OFF_THE_KEYS);
       if (off) fail(`line ${n + 1}: ${off[0]} is not on a 17-key kalimba.`);
+      const low = l.text.match(/[1-3]\u0323/);
+      if (low) fail(`line ${n + 1}: ${low[0]} is not a tine. The low tines are 4\u0323 to 7\u0323.`);
       if (timing) {
         if (REPEAT.test(l.text)) fail(`line ${n + 1}: write repeats out in a song with "timing".`);
         const count = l.text.match(/[1-7×]/g)!.length;

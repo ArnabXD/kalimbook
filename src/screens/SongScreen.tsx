@@ -3,6 +3,7 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import {
+  type ReactNode,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -37,9 +38,12 @@ import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import { NoteLine } from "../components/NoteLine";
 import {
+  keysUsedOf,
   lowerOf,
   parseSongBlocks,
   parseTuning,
+  tineCount,
+  tinesOf,
   usedTines,
 } from "../songs";
 import {
@@ -51,7 +55,7 @@ import {
   setNotesOnly as persistNotesOnly,
   useLibraryState,
 } from "../storage";
-import { FONTS, NOTE_SIZES, usePalette } from "../theme";
+import { FONTS, NOTE_SIZES, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
 
 const SCROLL_SPEEDS = [
@@ -59,6 +63,15 @@ const SCROLL_SPEEDS = [
   { label: "Medium", pxPerSec: 30 },
   { label: "Fast", pxPerSec: 48 },
 ] as const;
+
+function Warning({ c, mark, children }: { c: Palette; mark?: string; children: ReactNode }) {
+  return (
+    <View style={[styles.skipBanner, { backgroundColor: c.warnSoft, borderTopColor: c.border }]}>
+      {mark && <Text style={[styles.skipMark, { color: c.warn }]}>{mark}</Text>}
+      <Text style={[styles.skipText, { color: c.warn }]}>{children}</Text>
+    </View>
+  );
+}
 
 export default function SongScreen({
   route,
@@ -210,6 +223,8 @@ export default function SongScreen({
   const noteSize = NOTE_SIZES[sizeIdx];
   const needsRetune = tuningChanges.length > 0;
   const hasSkipped = song.skipped > 0;
+  // The low tines only a 21-key kalimba has.
+  const needsWide = keysUsedOf(song).some((k) => !tinesOf(keyCount).includes(k));
   const dockBottomPad = Math.max(insets.bottom, 12);
   const leftPad = Math.max(16, insets.left);
   const rightPad = Math.max(16, insets.right);
@@ -327,7 +342,7 @@ export default function SongScreen({
                   ]}
                 >
                   {needsRetune
-                    ? `Retune ${tuningChanges.length} tine${tuningChanges.length > 1 ? "s" : ""}`
+                    ? `Retune ${tineCount(tuningChanges.length)}`
                     : "Standard C tuning"}
                 </Text>
               </View>
@@ -362,33 +377,32 @@ export default function SongScreen({
             </Text>
           </Pressable>
 
+          {needsWide && (
+            <Warning c={c}>
+              This song goes below the range of a 17-key kalimba. It needs a
+              21-key one.
+            </Warning>
+          )}
+
           {hasSkipped && (
-            <View
-              style={[
-                styles.skipBanner,
-                { backgroundColor: c.warnSoft, borderTopColor: c.border },
-              ]}
-            >
-              <Text style={[styles.skipMark, { color: c.warn }]}>×</Text>
-              <Text style={[styles.skipText, { color: c.warn }]}>
-                {song.skipped} unplayable note{song.skipped > 1 ? "s" : ""} out
-                of 17-key range. Skip or hum where marked.
-              </Text>
-            </View>
+            <Warning c={c} mark="×">
+              No tine for {song.skipped} note{song.skipped > 1 ? "s" : ""}. Skip
+              or hum where marked.
+            </Warning>
+          )}
+
+          {song.timing?.bpmUnsure && (
+            <Warning c={c}>
+              The tempo is a guess. The source gives none, so change the speed
+              in Play along if it feels wrong.
+            </Warning>
           )}
 
           {song.octavesUnsure && (
-            <View
-              style={[
-                styles.skipBanner,
-                { backgroundColor: c.warnSoft, borderTopColor: c.border },
-              ]}
-            >
-              <Text style={[styles.skipText, { color: c.warn }]}>
-                Check octaves by ear. The source left out octave marks, so some
-                notes may be an octave too high or low.
-              </Text>
-            </View>
+            <Warning c={c}>
+              Check octaves by ear. The source left out octave marks, so some
+              notes may be an octave too high or low.
+            </Warning>
           )}
 
           {lower && (
@@ -437,7 +451,7 @@ export default function SongScreen({
               />
               <Text style={[styles.diagramHint, { color: c.subtle }]}>
                 {needsRetune
-                  ? "Highlighted copper tines need a half-step adjustment. Brighter silver tines are used in this song."
+                  ? "Highlighted copper tines need retuning. Brighter silver tines are used in this song."
                   : "Brighter tines are used in this song; dimmed tines stay unplucked."}
               </Text>
             </View>

@@ -9,6 +9,8 @@ export type SongSummary = {
   subtitle: string;
   keys: readonly string[];
   tuning: string[];
+  /** How many notes no tine plays. */
+  skipped: number;
 };
 export const summaryOf = (s: Song): SongSummary => ({
   id: s.id,
@@ -16,9 +18,11 @@ export const summaryOf = (s: Song): SongSummary => ({
   subtitle: subtitleOf(s),
   keys: keysUsedOf(s),
   tuning: s.tuning,
+  skipped: s.skipped,
 });
 
 export const songCount = (n: number) => `${n} song${n === 1 ? "" : "s"}`;
+export const tineCount = (n: number) => `${n} tine${n === 1 ? "" : "s"}`;
 
 /** Standard 17-key C kalimba tines laid out physically from left to right. */
 export const KALIMBA_TINES = [
@@ -98,29 +102,22 @@ export type TuningChange = {
   from: string;
   to: string;
   direction: "sharp" | "flat";
+  /** How many half steps the tine moves. */
+  semitones: number;
 };
 
-export function parseTuning(tuning: string[]): TuningChange[] {
-  return tuning.map((raw) => {
-    const m = raw.match(/^([^:]+):\s*([A-G])\s*→\s*([A-G][♯♭#b]?)$/);
-    if (!m) {
-      return {
-        raw,
-        label: raw,
-        from: "",
-        to: raw,
-        direction: raw.includes("♭") ? "flat" : "sharp",
-      };
-    }
-    return {
-      raw,
-      label: m[1].trim(),
-      from: m[2],
-      to: m[3],
-      direction: m[3].includes("♭") || m[3].includes("b") ? "flat" : "sharp",
-    };
+/** The half steps of a note name such as "F♯", above C. */
+const halfSteps = (name: string) =>
+  "C D EF G A B".indexOf(name[0]) + (name[1] === "♯" ? 1 : name[1] === "♭" ? -1 : 0);
+
+/** `parseLibrary` has checked the form: "4: F → F♯". */
+export const parseTuning = (tuning: string[]): TuningChange[] =>
+  tuning.map((raw) => {
+    const [label, from, to] = raw.split(/: | → /);
+    // The names have no octave, so the smallest move is the one the player makes.
+    const semitones = ((halfSteps(to) - halfSteps(from) + 18) % 12) - 6;
+    return { raw, label, from, to, direction: semitones < 0 ? "flat" : "sharp", semitones };
   });
-}
 
 const PITCH_ORDER = [
   ...LOW_TINES,
@@ -172,7 +169,7 @@ export function keysUsedOf(song: Song): readonly string[] {
 
 /** Half steps above middle C. */
 export const semitone = (key: string) =>
-  [0, 2, 4, 5, 7, 9, 11][Number(key[0]) - 1] +
+  halfSteps(tineLetter(key)) +
   12 * (LOW_TINES.includes(key) ? -1 : key.length - 1);
 
 /** The song moved down as far as the tines allow without extra retuning, or null if it can't move. */
@@ -214,7 +211,6 @@ export function lowerOf(
   return null;
 }
 
-// Songs that skip notes never get here; see `readSummaries` in database.ts.
 export const FILTERS = {
   all: (_s: SongSummary) => true,
   ready: (s: SongSummary) => s.tuning.length === 0,
@@ -504,28 +500,45 @@ export function noteRuns(line: string): NoteToken[] {
   return runs;
 }
 
-type TimedNote = { at: number; ticks: number; tine: string; lyric?: string };
+type TimedNote = { at: number; ticks: number; tine: string };
+type TimedLine = { at: number; end: number; lyric?: string };
 
-/** When each note of a timed song is played, in ticks from the start of its first cycle. Null without timing or notes to play. */
+/**
+ * When each note and each line of a timed song is played, in ticks from the start of its first
+ * cycle. `skips` are the notes no tine plays. Null without timing or notes to play.
+ */
 export function timelineOf(song: Song) {
   const { timing } = song;
   if (!timing) return null;
   const notes: TimedNote[] = [];
+  const skips: number[] = [];
+  const lines: TimedLine[] = [];
   let at = timing.start;
   for (const block of parseSongBlocks(song).blocks) {
     if (block.type !== "phrase") continue;
+    const start = at;
     tokenizeNoteLine(block.notes)
       .filter((t) => t.type === "note" || t.type === "skip")
       .forEach((t, i) => {
         const ticks = block.ticks![i];
-        if (t.type === "note") notes.push({ at, ticks, tine: t.value, lyric: block.lyric });
+        if (t.type === "note") notes.push({ at, ticks, tine: t.value });
+        else skips.push(at);
         at += ticks;
       });
+    lines.push({ at: start, end: at, lyric: block.lyric });
   }
   if (notes.length === 0) return null;
   const cycleTicks = TICKS_PER_BEAT * timing.cycle.reduce((a, b) => a + b, 0);
-  return { timing, notes, cycleTicks, end: at };
+  return { timing, notes, skips, lines, cycleTicks, end: at };
 }
+
+/** The line that is played at a tick. The first one during the count-in. */
+export const lineAt = (lines: TimedLine[], at: number) =>
+  Math.max(0, lines.findLastIndex((l) => l.at <= at));
+
+/** Where to start counting in to a line: a whole cycle before the song, less inside it. */
+export const countInOf = (lines: TimedLine[], line: number, cycleTicks: number) =>
+  lines[line].at - (line === 0 ? cycleTicks : Math.min(cycleTicks, 4 * TICKS_PER_BEAT));
 
 /** Counts how many playable note lines appear in a song. */
 const noteCountCache = new WeakMap<Song, number>();

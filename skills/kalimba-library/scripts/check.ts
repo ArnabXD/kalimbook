@@ -5,7 +5,7 @@ import { parseLibrary } from './library';
 
 try {
   const { name, songs } = parseLibrary(readFileSync(process.argv[2] ?? 'songs.json', 'utf8'));
-  console.log(`OK: "${name}", ${songs.length} songs, ${songs.filter((s) => s.skipped).length} hidden for unplayable notes`);
+  console.log(`OK: "${name}", ${songs.length} songs, ${songs.filter((s) => s.skipped).length} with unplayable notes`);
 } catch (e) {
   console.error((e as Error).message);
   process.exit(1);

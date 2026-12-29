@@ -7,6 +7,7 @@ export function DockButton({
   hint,
   compact = false,
   disabled = false,
+  selected,
   background,
   onPress,
   children,
@@ -14,6 +15,8 @@ export function DockButton({
   hint: string;
   compact?: boolean;
   disabled?: boolean;
+  /** For a button that turns something on and off. */
+  selected?: boolean;
   background?: string;
   onPress: () => void;
   children: ReactNode;
@@ -22,7 +25,7 @@ export function DockButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={hint}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

@@ -52,16 +52,17 @@ test('songs come back unchanged, by title, with the library in their id', () => 
   assert.equal(readSong(db, 'gone'), null);
 });
 
-test('libraries with the same ids stay apart, and hidden songs are not counted', () => {
+test('libraries with the same ids stay apart, and songs with notes out of range are listed', () => {
   const db = open();
   saveSource(db, B, { name: 'B', songs: [songs[0], { ...songs[1], skipped: 2 }] });
   saveSource(db, A, { name: 'A', songs });
-  assert.deepEqual(readSources(db), [{ url: B, name: 'B', count: 1 }, { url: A, name: 'A', count: songs.length }]);
+  assert.deepEqual(readSources(db), [{ url: B, name: 'B', count: 2 }, { url: A, name: 'A', count: songs.length }]);
   deleteSource(db, A);
-  assert.deepEqual(readSummaries(db).map((s) => s.id), [`${B}#${songs[0].id}`]);
+  assert.deepEqual(readSummaries(db).map((s) => s.id), [`${B}#${songs[1].id}`, `${B}#${songs[0].id}`]);
+  assert.deepEqual(readSummaries(db).map((s) => s.skipped), [2, 0]);
 });
 
-test('an exported library reads back as it was saved, hidden songs too', () => {
+test('an exported library reads back as it was saved', () => {
   const db = open();
   const file = { name: 'A', songs: [songs[0], { ...songs[1], skipped: 2 }] };
   saveSource(db, A, file);

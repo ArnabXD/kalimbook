@@ -57,11 +57,11 @@ The scripts are in the `scripts` folder next to this file. `<skill>` below is th
 | `id` | yes | Text or whole number, unique in the file. Never change it: saved songs depend on it |
 | `title` | yes | Shown in the list and searched first |
 | `url` | no | Where the song came from, starting with `https://` |
-| `tuning` | no | Tines to retune by a half step, such as `"4: F → F♯"` or `"7°: B → B♭"`. Use at most two |
+| `tuning` | no | Tines to retune, such as `"4: F → F♯"` or `"7°: B → B♭"`. The note after the arrow is what the tine plays, one or two half steps away |
 | `lines` | yes | The song from top to bottom. At least one line has `"notes": true` |
 | `timing` | no | The rhythm, for **Play along**. See Timing |
 | `octavesUnsure` | no | `true` if the source left out octave marks |
-| `skipped` | no | How many notes are written as `×` because no tine plays them. The app hides songs above 0 |
+| `skipped` | no | How many notes are written as `×` because no tine plays them. The app lists the song and marks those notes |
 
 Lines:
 
@@ -82,6 +82,7 @@ A song with `timing` gets a **Play along** button. Add it only when the source s
 ```
 
 - `bpm`: beats a minute, from 20 to 400. The beat is the lower number of the time signature, so an eighth note in 6/8. In a taal it is the matra.
+- `bpmUnsure`: `true` if the source shows the rhythm but no tempo, so `bpm` is a guess. The app says so.
 - `cycle`: the beats in each group of one bar or taal. 4/4 is `[4]`, 3/4 is `[3]`, 6/8 and Dadra are `[3, 3]`, Jhaptal is `[2, 3, 2, 3]`, Teental is `[4, 4, 4, 4]`.
 - `start`: how many ticks into the cycle the first note falls. Leave it out if the song starts on beat 1.
 - `ticks`: on every notes line, one whole number for each note and each `×`: the time until the next note, rests included. A beat is 24 ticks, a half beat 12, a third of a beat 8. The most is 2400.
@@ -98,9 +99,9 @@ C D E F G A B   C  D  E  F  G  A  B    C   D   E
 C4              C5                     C6
 ```
 
-Between notes you can use spaces, `|` for a bar, `…` for a hold and `(x2)` for a repeat. `°` is the degree sign, U+00B0.
+Between notes you can use spaces, `|` for a bar, `…` for a hold and `(x2)` for a repeat. `°` is the degree sign, U+00B0. A 21-key kalimba has four low tines, written `4̣ 5̣ 6̣ 7̣` with a dot below; the app says when a song needs them.
 
-To fit a song on these keys, move every note by the same number of half steps. Prefer the move that needs no retuning, then the one that sits nearest the middle. If a song needs more than two retuned tines, leave it out. Never move single notes by an octave to make them fit.
+To fit a song on these keys, move every note by the same number of half steps. Prefer the move that needs no retuning, then the one that sits nearest the middle. A song in another raga is playable if the tines are tuned to that raga: write each tine in `tuning`, as `"2: D → D♭"` for a tine a half step lower. Move a tine by two half steps at most, and keep the list short: every tine is work for the player. Never move single notes by an octave to make them fit.
 
 `convert.ts` does this for you. It prints `tuning`, `skipped` and `lines`, ready for `songs.json`:
 

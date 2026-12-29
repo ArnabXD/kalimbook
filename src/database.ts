@@ -8,7 +8,7 @@ type Db = Pick<
   "execSync" | "runSync" | "getAllSync" | "getFirstSync" | "withTransactionSync"
 >;
 
-/** A library the user added. `count` leaves out hidden songs. */
+/** A library the user added. */
 export type Source = { url: string; name: string; count: number };
 
 /** Two libraries may use the same id, so the app's ids include the library. */
@@ -22,7 +22,7 @@ export function songsOf(songs: SongSummary[], sources: Source[], url: string): S
 }
 
 /** Raise this when the tables, `summaryOf` or `searchTextOf` change: saved songs are then stored again. */
-const VERSION = 1;
+const VERSION = 3;
 
 /** Returns true when the database is new. */
 export function createTables(db: Db): boolean {
@@ -40,14 +40,13 @@ export function createTables(db: Db): boolean {
         id TEXT PRIMARY KEY NOT NULL,
         source TEXT NOT NULL,
         title TEXT NOT NULL,
-        skipped INTEGER NOT NULL,
         summary TEXT NOT NULL,
         search TEXT NOT NULL,
         data TEXT NOT NULL
       );
       CREATE INDEX songs_source ON songs (source);
       -- Holds all readSummaries needs, in order, so starting the app skips the large rows.
-      CREATE INDEX songs_list ON songs (title, id, summary) WHERE skipped = 0;
+      CREATE INDEX songs_list ON songs (title, id, summary);
     `);
     for (const source of new Set(old.map((row) => row.source))) {
       const songs = old.filter((row) => row.source === source).map((row) => JSON.parse(row.data));
@@ -63,14 +62,13 @@ function insertSongs(db: Db, source: string, songs: Song[]): void {
   const rows = songs.map((s) => ({
     id: s.id,
     title: s.title,
-    skipped: s.skipped,
     summary: summaryOf(s),
     search: searchTextOf(s),
     data: s,
   }));
   db.runSync(
-    `INSERT INTO songs (id, source, title, skipped, summary, search, data)
-     SELECT value ->> 'id', ?, value ->> 'title', value ->> 'skipped', value ->> 'summary',
+    `INSERT INTO songs (id, source, title, summary, search, data)
+     SELECT value ->> 'id', ?, value ->> 'title', value ->> 'summary',
        value ->> 'search', value ->> 'data'
      FROM json_each(?)`,
     source,
@@ -103,11 +101,11 @@ export const deleteSource = (db: Db, url: string) =>
 
 export const readSources = (db: Db) =>
   db.getAllSync<Source>(
-    `SELECT url, name, (SELECT count(*) FROM songs WHERE source = url AND skipped = 0) AS count
+    `SELECT url, name, (SELECT count(*) FROM songs WHERE source = url) AS count
      FROM sources ORDER BY rowid`,
   );
 
-/** A whole library as its file had it, hidden songs too, for export. */
+/** A whole library as its file had it, for export. */
 export function readLibrary(db: Db, url: string): LibraryFile {
   const { name } = db.getFirstSync<{ name: string }>("SELECT name FROM sources WHERE url = ?", url)!;
   const songs = db
@@ -119,11 +117,14 @@ export function readLibrary(db: Db, url: string): LibraryFile {
   return { name, songs };
 }
 
-/** What the song list needs from every library, by title. Songs that drop notes (×) are hidden. */
+/**
+ * What the song list needs from every library, by title. Songs with notes out of range are
+ * listed too: the song screen says which notes to skip.
+ */
 export function readSummaries(db: Db): SongSummary[] {
   // One long string: handing over thousands of rows one by one is slower.
   const row = db.getFirstSync<{ json: string | null }>(
-    "SELECT group_concat(summary) AS json FROM (SELECT summary FROM songs WHERE skipped = 0 ORDER BY title, id)",
+    "SELECT group_concat(summary) AS json FROM (SELECT summary FROM songs ORDER BY title, id)",
   );
   return JSON.parse(`[${row?.json ?? ""}]`);
 }
