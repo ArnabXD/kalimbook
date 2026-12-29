@@ -10,11 +10,12 @@ layout: base.njk
     <button class="plain" id="new" type="button">New playlist</button>
     <label class="plain pick">Import<input id="import" type="file" accept=".json,application/json" multiple aria-label="Import playlists"></label>
   </div>
-  <p class="intro">Turn MIDI files into kalimba tabs, and play them in Kalimbook. Playlists are kept only in this browser, so export the ones you want to keep.</p>
+  <p class="intro"><b>Turn MIDI files into kalimba tabs, listen to them, and play them in Kalimbook.</b> <span>Playlists are kept only in this browser, so export the ones you want to keep.</span></p>
   <div id="import-problems" role="alert"></div>
   <div class="maker-main">
     <nav id="playlists" class="side" aria-label="Your playlists" hidden></nav>
     <div class="editor">
+      <h2 class="sr-only" id="heading" tabindex="-1" hidden></h2>
       <div class="editor-top" hidden>
         <label class="name">
           <input id="name" type="text" autocomplete="off" aria-label="Playlist name">
@@ -23,6 +24,7 @@ layout: base.njk
         <button class="plain" id="copy" type="button">Copy as text</button>
         <button class="button" id="export" type="button">Export file</button>
       </div>
+      <p class="note" id="share" hidden>To share it with a link, see <a href="/docs/publish/">how to publish a playlist</a>.</p>
       <div id="save-problems" role="alert"></div>
       <div id="next" role="status"></div>
       <label class="drop pick">
@@ -34,6 +36,7 @@ layout: base.njk
       <div id="file-problems" role="alert"></div>
       <p id="status" role="status"></p>
       <div id="sample">
+        <p>A MIDI file (.mid) holds the notes of a song. You can download them from music sites, or export one from a music app. No file yet? <button class="link" id="example" type="button">Try an example</button>, or read <a href="/docs/make-a-library/#from-midi-files">how it works</a>.</p>
         <p>A song becomes a tab like this. Chords keep only their top note.</p>
         <div class="tab preview">
           <p>Twinkle, twinkle, little star</p>
@@ -44,28 +47,27 @@ layout: base.njk
       </div>
       <ol id="songs"></ol>
       <div class="editor-end" hidden>
-        <p class="note">Share only songs you have the right to share.</p>
         <button class="quiet" id="delete" type="button">Delete playlist</button>
       </div>
     </div>
   </div>
   <template id="song">
     <li>
+      <button class="plain play" type="button" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="if-off" d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/><rect class="if-on" x="5" y="5" width="14" height="14" rx="2"/></svg></button>
       <details>
         <summary><span class="song-title"></span><span class="brief"></span>{{ chevron | safe }}</summary>
         <div class="fields">
           <label>Title <input class="title" type="text" autocomplete="off"></label>
-          <label hidden>Part with the melody <select class="part"></select><small>You can change this until you close the page.</small></label>
+          <label hidden>Part with the melody <select class="part"></select></label>
         </div>
-        <div class="listen">
-          <button class="plain play" type="button" aria-pressed="false">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="if-off" d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/><rect class="if-on" x="5" y="5" width="14" height="14" rx="2"/></svg>
-            Listen
-          </button>
-          <p class="facts" role="status"></p>
-        </div>
+        <p class="facts" role="status"></p>
         <div class="tab preview" role="group" aria-label="Tab"></div>
-        <button class="quiet remove" type="button">Remove song</button>
+        <p class="note edit" hidden>Wrong notes? <a href="/docs/make-a-library/#edit-a-midi-file">Edit the MIDI file</a>, then add it again.</p>
+        <div class="song-end">
+          <button class="quiet up" type="button">Move up</button>
+          <button class="quiet down" type="button">Move down</button>
+          <button class="quiet remove" type="button">Remove song</button>
+        </div>
       </details>
     </li>
   </template>

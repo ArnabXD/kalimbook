@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseLibrary } from "../../skills/kalimba-library/scripts/library";
 import { likelyMelody, readMidi, titleOf, toSong } from "../midi";
@@ -116,4 +117,13 @@ test("takes the title from the file name, without any MIDI extension", () => {
     ["No.Midnight.mid", "No.Midnight"],
     [".mid", "Untitled"],
   ]) assert.equal(titleOf(name), title);
+});
+
+test("the example of the website has words, a left hand, and needs no retuning", () => {
+  const midi = readMidi(new Uint8Array(readFileSync(`${__dirname}/../example.mid`)));
+  assert.deepEqual(midi.parts.map((p) => p.name), ["Melody", "Left hand"]);
+  assert.equal(likelyMelody(midi), 0);
+  const song = toSong(midi, midi.parts[0])!;
+  assert.deepEqual([song.tuning, song.skipped, song.timing?.bpm], [[], 0, 100]);
+  assert.deepEqual(song.lines.slice(0, 2).map((l) => l.text), ["Twinkle, twinkle, little star", "5 5 2° 2° | 3° 3° 2°"]);
 });

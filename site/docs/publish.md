@@ -6,7 +6,7 @@ order: 6
 
 Sending the file to a friend? They can [import it](/docs/libraries/#import-a-file), and you can skip this page. Publish it when you want to share a link, or send out new songs later.
 
-You put the file on a free site, then share its address. Anyone with the address can open it, so publish only songs you have the right to share.
+You put the file on a free site, then share its address. Anyone with the address can open it.
 
 ## Pick a site
 
@@ -79,17 +79,17 @@ Good for a quick share, but don't count on it to keep your playlist for long.
 
 ## Test and share it
 
-1. In the app, open **Settings**, then **Song libraries**. Paste the address and tap **Add**.
+1. In the app, open **Settings**, then **Playlists**. Paste the address and tap **Add**.
 2. Play a song or two.
-3. Tap the library, then **Share**, and send the link. It opens Kalimbook with your playlist ready to add.
+3. Tap the playlist, then **Share**, and send the link. It opens Kalimbook with your playlist ready to add.
 
-If the app says it is not a library file, open the address in a browser. You should see only the text of your file. If you see a normal web page, the `/raw`, `raw/` or `.txt` part is missing.
+If the app says this is not a playlist, open the address in a browser. You should see only the text of your file. If you see a normal web page, the `/raw`, `raw/` or `.txt` part is missing.
 
 ## Change it later
 
-On Gist, GitLab and Pastebin, edit what you published and keep its address. People get the changes when they tap the library, then **Update**. It can take a few minutes to reach them.
+On Gist, GitLab and Pastebin, edit what you published and keep its address. People get the changes when they tap the playlist, then **Update**. It can take a few minutes to reach them.
 
-A new address counts as a new library, and people lose their stars on the old songs. The same goes for a song's `id` in the file, so never change either.
+A new address counts as a new playlist, and people lose their stars on the old songs. The same goes for a song's `id` in the file, so never change either.
 
 ## With a git repo
 
