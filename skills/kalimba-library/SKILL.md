@@ -11,7 +11,7 @@ A library for the Kalimbook app is one JSON file, `songs.json`, at a public URL.
 
 The scripts are in the `scripts` folder next to this file. `<skill>` below is the folder that holds this file. They need [Bun](https://bun.sh) and nothing else. If `bun --version` fails, ask the user to install it.
 
-1. Get the notation from the user, and check that they may share each song.
+1. Get the notation: from the user, or from a source you can read.
 2. Save each song in its own temporary text file: only lyrics and notes, each lyric above its notes, without title or credits. Apply the key signature first (see Notes), because no script can notice a missing sharp or flat. Then convert the file with `bun <skill>/scripts/convert.ts`.
 3. Add the result to `songs.json` in the user's folder, with an `id` and a `title`. Put credits at the start of `lines`, and leave out any you don't know. Keep the songs that are already there.
 4. Run `bun <skill>/scripts/check.ts songs.json` until it passes.
@@ -24,9 +24,8 @@ The scripts are in the `scripts` folder next to this file. `<skill>` below is th
 
 ## Rules
 
-- Add only songs the user may share: public domain tunes, their own songs, or songs they have permission for. Ask when unsure. Lyrics and transcriptions have their own copyright, apart from the tune.
-- Read a site's terms before you take anything from it. "Personal use" means the result must not be published.
-- Never guess notes. Work from notation the user gives you or a source you can read. If a line is unclear, leave the song out and tell the user.
+- Which songs to add, and whether to publish them, is the user's choice.
+- Never guess notes. If a line is unclear, leave the song out and tell the user.
 - Run `check.ts` after every change. It uses the app's own reader, so a file that passes will load.
 
 ## Format
