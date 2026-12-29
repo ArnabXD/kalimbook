@@ -4,8 +4,8 @@
 
 <img src="assets/icon.png" width="96" alt="">
 
-Kalimba songs in big numbers that scroll by themselves,<br>so your thumbs can stay on the tines. There's a tuner too.<br>
-For Android and iPhone. No accounts, no ads, no tracking.
+**Your thumbs have better things to do than scroll.**<br>Kalimba tabs that move by themselves while you play, and a tuner.<br>
+Free, without ads, for Android and iPhone.
 
 **[Website](https://kalimbook.arnabxd.me)** · **[Help](https://kalimbook.arnabxd.me/docs/)**
 
@@ -44,16 +44,17 @@ It works on iPhone too, but it isn't in the App Store, so you need a computer to
 
 ## What it does
 
-- **Tabs you can read while playing.** The numbers are big and scroll by themselves. Show the lyrics, or hide them.
-- **Made for your kalimba.** Tell it if yours has 17 or 21 keys. Every song shows you which tines you'll play, and which ones to retune first.
-- **A tuner that says which way to tap.** Pluck a tine. It tells you if it's too high or too low, and how to fix it.
-- **Works without internet.** Your songs stay on your phone. Only remember a line of the lyrics? Search for that.
+- **Tabs that scroll.** The song moves by itself while you play. Show the lyrics, or hide them.
+- **Play along.** Pluck each note as it reaches the line. Slow the song to 75% or 50% while you learn.
+- **Your keys.** See which tines a song uses on your 17 or 21 keys, and which to retune first.
+- **A tuner.** Pluck a tine, and it tells you which way to tap it.
+- **Works offline.** Your songs stay on your phone. You can also search by a line of the lyrics.
 
 ## Songs
 
-You start with 16 public domain tunes, and you can play along with each of them as the notes fall onto the tines. Some you already know: *Twinkle, Twinkle, Little Star*, *Ode to Joy*, *Jingle Bells*, *Frère Jacques*, *Mary Had a Little Lamb*, *London Bridge Is Falling Down* and *Au clair de la lune*. Nine more, from *Brahms’ Lullaby* to Schubert’s *An die Musik*, come from the [OpenScore Lieder Corpus](https://github.com/OpenScore/Lieder), which volunteers typed in and released under CC0. Thank you!
+You start with 16 public domain tunes, and Play along works with all of them. Some you already know: *Twinkle, Twinkle, Little Star*, *Ode to Joy*, *Jingle Bells*, *Frère Jacques*, *Mary Had a Little Lamb*, *London Bridge Is Falling Down* and *Au clair de la lune*. Nine more, from *Brahms’ Lullaby* to Schubert’s *An die Musik*, come from the [OpenScore Lieder Corpus](https://github.com/OpenScore/Lieder), which volunteers typed in and released under CC0. Thank you!
 
-Want more? Anyone can put songs together in a library and share it. If someone sends you a link to one, open it and tap **Add**. [More about adding songs](https://kalimbook.arnabxd.me/docs/libraries/)
+Anyone can put more songs together in a library and share it. If a friend sends you a link to one, open it and tap **Add**. [More about adding songs](https://kalimbook.arnabxd.me/docs/libraries/)
 
 You can also [make your own library](https://kalimbook.arnabxd.me/docs/make-a-library/). It is one JSON file, written by hand or by an AI agent, which can convert western notes and sargam for you.
 

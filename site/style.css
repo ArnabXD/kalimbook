@@ -54,8 +54,6 @@ h2 { font-size: clamp(1.6rem, 4vw, 2.1rem); margin: 0 0 .75rem; letter-spacing: 
 .songs { gap: 0; align-items: first baseline; }
 .feature p, .songs p { margin: 0 0 var(--near); max-width: 36rem; }
 .feature p:last-child, .songs p:last-child { margin-bottom: 0; }
-figure { margin: 0; }
-figcaption { margin-bottom: 1rem; font-size: 1.6rem; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
 picture { display: contents; }
 source { display: none; }
 picture img { display: block; width: 100%; max-width: 36rem; height: auto; }
@@ -87,7 +85,7 @@ picture img { display: block; width: 100%; max-width: 36rem; height: auto; }
 .player button:first-of-type { margin-left: .35rem; }
 .player button:hover { color: var(--text); background: var(--well); }
 .player [hidden], .player [aria-pressed="true"] .if-off, .player [aria-pressed="false"] .if-on { display: none; }
-.lead { font-size: 1.3rem; line-height: 1.5; max-width: 32rem; }
+.lead { font-size: 1.3rem; line-height: 1.5; max-width: 32rem; text-wrap: balance; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin: 2rem 0 1rem; }
 .actions a { padding: .5rem 0; }
 .songs .actions { margin-top: 2rem; }
@@ -97,12 +95,12 @@ picture img { display: block; width: 100%; max-width: 36rem; height: auto; }
 }
 .button:hover { background: var(--accent-pressed); color: var(--on-accent); }
 .button:active { transform: scale(.98); }
-.note { margin: 0; color: var(--muted); }
+.note { margin: 0; color: var(--muted); text-wrap: balance; }
 @media (max-width: 30rem) {
   .hero { padding-top: 1.5rem; }
   .actions { justify-content: center; margin: 1.5rem 0 .5rem; }
   .button { width: 100%; text-align: center; }
-  .note { text-align: center; text-wrap: balance; }
+  .note { text-align: center; }
 }
 
 footer {

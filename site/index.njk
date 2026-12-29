@@ -1,7 +1,7 @@
 ---
 layout: base.njk
-title: "Kalimbook: kalimba tabs and a tuner"
-description: Kalimba songs in big, easy numbers, and a tuner that tells you which way to tap. Free for Android. No accounts, no ads, no tracking.
+title: "Kalimbook: kalimba tabs that scroll while you play"
+description: Kalimba tabs that move along while both your hands are on the instrument, and a tuner that tells you which way to tap. Free for Android, without ads.
 ---
 {% set download %}
     <p class="actions">
@@ -11,10 +11,10 @@ description: Kalimba songs in big, easy numbers, and a tuner that tells you whic
 {% endset %}
 <section class="hero">
   <div>
-    <h1>Kalimba tabs you can read while playing</h1>
-    <p class="lead">Songs in big numbers that scroll by themselves, so your thumbs can stay on the tines. There's a tuner too. No accounts, no ads, no tracking.</p>
+    <h1>Your thumbs have better things to do than scroll</h1>
+    <p class="lead">Kalimba tabs that move by themselves while you play.</p>
     {{ download | safe }}
-    <p class="note">Free, for Android 7 or newer. It works on iPhone too, but <a href="/docs/#iphone">you need a computer to set it up</a>.</p>
+    <p class="note">Free, without ads. Android 7 or newer, or <a href="/docs/#iphone">iPhone with a computer</a>.</p>
   </div>
   <div class="stage">
     <img src="/img/kalimba.webp" fetchpriority="high" width="1200" height="1200" alt="A wooden 17-key kalimba with a number on every tine">
@@ -47,24 +47,20 @@ description: Kalimba songs in big, easy numbers, and a tuner that tells you whic
 
 <section class="feature">
   <div>
-    <h2>Big numbers, hands free</h2>
-    <p>Each number is a tine to pluck. The song scrolls by itself, so both thumbs stay on the keys.</p>
+    <h2>Catch the notes as they land</h2>
+    <p>Pluck each note as it reaches the line. Slow the song to 75% or 50% while you learn.</p>
   </div>
-  <figure>
-    <figcaption>Ode to Joy</figcaption>
-    <picture>
-      <source srcset="/img/tabs-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="/img/tabs-light.png" width="994" height="1296" alt="Number tabs in three parts: a theme, a middle and an ending">
-    </picture>
-  </figure>
+  <picture>
+    <source srcset="/img/play-dark.png" media="(prefers-color-scheme: dark)">
+    <img src="/img/play-light.png" width="1020" height="1125" loading="lazy" alt="Three notes of London Bridge Is Falling Down dropping towards the tines of a 21-key kalimba">
+  </picture>
 </section>
 
 <section class="feature flip">
   <div>
-    <h2>Made for your kalimba</h2>
-    <p>Tell it if yours has 17 or 21 keys. Every song shows you which tines you'll play, and which ones to retune first.</p>
-    <p>Too high for your taste? If your kalimba has the keys, <b>Lower</b> gives you the same tune, deeper.</p>
-    <p><a href="/docs/reading-tabs/">New to tabs? Start here</a></p>
+    <h2>Know your tines before you start</h2>
+    <p>See which tines a song uses on your 17 or 21 keys, and which to retune first.</p>
+    <p><a href="/docs/reading-tabs/">How to read the tabs</a></p>
   </div>
   <picture>
     <source srcset="/img/keys-dark.png" media="(prefers-color-scheme: dark)">
@@ -74,8 +70,8 @@ description: Kalimba songs in big, easy numbers, and a tuner that tells you whic
 
 <section class="feature">
   <div>
-    <h2>A tuner that says which way to tap</h2>
-    <p>Pluck a tine. Kalimbook listens, says if it's too high or too low, and shows you how to fix it.</p>
+    <h2>Out of tune? Tap it back</h2>
+    <p>The tuner shows you which end to tap.</p>
     <p><a href="/docs/tuner/">How to use the tuner</a></p>
   </div>
   <picture>
@@ -85,12 +81,12 @@ description: Kalimba songs in big, easy numbers, and a tuner that tells you whic
 </section>
 
 <section class="songs">
-  <h2>Start with seven tunes you already know</h2>
+  <h2>From Twinkle,&nbsp;Twinkle to Schubert</h2>
   <div>
-    <p>Twinkle, Twinkle, Little Star. Ode to Joy. Jingle Bells. Frère Jacques. Mary Had a Little Lamb. London Bridge Is Falling Down. Au clair de la lune.</p>
-    <p>Want more? Anyone can put songs together in a library and share it. If someone sends you a link to one, open it and tap <b>Add</b>.</p>
-    <p>Your songs stay on your phone, so you can play without internet. Only remember a line of the lyrics? Search for that.</p>
+    <p>16 songs to start with, and they all work offline.</p>
     <p><a href="/docs/libraries/">How to add more songs</a></p>
+    {# Why you made Kalimbook, in your own words: <p>...</p> #}
+    <p><b>Your kalimba has been on that shelf long enough.</b></p>
     {{ download | safe }}
   </div>
 </section>
