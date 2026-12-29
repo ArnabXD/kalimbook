@@ -45,7 +45,7 @@ export async function render() {
           developerName: "ArnabXD",
           subtitle: "Kalimba tabs and a tuner",
           localizedDescription:
-            "Kalimba songs in big numbers that scroll by themselves, and a tuner that tells you which way to tap. No accounts, no ads, no tracking.",
+            "Kalimba tabs that scroll while you play, notes that fall onto the tines so you can play along, and a tuner that tells you which way to tap. There are no ads and you don't sign up.",
           iconURL: `${SITE}/img/icon.png`,
           tintColor: "#9A4D12",
           category: "entertainment",
