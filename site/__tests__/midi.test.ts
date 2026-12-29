@@ -47,6 +47,28 @@ test("a short first bar is a pickup, but another change of meter leaves the timi
   assert.equal(changing.timing, undefined);
 });
 
+test("the song starts in 4/4 until the file sets a meter, and only one short bar is a pickup", () => {
+  const four = [72, 72, 74, 74].flatMap((p) => note(p));
+  const three = [76, 76, 76].flatMap((p) => note(p));
+  assert.equal(songOf(file([...four, ...METER(3, 2), ...three]))!.timing, undefined);
+  assert.equal(songOf(file([...METER(1, 2), ...note(72), ...note(72), ...METER(4, 2), ...four]))!.timing, undefined);
+  assert.deepEqual(songOf(file([...note(72), ...METER(3, 2), ...three]))!.timing, { bpm: 120, bpmUnsure: true, cycle: [3], start: 48 });
+  const held = (wait: number) => [0, 0x90, 76, 90, ...meta(0x58, [3, 2, 24, 8], wait), ...vlq(384 - wait), 0x80, 76, 0];
+  assert.equal(songOf(file([...four, ...held(192)]))!.timing, undefined);
+  assert.deepEqual(songOf(file([...four, ...held(384)]))!.timing?.cycle, [4]);
+  // A meter that ends before the first note does not matter.
+  const late = songOf(file([...meta(0x58, [3, 2, 24, 8], 384), ...three]))!;
+  assert.deepEqual(late.timing, { bpm: 120, bpmUnsure: true, cycle: [3], start: 0 });
+});
+
+test("skips system messages between the notes", () => {
+  const sysex = (length: number) => [0, 0xf0, ...vlq(length), ...new Array(length - 1).fill(1), 0xf7];
+  for (const length of [5, 200]) {
+    const song = songOf(file([...note(72), ...sysex(length), ...note(74)]))!;
+    assert.deepEqual(song.lines[0].ticks, [24, 24]);
+  }
+});
+
 test("keeps the top of a chord, and drops notes under a held one", () => {
   const chord = [0, 0x90, 72, 90, 0, 76, 90, 0, 79, 90, 96, 72, 0, 0, 76, 0, 0, 79, 0]; // running status
   const held = [0, 0x90, 77, 90, 0, 65, 90, 48, 65, 0, 0, 67, 90, 48, 67, 0, 0, 77, 0];

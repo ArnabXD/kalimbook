@@ -99,7 +99,9 @@ function read(bytes: Uint8Array): Midi {
         } else if (type === 0x58 && length >= 2) midi.meters.push({ at, beats: data[0], unit: 2 ** data[1] });
         else if (type === 0x2f) break;
       } else if (status >= 0xf0) {
-        pos += varLength();
+        // Not `pos += varLength()`: that adds to where the length started.
+        const length = varLength();
+        pos += length;
       } else if (status >= 0x80) {
         const kind = status & 0xf0;
         const channel = status & 0x0f;
@@ -162,15 +164,21 @@ function melodyOf(part: Part, quarter: number, scale: number): Note[] {
 }
 
 /** The meter of the whole song. `changes` if it has more than one. */
-function meterOf(midi: Midi, end: number): Meter & { changes: boolean } {
+function meterOf(midi: Midi, notes: Note[]): Meter & { changes: boolean } {
+  const end = notes.reduce((last, n) => Math.max(last, n.at + 1, n.end), 0);
   const usable = midi.meters.filter((m) => m.at < end && m.beats > 0 && m.beats <= 64 && m.unit <= 32);
-  const meters = usable.filter((m, i) => m.at !== usable[i + 1]?.at);
+  // A MIDI file is in 4/4 until it sets a meter.
+  usable.unshift({ at: 0, beats: 4, unit: 4 });
+  // Without the ones that end before the first note.
+  const meters = usable.filter((_, i) => !(usable[i + 1]?.at <= notes[0].at));
+  const barOf = (m: Meter) => (m.beats * 4 * midi.quarter) / m.unit;
   // Notation programs write a pickup as a short first bar with its own meter: three beats before 4/4 are a bar of 3/4.
   // A real bar of 3/4 looks the same, and is right as a pickup too: every later bar starts where it should.
-  if (meters.length > 1 && meters[1].at - meters[0].at < (meters[1].beats * 4 * midi.quarter) / meters[1].unit) {
-    meters.shift();
+  if (meters.length > 1) {
+    const length = meters[1].at - meters[0].at;
+    if (length <= barOf(meters[0]) && length < barOf(meters[1])) meters.shift();
   }
-  const [first = { at: 0, beats: 4, unit: 4 }] = meters;
+  const [first] = meters;
   return { ...first, changes: meters.some((m) => m.beats !== first.beats || m.unit !== first.unit) };
 }
 
@@ -215,7 +223,7 @@ const letter = (pitch: number) => `${LETTERS[pitch % 12]}${Math.floor(pitch / 12
 
 /** One part as a song without title and id, or null if it does not fit 17 keys. */
 export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" | "timing" | "lines"> | null {
-  const meter = meterOf(midi, part.notes[part.notes.length - 1].at + 1);
+  const meter = meterOf(midi, part.notes);
   // A MIDI file plays at 120 until it sets a tempo.
   const micros = midi.tempos.findLast((t) => t.at <= part.notes[0].at)?.micros || 500_000;
   const meterBpm = (60e6 / micros) * (meter.unit / 4);
