@@ -62,7 +62,7 @@ const RootStack = createNativeStackNavigator({
     Libraries: {
       screen: LibrariesScreen,
       linking: { path: "add", parse: { url: String } },
-      options: { ...PAGE, title: "Song libraries" },
+      options: { ...PAGE, title: "Playlists" },
     },
     Library: {
       screen: LibraryScreen,

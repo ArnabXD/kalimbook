@@ -16,7 +16,7 @@ The scripts are in the `scripts` folder next to this file. `<skill>` below is th
 3. Add the result to `songs.json` in the user's folder, with an `id` and a `title`. Put credits at the start of `lines`, and leave out any you don't know. Keep the songs that are already there.
 4. Run `bun <skill>/scripts/check.ts songs.json` until it passes.
 5. List any song you left out and why. Ask the user to play each new song, because the check cannot hear a wrong octave.
-6. If the user wants to publish it, they push the folder to a public git repo and add the raw address of `songs.json` in the app, under Settings, Song libraries:
+6. If the user wants to publish it, they push the folder to a public git repo and add the raw address of `songs.json` in the app, under Settings, Playlists (Song libraries in version 0.3.1 and older):
    - Tangled: `https://tangled.org/<user>/<repo>/raw/main/songs.json`
    - GitHub: `https://raw.githubusercontent.com/<user>/<repo>/main/songs.json`
 

@@ -39,7 +39,7 @@ Apple sets two limits for a free Apple ID:
 
 These tools are made by other people. Read what they do with your Apple ID before you sign in.
 
-On iPhone, a [shared library link](/docs/libraries/#share-a-library) opens a web page first. Tap **Open in Kalimbook** there.
+On iPhone, a [shared playlist link](/docs/libraries/#share-a-playlist) opens a web page first. Tap **Open in Kalimbook** there.
 
 ## Update
 

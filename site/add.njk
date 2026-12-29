@@ -1,20 +1,20 @@
 ---
 layout: base.njk
-title: Add a song library
-description: Someone shared a kalimba song library with you. Open it in Kalimbook.
+title: Add a playlist
+description: Someone shared a kalimba playlist with you. Open it in Kalimbook.
 ---
 <section class="prose">
-  <h1>Add a song library</h1>
+  <h1>Add a playlist</h1>
   <div id="shared" hidden>
-    <p>Someone shared this library with you:</p>
+    <p>Someone shared this playlist with you:</p>
     <pre><code id="address" style="overflow-wrap: anywhere"></code></pre>
     <p class="actions">
       <a class="button" id="open">Open in Kalimbook</a>
     </p>
     <p>Nothing happened? <a href="https://github.com/ArnabXD/kalimbook/releases/latest/download/kalimbook.apk">Get the latest Kalimbook for Android</a>, then tap the button again.</p>
-    <p class="note">Libraries are made and hosted by other people, who are responsible for what is in them.</p>
+    <p class="note">Playlists are made and hosted by other people, who are responsible for what is in them.</p>
   </div>
-  <p id="empty">This link has no library address in it. See <a href="/docs/libraries/#share-a-library">how to share a library</a>.</p>
+  <p id="empty">This link has no playlist address in it. See <a href="/docs/libraries/#share-a-playlist">how to share a playlist</a>.</p>
 </section>
 <script>
   const url = new URLSearchParams(location.search).get("url");

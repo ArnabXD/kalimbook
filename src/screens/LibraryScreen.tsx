@@ -63,7 +63,7 @@ export default function LibraryScreen({
     // Seen as the page closes after Remove.
     return (
       <View style={[styles.gone, { backgroundColor: c.bg }]}>
-        <Hint>This library is no longer on your phone.</Hint>
+        <Hint>This playlist is no longer on your phone.</Hint>
       </View>
     );
   }
@@ -88,7 +88,7 @@ export default function LibraryScreen({
       `export ${url}`,
     );
   const remove = async () => {
-    const message = "Its songs will leave this phone. Your stars are kept, and come back if you add the library again.";
+    const message = "Its songs will leave this phone. Your stars are kept, and come back if you add the playlist again.";
     const sure = await confirm(
       `Remove ${source.name}?`,
       imported ? `${message} You can only add it again from its file.` : message,

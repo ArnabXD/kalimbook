@@ -25,7 +25,7 @@ const ADD = "add";
 const IMPORT = "import";
 const ADDING = "adding";
 
-/** Page to add song libraries and open them. A share link opens it with `url`. */
+/** Page to add playlists and open them. The code and the file format call them libraries. A share link opens it with `url`. */
 export default function LibrariesScreen({
   route: { params },
 }: StaticScreenProps<{ url?: string } | undefined>) {
@@ -78,7 +78,7 @@ export default function LibrariesScreen({
       const source = await importLibrary((name) =>
         confirm(
           `Replace ${name}?`,
-          "You already imported a library with this name. Its songs will be replaced with the ones in this file. Your stars are kept.",
+          "You already imported a playlist with this name. Its songs will be replaced with the ones in this file. Your stars are kept.",
           "Replace",
         ),
       );
@@ -90,7 +90,7 @@ export default function LibrariesScreen({
   const addButton = (from: string, at: string, style: object) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Add library"
+      accessibilityLabel="Add playlist"
       accessibilityState={{ disabled: busy !== null, busy: busy === ADDING }}
       disabled={busy !== null}
       onPress={() => add(from, at)}
@@ -124,7 +124,7 @@ export default function LibrariesScreen({
         <View style={[styles.shared, { backgroundColor: c.card, borderColor: c.border }]}>
           <SectionTitle>Add songs from {siteName(link)}?</SectionTitle>
           <Hint selectable>{link}</Hint>
-          <Hint style={{ color: c.text }}>Only add libraries you trust.</Hint>
+          <Hint style={{ color: c.text }}>Only add playlists you trust.</Hint>
           {noticeAt(linkAt)}
           <View style={styles.sharedActions}>
             <Pressable
@@ -143,11 +143,11 @@ export default function LibrariesScreen({
         </View>
       ) : (
         <View style={styles.section}>
-          <SectionTitle>Add a library</SectionTitle>
+          <SectionTitle>Add a playlist</SectionTitle>
           <View style={[styles.field, { backgroundColor: c.well }]}>
             <TextInput
-              accessibilityLabel="Library link"
-              placeholder="Paste a library link"
+              accessibilityLabel="Playlist link"
+              placeholder="Paste a playlist link"
               placeholderTextColor={c.muted}
               value={address}
               onChangeText={setAddress}
@@ -165,7 +165,7 @@ export default function LibrariesScreen({
             <Row
               icon="file-up"
               title="Import from file"
-              detail="Add a library saved on this phone"
+              detail="Add a playlist saved on this phone"
               disabled={busy !== null}
               busy={busy === IMPORT}
               onPress={importFile}
@@ -173,7 +173,7 @@ export default function LibrariesScreen({
             <Row
               icon="help"
               title="Find more songs"
-              detail="How libraries work, and how to get them"
+              detail="How playlists work, and how to get them"
               link
               onPress={() => Linking.openURL(`${SITE}/docs/libraries/`)}
             />
@@ -184,7 +184,7 @@ export default function LibrariesScreen({
 
       {sources.length > 0 && (
         <View style={styles.section}>
-          <SectionTitle>Your libraries</SectionTitle>
+          <SectionTitle>Your playlists</SectionTitle>
           <RowGroup>
             {sources.map((source) => (
               <Row
@@ -197,7 +197,7 @@ export default function LibrariesScreen({
             ))}
           </RowGroup>
           <Hint>
-            Libraries you add are made by other people, who are responsible for them.
+            Playlists you add are made by other people, who are responsible for them.
           </Hint>
         </View>
       )}

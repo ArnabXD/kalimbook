@@ -1,4 +1,4 @@
-/** What the Song libraries page and a library's own page share. */
+/** What the Playlists page and a playlist's own page share. */
 import { useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Alert } from "react-native";
 
