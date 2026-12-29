@@ -16,7 +16,7 @@ Songs are written for a standard C kalimba. The same guide is in the app: tap **
 |---|---|
 | <span class="n">1 – 7</span> | The lower octave. 1 is middle C, the longest tine, with 2, 4, 6 to its left and 3, 5, 7 to its right. |
 | <span class="n">1° – 7°</span> | A dot above: one octave up. Two dots: two octaves up. |
-| <span class="n">4̣ – 7̣</span> | A dot below: one octave down. Only on 21 keys, and only when you tap **Lower**. |
+| <span class="n">4̣ – 7̣</span> | A dot below: one octave down. Only 21-key kalimbas have these. |
 | <span class="n">… ~</span> | Let the tine ring, or glide into the next note. |
 | <span class="n">\|</span> | The end of a phrase. |
 | <span class="n">(x2)</span> | Play the phrase that many times. |

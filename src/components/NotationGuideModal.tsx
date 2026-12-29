@@ -14,13 +14,12 @@ type Props = {
 
 type SymbolRow = { token: string; title: string; detail: string; tone?: "warn" | "accent" | "muted" };
 
-const LOW_ROW: SymbolRow = {
-  token: "4\u0323 – 7\u0323",
-  title: "Low tines",
-  detail: "A dot below means one octave down. Songs use them when you tap Lower.",
-};
-
 const SYMBOLS: SymbolRow[] = [
+  {
+    token: "4\u0323 – 7\u0323",
+    title: "Low tines",
+    detail: "A dot below means one octave down. Only 21-key kalimbas have these.",
+  },
   {
     token: "1 – 7",
     title: "Lower octave tines",
@@ -78,7 +77,7 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
           { backgroundColor: c.card, borderColor: c.border },
         ]}
       >
-        {(keyCount === 21 ? [LOW_ROW, ...SYMBOLS] : SYMBOLS).map((item, idx) => {
+        {SYMBOLS.map((item, idx) => {
           const badgeBg =
             item.tone === "warn"
               ? c.warnSoft
