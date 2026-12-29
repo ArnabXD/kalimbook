@@ -52,7 +52,8 @@ const RootStack = createNativeStackNavigator({
     },
     Play: {
       screen: PlayScreen,
-      options: { ...PAGE, title: "Play along" },
+      // iOS 26 goes back on a swipe from anywhere, which takes the sliders' drags.
+      options: { ...PAGE, title: "Play along", fullScreenGestureEnabled: false },
     },
     Settings: {
       screen: SettingsScreen,
