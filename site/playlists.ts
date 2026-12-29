@@ -1,7 +1,7 @@
 import { type LibraryFile, parseLibrary, type Song, TICKS_PER_BEAT } from "../skills/kalimba-library/scripts/library";
 import { KALIMBA_TINES, parseTuning, semitone, songCount, tineCount, tokenizeNoteLine } from "../src/songs";
 import { likelyMelody, type Midi, readMidi, titleOf, toSong } from "./midi";
-import { store } from "./sources";
+import { keepFile, keptFile, openFiles } from "./sources";
 import { kalimbaSound } from "./sound";
 
 type Playlist = LibraryFile & { key: string };
@@ -27,26 +27,31 @@ let current: Playlist | undefined;
 /** The MIDI file of a song, to pick another part. */
 type Source = { midi: Midi; bytes: Uint8Array; part: number };
 const sources = new WeakMap<Song, Source>();
-const sourceKey = (playlist: Playlist, song: Song) => `${playlist.key}/${song.id}`;
+const sourceKey = (playlist: { key: string }, song: Song) => `${playlist.key}/${song.id}`;
 
-// Without this storage, parts can be picked until the page closes.
+/** The songs this page has shown. Undo can bring back any of them, also one that came from another tab. */
+const shown = new Set<string>();
+
+/** Reads the storage, so it has what other tabs just saved. Throws if a playlist is damaged. */
+function neededSources() {
+  const needed = new Set(shown);
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(PREFIX)) continue;
+    const { songs } = JSON.parse(localStorage.getItem(key)!) as LibraryFile;
+    for (const song of songs) needed.add(sourceKey({ key }, song));
+  }
+  return needed;
+}
+
 const keepSource = (playlist: Playlist, song: Song, { bytes, part }: Source) =>
-  store("readwrite", (s) => s.put({ bytes, part }, sourceKey(playlist, song))).catch(() => {});
+  keepFile(sourceKey(playlist, song), { bytes, part });
 
 async function sourceOf(playlist: Playlist, song: Song) {
   if (!sources.has(song)) {
-    const kept = await store("readonly", (s) => s.get(sourceKey(playlist, song))).catch(() => undefined);
+    const kept = await keptFile(sourceKey(playlist, song));
     if (kept) sources.set(song, { ...kept, midi: readMidi(kept.bytes) });
   }
   return sources.get(song);
-}
-
-/** Songs that were removed keep their files until the next visit, for Undo. */
-async function forgetSources() {
-  const used = new Set(playlists.flatMap((p) => p.songs.map((song) => sourceKey(p, song))));
-  for (const key of await store("readonly", (s) => s.getAllKeys())) {
-    if (!used.has(key as string)) await store("readwrite", (s) => s.delete(key));
-  }
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...content: (string | Node)[]) => {
@@ -102,17 +107,21 @@ function load() {
       damaged++;
       return [];
     });
+  for (const p of playlists) for (const song of p.songs) shown.add(sourceKey(p, song));
   return damaged;
 }
 
 // shortcut: localStorage holds about 5 MB, some 1,500 songs. Move to IndexedDB if people fill it.
+/** Returns whether it worked. */
 function save(playlist: Playlist) {
   try {
     localStorage.setItem(playlist.key, fileText(playlist));
+    return true;
   } catch {
     complain(saveProblems, "This change is not saved", [
       "Your browser's storage is full or turned off. Export the playlist to keep it.",
     ]);
+    return false;
   }
 }
 
@@ -547,9 +556,14 @@ libraryFiles.onchange = async () => {
     const old = playlists.find((p) => p.name === wanted);
     clearMessages();
     if (!old || !playlists.includes(playlist)) return;
-    old.name = playlist.name;
+    const { name } = playlist;
     playlist.name = wanted;
-    save(playlist);
+    // The old one goes only when the new one is safe.
+    if (!save(playlist)) {
+      playlist.name = name;
+      return;
+    }
+    old.name = name;
     current = playlist;
     discard(old, `Replaced the old "${wanted}".`);
   }, `Replace the old ${wanted}`);
@@ -604,7 +618,8 @@ try {
     complain(importProblems, `${damaged === 1 ? "One playlist is" : `${damaged} playlists are`} damaged and cannot be shown`, [
       "Your other playlists are fine. If you exported it before, import that file.",
     ]);
-  } else forgetSources().catch(() => {});
+  }
+  openFiles(neededSources);
   current = playlists.find((p) => p.key === localStorage.getItem(LAST_OPEN));
 } catch {
   complain(importProblems, "Your playlists cannot be shown", ["Your browser does not let this page read its storage."]);
