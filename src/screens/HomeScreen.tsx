@@ -51,7 +51,7 @@ type Row = SongSummary | "summary";
 
 const AnimatedPager = Animated.createAnimatedComponent(PagerView);
 
-const TUNED_HELPER = "Retune a few tines by a half step before playing.";
+const TUNED_HELPER = "Retune the listed tines before playing.";
 
 export default function HomeScreen() {
   const navigation = useNavigation();

@@ -193,7 +193,7 @@ if (import.meta.main) {
     if (!read || !file) throw new Error('Use: bun convert.ts <western|sargam> <file>');
     const tab = read(readFileSync(file, 'utf8'));
     if (!tab) throw new Error('This song does not fit 17 keys, even with two tines retuned.');
-    if (tab.skipped) console.error(`${tab.skipped} notes do not fit and became ×. The app hides songs like this.`);
+    if (tab.skipped) console.error(`${tab.skipped} notes do not fit and became ×. The app marks them.`);
     if (tab.octavesUnsure) console.error('Some octave marks seem to be missing. Check the song by ear.');
     console.log(JSON.stringify(tab, null, 2));
   } catch (e) {

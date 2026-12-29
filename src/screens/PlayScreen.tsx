@@ -1,6 +1,6 @@
-import type { StaticScreenProps } from "@react-navigation/native";
+import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useKeepAwake } from "expo-keep-awake";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState, StyleSheet, View, useWindowDimensions } from "react-native";
 import { type AudioBuffer, AudioContext, AudioManager } from "react-native-audio-api";
 import Animated, {
@@ -16,16 +16,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DockButton, DockLabel } from "../components/DockButton";
 import { Icon } from "../components/Icon";
-import { KalimbaDiagram, TINE_ROW } from "../components/KalimbaDiagram";
+import { KalimbaDiagram, TINE_ROW, thumbColor } from "../components/KalimbaDiagram";
+import { Slider } from "../components/Slider";
 import { Text } from "../components/Text";
 import { TICKS_PER_BEAT } from "../library";
-import { lowerOf, parseTuning, timelineOf, tinesOf } from "../songs";
+import { type KeyCount, countInOf, lineAt, lowerOf, parseTuning, timelineOf, tineCount, tinesOf } from "../songs";
 import { click, play, pluckOf } from "../sound";
+import { SPEED_STEP, clampSpeed, placeOf, scaleOf, speedAt, ticksPerSecond } from "../speed";
 import { getSong, useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 
-const SPEEDS = [0.5, 0.75, 1];
-const PX_PER_TICK = 3;
+/** The tallest a note is drawn. A longer one has a tail. */
+const NOTE = 28;
+/** Wider than a tine, so its number can be read from a music stand. Each note ends before the next, so they never overlap. */
+const NOTE_WIDTH = 26;
 /** Sound is handed to the audio clock this far ahead, so a busy moment in JS is not heard. */
 const AHEAD = 0.25;
 /** Seconds the falling notes may be off from the sound. */
@@ -41,20 +45,26 @@ type Timeline = NonNullable<ReturnType<typeof timelineOf>>;
 const Score = memo(function Score({
   c,
   timeline,
-  tines,
+  keyCount,
+  scale,
 }: {
   c: Palette;
   timeline: Timeline;
-  tines: readonly string[];
+  keyCount: KeyCount;
+  scale: number;
 }) {
+  const { notes, skips, end, timing, cycleTicks } = timeline;
+  const tines = tinesOf(keyCount);
   const lines: { at: number; strong: boolean }[] = [];
-  for (let bar = 0; bar < timeline.end; bar += timeline.cycleTicks) {
+  for (let bar = 0; bar < end; bar += cycleTicks) {
     let at = bar;
-    for (const beats of timeline.timing.cycle) {
+    for (const beats of timing.cycle) {
       lines.push({ at, strong: at === bar });
       at += beats * TICKS_PER_BEAT;
     }
   }
+  const byTine = new Map<string, typeof notes>(tines.map((t) => [t, []]));
+  for (const n of notes) byTine.get(n.tine)?.push(n);
   return (
     <>
       {lines.map(({ at, strong }) => (
@@ -62,36 +72,47 @@ const Score = memo(function Score({
           key={at}
           style={[
             styles.barLine,
-            {
-              bottom: at * PX_PER_TICK,
-              height: strong ? 2 : StyleSheet.hairlineWidth,
-              backgroundColor: strong ? c.borderStrong : c.border,
-            },
+            { bottom: at * scale, backgroundColor: strong ? c.subtle : c.borderStrong },
           ]}
         />
       ))}
+      {skips.map((at) => (
+        <Text
+          key={at}
+          allowFontScaling={false}
+          style={[styles.skip, { bottom: at * scale, color: c.warn }]}
+        >
+          ×
+        </Text>
+      ))}
       <View style={styles.lanes}>
-        {tines.map((tine) => (
+        {tines.map((tine, lane) => (
           <View key={tine} style={styles.lane}>
-            {timeline.notes
-              .filter((n) => n.tine === tine)
-              .map((n) => (
-                <View
-                  key={n.at}
-                  style={[
-                    styles.note,
-                    {
-                      bottom: n.at * PX_PER_TICK,
-                      height: Math.min(28, n.ticks * PX_PER_TICK - 2),
-                      backgroundColor: c.accent,
-                    },
-                  ]}
-                >
-                  <Text allowFontScaling={false} style={[styles.noteText, { color: c.onAccent }]}>
-                    {tine}
-                  </Text>
+            {byTine.get(tine)!.map((n) => {
+              const color = thumbColor(c, lane, keyCount);
+              const length = n.ticks * scale * 0.9;
+              const height = Math.min(NOTE, length);
+              const digit = Math.min(16, Math.floor(height / 1.5));
+              return (
+                <View key={n.at} style={[styles.place, { bottom: n.at * scale }]}>
+                  {length > NOTE && (
+                    <View style={[styles.tail, { height: length, backgroundColor: color }]} />
+                  )}
+                  <View
+                    style={[styles.note, { height, backgroundColor: color }]}
+                  >
+                    {digit >= 8 && (
+                      <Text
+                        allowFontScaling={false}
+                        style={[styles.noteText, { color: c.onAccent, fontSize: digit, lineHeight: digit * 1.5 }]}
+                      >
+                        {tine}
+                      </Text>
+                    )}
+                  </View>
                 </View>
-              ))}
+              );
+            })}
           </View>
         ))}
       </View>
@@ -115,24 +136,61 @@ export default function PlayScreen({
   }, [id, lower, keyCount]);
   const timeline = useMemo(() => song && timelineOf(song), [song]);
   const tuning = useMemo(() => parseTuning(song?.tuning ?? []), [song]);
-  const tines = useMemo(() => tinesOf(keyCount), [keyCount]);
+  const navigation = useNavigation();
+  useLayoutEffect(() => navigation.setOptions({ title: song?.title }), [navigation, song]);
 
-  // The count-in is one cycle long.
-  const startTick = timeline ? timeline.timing.start - timeline.cycleTicks : 0;
   const [playing, setPlaying] = useState(false);
-  const [speedIdx, setSpeedIdx] = useState(SPEEDS.length - 1);
-  const firstLyric = timeline?.notes[0].lyric;
-  const [lyric, setLyric] = useState(firstLyric);
-  const tick = useSharedValue(startTick);
-  const position = useRef(startTick);
+  // In percent. The sound starts anew at each speed, so it waits for the finger to lift.
+  const [speed, setSpeed] = useState(100);
+  const [shownSpeed, setShownSpeed] = useState(100);
+  const changeSpeed = (to: number) => {
+    setShownSpeed(to);
+    setSpeed(to);
+  };
+  const first = timeline?.timing.start ?? 0;
+  const last = timeline?.end ?? 1;
+  const [line, setLine] = useState(0);
+  /** The line the sound starts from. A new object starts the sound again from `position`. */
+  const [start, setStart] = useState({ line: 0 });
+  /** The tick of that line. Before it is the count-in. */
+  const begin = timeline?.lines[start.line].at ?? 0;
+  const [looping, setLooping] = useState(false);
+  const [ended, setEnded] = useState(false);
+  /** The number of the beat in its cycle, while counting in. */
+  const [count, setCount] = useState<number | null>(null);
+  /** Where the finger holds the progress slider, and the line there. */
+  const held = useSharedValue<number | null>(null);
+  const [heldLine, setHeldLine] = useState<number | null>(null);
+  const position = useRef(timeline ? countInOf(timeline.lines, 0, timeline.cycleTicks) : 0);
+  // At rest the first notes wait on the line. Playing goes back to the count-in.
+  const tick = useSharedValue(first);
   const closing = useRef<Promise<unknown>>(undefined);
 
-  const restart = useCallback(() => {
-    setPlaying(false);
-    setLyric(firstLyric);
-    position.current = startTick;
-    tick.set(startTick);
-  }, [startTick, tick, firstLyric]);
+  const jump = useCallback(
+    (to: number) => {
+      if (!timeline) return;
+      position.current = countInOf(timeline.lines, to, timeline.cycleTicks);
+      tick.set(timeline.lines[to].at);
+      setStart({ line: to });
+      setLine(to);
+      setCount(null);
+      setEnded(false);
+    },
+    [timeline, tick],
+  );
+
+  const [melody, setMelody] = useState(true);
+  const [clicks, setClicks] = useState(false);
+  // Read while playing, so turning one on or off does not start the sound again.
+  const heard = useRef({ melody, clicks });
+  useEffect(() => {
+    heard.current = { melody, clicks };
+  }, [melody, clicks]);
+
+  const [stage, setStage] = useState(0);
+  const scale = timeline
+    ? scaleOf(stage, ticksPerSecond(timeline.timing.bpm, speed))
+    : 1;
 
   const [failed, setFailed] = useState(false);
   const fail = useCallback((e: unknown) => {
@@ -146,7 +204,7 @@ export default function PlayScreen({
     // Pressing Play after a failure clears it, which tries again.
     if (failed) return;
     let left = false;
-    const bends = new Map(tuning.map((t) => [t.label, t.direction === "sharp" ? 1 : -1]));
+    const bends = new Map(tuning.map((t) => [t.label, t.semitones]));
     const used = [...new Set(timeline?.notes.map((n) => n.tine))];
     Promise.all(used.map(async (t) => [t, await pluckOf(t, bends.get(t) ?? 0)] as const))
       .then((made) => !left && setSounds(new Map(made)))
@@ -156,11 +214,11 @@ export default function PlayScreen({
     };
   }, [timeline, tuning, failed, fail]);
 
-  const speed = SPEEDS[speedIdx];
   useEffect(() => {
     if (!playing || !timeline || !sounds) return;
-    const { timing, notes, cycleTicks, end } = timeline;
-    const secPerTick = 60 / (timing.bpm * speed * TICKS_PER_BEAT);
+    const { timing, notes, lines, cycleTicks, end } = timeline;
+    const beatsInCycle = cycleTicks / TICKS_PER_BEAT;
+    const secPerTick = 1 / ticksPerSecond(timing.bpm, speed);
     const from = position.current;
     // The tuner leaves iOS set to record.
     AudioManager.setSystemOptions({ ios: { category: "playback", mode: "default", options: [] } });
@@ -171,7 +229,8 @@ export default function PlayScreen({
     let closed = false;
     ctx.resume().catch((e) => !closed && fail(e));
     const timeOf = (t: number) => 0.2 + (t - from) * secPerTick;
-    const waiting = notes.filter((n) => n.at >= from);
+    const loopEnd = looping ? lines[start.line].end : Infinity;
+    const waiting = notes.filter((n) => n.at >= Math.max(from, begin) && n.at < loopEnd);
     let nextBeat = Math.ceil(from / TICKS_PER_BEAT) * TICKS_PER_BEAT;
     // Where the falling notes were at a moment of the phone's clock, once they move.
     let fall: { at: number; ms: number } | null = null;
@@ -203,16 +262,28 @@ export default function PlayScreen({
           }),
         );
       }
-      for (; nextBeat < timing.start && timeOf(nextBeat) < now + AHEAD; nextBeat += TICKS_PER_BEAT) {
-        click(ctx, nextBeat % cycleTicks === 0, timeOf(nextBeat));
+      for (; nextBeat < end && timeOf(nextBeat) < now + AHEAD; nextBeat += TICKS_PER_BEAT) {
+        if (nextBeat < begin || heard.current.clicks) {
+          click(ctx, nextBeat % cycleTicks === 0, timeOf(nextBeat));
+        }
       }
       while (waiting.length > 0 && timeOf(waiting[0].at) < now + AHEAD) {
         const note = waiting.shift()!;
-        play(ctx, sounds.get(note.tine)!, timeOf(note.at));
+        if (heard.current.melody) play(ctx, sounds.get(note.tine)!, timeOf(note.at));
       }
-      // Only a new line of lyrics renders the screen again.
-      setLyric((notes.findLast((n) => n.at <= at) ?? notes[0]).lyric);
-      if (at >= end + RING / secPerTick) restart();
+      // Only a new line, or a beat of the count-in, renders the screen again.
+      setLine(lineAt(lines, Math.max(at, begin)));
+      const beat = Math.floor(at / TICKS_PER_BEAT) % beatsInCycle;
+      setCount(at < begin ? ((beat + beatsInCycle) % beatsInCycle) + 1 : null);
+      if (at >= loopEnd) {
+        clearInterval(timer);
+        jump(start.line);
+      } else if (at >= end + RING / secPerTick) {
+        clearInterval(timer);
+        jump(0);
+        setPlaying(false);
+        setEnded(true);
+      }
     }, 50);
 
     return () => {
@@ -221,7 +292,7 @@ export default function PlayScreen({
       closed = true;
       closing.current = ctx.close().catch(() => {});
     };
-  }, [playing, speed, timeline, sounds, tick, restart, fail]);
+  }, [playing, speed, timeline, sounds, tick, begin, looping, start, jump, fail]);
 
   // After the effect above, so the last context is closing already.
   useEffect(
@@ -239,21 +310,28 @@ export default function PlayScreen({
     return () => sub.remove();
   }, []);
 
-  const plucks = useMemo(
-    () =>
-      (timeline?.notes ?? []).map((n) => ({
-        from: n.at,
-        // Off a little early, so the same tine twice in a row blinks.
-        to: n.at + n.ticks * 0.85,
-        index: tines.indexOf(n.tine),
-      })),
-    [timeline, tines],
-  );
+  const plucks = useMemo(() => {
+    const tines = tinesOf(keyCount);
+    return (timeline?.notes ?? []).map((n) => ({
+      from: n.at,
+      // Off a little early, so the same tine twice in a row blinks.
+      to: n.at + n.ticks * 0.85,
+      index: tines.indexOf(n.tine),
+    }));
+  }, [timeline, keyCount]);
   const lit = useDerivedValue(() => {
     const t = tick.get();
-    return plucks.find((p) => p.from <= t && t < p.to)?.index ?? -1;
+    return plucks.find((p) => p.from >= begin && p.from <= t && t < p.to)?.index ?? -1;
   });
-  const falling = useAnimatedStyle(() => ({ transform: [{ translateY: tick.get() * PX_PER_TICK }] }));
+  const falling = useAnimatedStyle(() => ({ transform: [{ translateY: tick.get() * scale }] }));
+  const progress = useDerivedValue(
+    // Rounded, so the thumb is only drawn again when it moves about a pixel.
+    () =>
+      held.get() ??
+      Math.round(1000 * Math.min(1, Math.max(0, (tick.get() - first) / (last - first)))) / 1000,
+  );
+  const speedPlace = placeOf(shownSpeed);
+  const speedThumb = useDerivedValue(() => speedPlace);
 
   if (!song || !timeline) {
     return (
@@ -263,20 +341,50 @@ export default function PlayScreen({
     );
   }
 
+  const { lines } = timeline;
+  const placeLine = (place: number) => lineAt(lines, first + place * (last - first));
+  const shownLine = heldLine ?? line;
+  const seek = (to: number) => {
+    // Before letting go of the thumb, so it does not flash at the old place.
+    jump(to);
+    held.set(null);
+    setHeldLine(null);
+  };
+  const message = failed
+    ? "The sound could not start. Tap Play to try again."
+    : playing
+      ? !sounds && "Getting the sound ready…"
+      : ended
+        ? "That was the whole song. Tap Play to go again."
+        : tuning.length > 0 &&
+          line === 0 &&
+          `Tune ${tineCount(tuning.length)} first, to the copper letters below.`;
+
   const words = (
-    <View>
-      <Text numberOfLines={1} style={[styles.title, { color: c.text }]}>
-        {song.title}
+    <View style={styles.words}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        style={[styles.lyric, { color: c.text }]}
+      >
+        {lines[shownLine].lyric ?? ""}
       </Text>
       <Text
-        numberOfLines={2}
-        accessibilityLiveRegion={failed ? "polite" : "none"}
-        style={[styles.lyric, { color: failed ? c.warn : c.muted }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        style={[styles.lyric, { color: c.muted }]}
       >
-        {failed ? "The sound could not start. Tap Play to try again." : (lyric ?? "")}
+        {lines[shownLine + 1]?.lyric ?? ""}
       </Text>
     </View>
   );
+  const toggle = (on: boolean) => ({
+    compact: true,
+    selected: on,
+    background: on ? c.accentSoft : c.well,
+  });
 
   return (
     <View
@@ -294,40 +402,113 @@ export default function PlayScreen({
       {!wide && words}
       <View style={styles.root}>
         <View
-          accessible
-          accessibilityLabel="Notes falling onto the tines"
+          onLayout={(e) => setStage(e.nativeEvent.layout.height)}
           style={[styles.stage, { borderBottomColor: c.accent }]}
         >
-          <Animated.View style={[styles.score, { height: timeline.end * PX_PER_TICK }, falling]}>
-            <Score c={c} timeline={timeline} tines={tines} />
-          </Animated.View>
+          <View accessible accessibilityLabel="Notes falling onto the tines" style={StyleSheet.absoluteFill}>
+            {stage > 0 && (
+              <Animated.View style={[styles.score, { height: timeline.end * scale }, falling]}>
+                <Score c={c} timeline={timeline} keyCount={keyCount} scale={scale} />
+                {/* Notes before the line it starts from are not played. */}
+                {begin > first && (
+                  <View style={[styles.cover, { height: begin * scale - 1, backgroundColor: c.bg }]} />
+                )}
+              </Animated.View>
+            )}
+          </View>
+          {count !== null && (
+            <Text allowFontScaling={false} style={[styles.count, { color: c.text }]}>
+              {count}
+            </Text>
+          )}
+          <View pointerEvents="none" accessibilityLiveRegion="polite" style={styles.messageRow}>
+            {message && (
+              <Text
+                style={[
+                  styles.message,
+                  { backgroundColor: failed ? c.warnSoft : c.accentSoft, color: failed ? c.warn : c.text },
+                ]}
+              >
+                {message}
+              </Text>
+            )}
+          </View>
         </View>
-        <KalimbaDiagram c={c} keyCount={keyCount} tuning={tuning} lit={lit} />
+        <KalimbaDiagram c={c} keyCount={keyCount} tuning={tuning} lit={lit} short={wide} />
       </View>
       <View style={wide && styles.side}>
         {wide && words}
+        <View style={styles.sliderRow}>
+          <Slider
+            c={c}
+            label="Place in the song"
+            value={`Line ${shownLine + 1} of ${lines.length}`}
+            place={progress}
+            onChange={(place) => {
+              held.set(place);
+              setHeldLine(placeLine(place));
+            }}
+            onDone={(place) => seek(placeLine(place))}
+            onCancel={() => {
+              held.set(null);
+              setHeldLine(null);
+            }}
+            onStep={(by) => seek(Math.min(lines.length - 1, Math.max(0, line + by)))}
+          />
+        </View>
         <View style={styles.controls}>
-          <DockButton hint="Start again" compact background={c.well} onPress={restart}>
+          <DockButton hint="Start again" compact background={c.well} onPress={() => seek(0)}>
             <Icon name="restart" size={20} color={c.text} />
           </DockButton>
           <DockButton
+            hint="Repeat this line"
+            {...toggle(looping)}
+            onPress={() => {
+              if (!looping) setStart({ line });
+              setLooping(!looping);
+            }}
+          >
+            <Icon name="repeat" size={20} color={looping ? c.accent : c.muted} />
+          </DockButton>
+          <DockButton
             hint={playing ? "Pause" : "Play"}
-            background={c.accentSoft}
+            compact
+            background={c.accent}
             onPress={() => {
               setFailed(false);
+              setEnded(false);
               setPlaying((v) => !v);
             }}
           >
-            <Icon name={playing ? "pause" : "play"} filled size={20} color={c.accent} />
-            <DockLabel color={c.accent}>{playing ? "Pause" : "Play"}</DockLabel>
+            <Icon name={playing ? "pause" : "play"} filled size={22} color={c.onAccent} />
           </DockButton>
+          <DockButton hint="Melody" {...toggle(melody)} onPress={() => setMelody((v) => !v)}>
+            <Icon name={melody ? "volume" : "volume-off"} size={20} color={melody ? c.accent : c.muted} />
+          </DockButton>
+          <DockButton hint="Click on every beat" {...toggle(clicks)} onPress={() => setClicks((v) => !v)}>
+            <Icon name="metronome" size={20} color={clicks ? c.accent : c.muted} />
+          </DockButton>
+        </View>
+        <View style={styles.sliderRow}>
+          <Slider
+            c={c}
+            label="Speed"
+            value={`${shownSpeed}%`}
+            place={speedThumb}
+            middle
+            onChange={(place) => setShownSpeed(speedAt(place))}
+            onDone={(place) => changeSpeed(speedAt(place))}
+            onCancel={() => setShownSpeed(speed)}
+            onStep={(by) => changeSpeed(clampSpeed(speed + by * SPEED_STEP))}
+          />
           <DockButton
-            hint={`Speed ${speed * 100}%. Tap to change.`}
-            background={c.well}
-            onPress={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
+            hint={shownSpeed === 100 ? "Speed 100%" : `Speed ${shownSpeed}%. Tap for 100%.`}
+            compact
+            background={shownSpeed === 100 ? undefined : c.well}
+            onPress={() => changeSpeed(100)}
           >
-            <Icon name="gauge" size={18} color={c.muted} />
-            <DockLabel color={c.text}>{`${speed * 100}%`}</DockLabel>
+            <Icon name={shownSpeed === 100 ? "gauge" : "restart"} size={16} color={c.muted} />
+            <DockLabel color={c.text}>{`${shownSpeed}%`}</DockLabel>
           </DockButton>
         </View>
       </View>
@@ -338,24 +519,36 @@ export default function PlayScreen({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   missing: { alignItems: "center", justifyContent: "center", padding: 24 },
-  title: { fontSize: 20, fontWeight: "700", textAlign: "center" },
   // Always two lines high, so the notes do not jump when the lyric changes.
-  lyric: { fontSize: 15, lineHeight: 20, minHeight: 40, textAlign: "center", marginTop: 4 },
+  words: { height: 46 },
+  lyric: { fontSize: 16, lineHeight: 22, height: 23, textAlign: "center" },
   stage: { flex: 1, overflow: "hidden", borderBottomWidth: 3 },
   score: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  barLine: { position: "absolute", left: 0, right: 0 },
+  cover: { position: "absolute", left: 0, right: 0, bottom: 0, opacity: 0.75 },
+  barLine: { position: "absolute", left: 0, right: 0, height: 1 },
+  skip: { position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: 20, lineHeight: 24 },
   lanes: { ...StyleSheet.absoluteFill, flexDirection: "row", ...TINE_ROW },
   lane: { flex: 1 },
+  place: { position: "absolute", left: -20, right: -20, paddingHorizontal: 20, alignItems: "center" },
   note: {
-    position: "absolute",
-    left: 0,
-    right: 0,
+    width: NOTE_WIDTH,
     borderRadius: 5,
     alignItems: "center",
     justifyContent: "flex-end",
-    overflow: "hidden",
   },
-  noteText: { fontSize: 10, lineHeight: 15, fontFamily: FONTS.notes, fontWeight: "800" },
-  side: { width: 220, paddingLeft: 12, justifyContent: "center" },
-  controls: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, paddingTop: 12 },
+  tail: { position: "absolute", bottom: 0, width: 4, borderRadius: 2, opacity: 0.4 },
+  noteText: { fontFamily: FONTS.notes, fontWeight: "800" },
+  count: {
+    ...StyleSheet.absoluteFill,
+    textAlign: "center",
+    textAlignVertical: "center",
+    fontSize: 72,
+    lineHeight: 88,
+    fontWeight: "700",
+  },
+  messageRow: { position: "absolute", top: 8, left: 0, right: 0, alignItems: "center" },
+  message: { fontSize: 14, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, overflow: "hidden", textAlign: "center" },
+  side: { width: 324, paddingLeft: 12, justifyContent: "center" },
+  sliderRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  controls: { flexDirection: "row", justifyContent: "center", gap: 8 },
 });

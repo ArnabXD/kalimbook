@@ -19,6 +19,8 @@ type Props = {
   tuning?: TuningChange[];
   used?: Set<string>;
   compact?: boolean;
+  /** Shorter tines, for a screen that is not tall. */
+  short?: boolean;
   /** Index of the tine to light up, or -1. Changes without a React render. */
   lit?: SharedValue<number>;
 };
@@ -26,8 +28,13 @@ type Props = {
 /** Where the tines start and how far apart they are, for lanes that must end on them. */
 export const TINE_ROW = { paddingHorizontal: 10, gap: 2 };
 
-function LitTine({ c, label, index, lit }: {
+/** Tines on the left are for the left thumb. The two thumbs have their own color. */
+export const thumbColor = (c: Palette, index: number, keyCount: KeyCount) =>
+  index < Math.floor(keyCount / 2) ? c.accent : c.info;
+
+function LitTine({ c, color, label, index, lit }: {
   c: Palette;
+  color: string;
   label: string;
   index: number;
   lit: SharedValue<number>;
@@ -37,7 +44,7 @@ function LitTine({ c, label, index, lit }: {
     <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.tine, styles.litTine, { backgroundColor: c.accent }, shown]}
+      style={[styles.tine, styles.litTine, { backgroundColor: color }, shown]}
     >
       <Text allowFontScaling={false} style={[styles.tineNum, { color: c.onAccent, fontWeight: "800" }]}>
         {label}
@@ -56,11 +63,12 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   tuning = [],
   used,
   compact = false,
+  short = false,
   lit,
 }: Props) {
   const tuningByLabel = new Map(tuning.map((t) => [t.label, t]));
-  const maxHeight = compact ? 52 : 96;
-  const minHeight = compact ? 22 : 44;
+  const maxHeight = compact ? 52 : short ? 64 : 96;
+  const minHeight = compact ? 22 : short ? 34 : 44;
   // iOS masks a view whose corners differ, and redraws it too slowly for smooth notes. So all
   // four are round, and the row hides the top ones.
   const corner = compact ? 3 : 6;
@@ -159,7 +167,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                   </Text>
                 )}
                 {lit && (
-                  <LitTine c={c} label={label} index={idx} lit={lit} />
+                  <LitTine c={c} color={thumbColor(c, idx, keyCount)} label={label} index={idx} lit={lit} />
                 )}
               </View>
 
@@ -169,7 +177,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                   style={[
                     styles.tineLetter,
                     {
-                      color: change ? c.accent : "#CBB8A3",
+                      color: change ? c.woodAccent : "#CBB8A3",
                       fontWeight: change ? "800" : "500",
                     },
                   ]}
@@ -248,13 +256,13 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   tineNum: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: FONTS.notes,
-    lineHeight: 15,
+    lineHeight: 18,
   },
   tineLetter: {
     marginTop: 4,
-    fontSize: 10,
+    fontSize: 11,
   },
   soundhole: {
     position: "absolute",

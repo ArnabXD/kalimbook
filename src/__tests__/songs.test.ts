@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { type Song, keysUsedOf, lowerOf, noteRuns, searchSongs, searchTextOf, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
+import { type Song, countInOf, keysUsedOf, lineAt, lowerOf, noteRuns, parseTuning, searchSongs, searchTextOf, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
 import { parseLibrary } from '../library';
 import starter from '../starter.json';
 import { songs } from './fixture';
@@ -25,6 +25,20 @@ test('lyrics and credits match on the exact phrase only', () => {
   assert.deepEqual(titles('star up'), [TWINKLE]);
   assert.deepEqual(titles('up star'), []);
   assert.deepEqual(titles('nobody known'), [TWINKLE]);
+});
+
+test('a tuning says how far the tine moves', () => {
+  const [half] = parseTuning(['4: F → F♯']);
+  assert.equal(half.semitones, 1);
+  assert.equal(half.direction, 'sharp');
+  const [down] = parseTuning(['1: C → B♭']);
+  assert.equal(down.semitones, -2);
+  const [same] = parseTuning(['4: F → F♭']);
+  assert.equal(same.semitones, -1);
+  const [far] = parseTuning(['3: E → D♭']);
+  assert.equal(far.semitones, -3);
+  const [plain] = parseTuning(['2: D → F']);
+  assert.equal(plain.semitones, 3);
 });
 
 test('keysUsedOf lists distinct tines from lowest to highest pitch', () => {
@@ -100,16 +114,21 @@ test('puts timed notes on a timeline, through a lowered song too', () => {
       ],
     }],
   })).songs;
-  assert.deepEqual(timelineOf(song), {
+  const timeline = timelineOf(song)!;
+  assert.deepEqual(timeline, {
     timing: { bpm: 60, cycle: [3, 3], start: 120 },
     notes: [
-      { at: 120, ticks: 24, tine: '1°', lyric: 'La la' },
-      { at: 156, ticks: 12, tine: '2°', lyric: 'La la' },
-      { at: 168, ticks: 48, tine: '3°', lyric: undefined },
+      { at: 120, ticks: 24, tine: '1°' },
+      { at: 156, ticks: 12, tine: '2°' },
+      { at: 168, ticks: 48, tine: '3°' },
     ],
+    skips: [144],
+    lines: [{ at: 120, end: 168, lyric: 'La la' }, { at: 168, end: 216, lyric: undefined }],
     cycleTicks: 144,
     end: 216,
   });
+  assert.deepEqual([-24, 120, 167, 168, 999].map((at) => lineAt(timeline.lines, at)), [0, 0, 0, 1, 1]);
+  assert.deepEqual([0, 1].map((line) => countInOf(timeline.lines, line, 144)), [-24, 72]);
   const lowered = timelineOf(lowerOf(song, 17)!.song)!;
   assert.deepEqual(lowered.notes.map((n) => [n.at, n.tine]), [[120, '1'], [156, '2'], [168, '3']]);
   assert.equal(timelineOf({ ...song, timing: undefined }), null);

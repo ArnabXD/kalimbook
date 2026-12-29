@@ -40,8 +40,19 @@ test('says what is wrong with a file', () => {
   assert.throws(() => parseLibrary('{"name":"L","songs":[null]}'), /Song 1: needs a "title"/);
   assert.throws(() => parseLibrary(JSON.stringify({ name: 'L', songs: [FILE.songs[0], FILE.songs[0]] })), /used twice/);
   assert.throws(() => read({ url: 'javascript:alert(1)' }), /High Steps\): "url"/);
-  assert.throws(() => read({ tuning: ['4: F → G'] }), /"tuning"/);
+  assert.throws(() => read({ tuning: ['4: F → G♯♯'] }), /"tuning"/);
   assert.throws(() => read({ lines: [{ text: 'only words' }] }), /at least one line/);
   assert.throws(() => read({ lines: [{ text: '1 4°° 2', notes: true }] }), /line 1: 4°° is not on/);
   assert.throws(() => read({ lines: [{ text: 'S R G', notes: true }] }), /no notes 1 to 7/);
+  assert.throws(() => read({ lines: [{ text: '1 3̣ 2', notes: true }] }), /3̣ is not a tine/);
+});
+
+test('keeps the mark of a guessed tempo', () => {
+  const lines = [{ text: '1', notes: true, ticks: [24] }];
+  assert.equal(read({ lines, timing: { bpm: 90, bpmUnsure: true, cycle: [4] } }).timing?.bpmUnsure, true);
+});
+
+test('takes the low tines of a 21-key kalimba', () => {
+  const song = read({ lines: [{ text: '4̣ 5̣ 1 2', notes: true }] });
+  assert.deepEqual(song.lines[0].text, '4̣ 5̣ 1 2');
 });

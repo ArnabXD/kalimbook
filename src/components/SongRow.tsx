@@ -55,7 +55,9 @@ export const SongRow = memo(function SongRow({
     // Gesture Handler's, so a swipe to another tab cancels the press natively.
     <GesturePressable
       accessibilityRole="button"
-      accessibilityLabel={`${song.title}. ${sub ? `${sub}. ` : ""}${needs(song)}${saved ? ". Saved." : ""}`}
+      accessibilityLabel={`${song.title}. ${sub ? `${sub}. ` : ""}${needs(song)}${
+        song.skipped ? `. ${song.skipped} notes out of range.` : ""
+      }${saved ? ". Saved." : ""}`}
       onPress={() => onSelect(song.id)}
       android_ripple={{ color: c.well }}
       style={({ pressed }) => [
@@ -106,6 +108,13 @@ export const SongRow = memo(function SongRow({
           <View style={[styles.badge, { backgroundColor: c.accentSoft }]}>
             <Text style={[styles.badgeText, { color: c.accent }]}>
               Tune {song.tuning.length}
+            </Text>
+          </View>
+        )}
+        {song.skipped > 0 && (
+          <View style={[styles.badge, { backgroundColor: c.warnSoft }]}>
+            <Text style={[styles.badgeText, { color: c.warn }]}>
+              ×{song.skipped}
             </Text>
           </View>
         )}

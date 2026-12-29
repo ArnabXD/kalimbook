@@ -63,7 +63,7 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
     <Sheet title="How to read tabs" visible={visible} onClose={onClose} c={c}>
       <Text style={[styles.lead, { color: c.muted }]}>
         Songs are written for a standard C kalimba. Some need a few tines
-        retuned by a half step first.
+        retuned first.
       </Text>
 
       <KalimbaDiagram c={c} keyCount={keyCount} />
