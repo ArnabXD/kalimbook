@@ -1,5 +1,5 @@
-import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { type StaticScreenProps, useFocusEffect, useNavigation } from "@react-navigation/native";
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -37,6 +37,8 @@ export default function LibrariesScreen({
   /** The shared link being asked about. */
   const [link, setLink] = useState(params?.url);
   const { busy, notice, setNotice, say, run } = useTasks();
+  // Cleared on leaving: the library it names can be updated or removed on its own page.
+  useFocusEffect(useCallback(() => () => setNotice(null), [setNotice]));
 
   // A link opened while this page is already showing only changes the params.
   const [seen, setSeen] = useState(params);
