@@ -26,23 +26,20 @@ type Props = {
 /** Where the tines start and how far apart they are, for lanes that must end on them. */
 export const TINE_ROW = { paddingHorizontal: 10, gap: 2 };
 
-function LitTine({ c, label, index, retuned, lit }: {
+function LitTine({ c, label, index, lit }: {
   c: Palette;
   label: string;
   index: number;
-  retuned: boolean;
   lit: SharedValue<number>;
 }) {
   const shown = useAnimatedStyle(() => ({ opacity: lit.get() === index ? 1 : 0 }));
-  // A retuned tine already has the accent color.
-  const [back, ink] = retuned ? [c.text, c.bg] : [c.accent, c.onAccent];
   return (
     <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.tine, styles.litTine, { backgroundColor: back }, shown]}
+      style={[styles.tine, styles.litTine, { backgroundColor: c.accent }, shown]}
     >
-      <Text allowFontScaling={false} style={[styles.tineNum, { color: ink, fontWeight: "800" }]}>
+      <Text allowFontScaling={false} style={[styles.tineNum, { color: c.onAccent, fontWeight: "800" }]}>
         {label}
       </Text>
     </Animated.View>
@@ -97,13 +94,15 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
       >
         {tinesOf(keyCount).map((label, idx) => {
           const change = tuningByLabel.get(label);
+          const showTuningFill = change && !lit;
+          const ink = showTuningFill ? c.onAccent : c.tineText;
           const isUsed = used ? used.has(label) : true;
           const isGuide = keyCount === 17 && GUIDE_TINES.has(label);
           const h = Math.round(
             minHeight + (maxHeight - minHeight) * tineHeight(idx, keyCount),
           );
 
-          const bg = change
+          const bg = showTuningFill
             ? c.accent
             : isUsed
               ? c.tineUsed
@@ -135,7 +134,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                 )}
                 {change && !compact && (
                   <Text
-                    style={[styles.changeArrow, { color: c.onAccent }]}
+                    style={[styles.changeArrow, { color: ink }]}
                     allowFontScaling={false}
                   >
                     {change.direction === "sharp" ? "↑" : "↓"}
@@ -147,7 +146,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                     style={[
                       styles.tineNum,
                       {
-                        color: change ? c.onAccent : c.tineText,
+                        color: ink,
                         fontWeight: change ? "800" : isUsed ? "700" : "500",
                       },
                     ]}
@@ -156,7 +155,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                   </Text>
                 )}
                 {lit && (
-                  <LitTine c={c} label={label} index={idx} retuned={Boolean(change)} lit={lit} />
+                  <LitTine c={c} label={label} index={idx} lit={lit} />
                 )}
               </View>
 
