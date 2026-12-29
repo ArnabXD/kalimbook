@@ -1,6 +1,8 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { type Song, keysUsedOf, lowerOf, noteRuns, searchSongs, searchTextOf, summaryOf, tinesOf, tokenizeNoteLine } from '../songs';
+import { type Song, keysUsedOf, lowerOf, noteRuns, searchSongs, searchTextOf, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
+import { parseLibrary } from '../library';
+import starter from '../starter.json';
 import { songs } from './fixture';
 
 const search = (list: Song[], query: string) =>
@@ -86,3 +88,34 @@ for (const keyCount of [17, 21] as const) {
     assert.ok(octaves > 0 && count > octaves); // both kinds were checked
   });
 }
+
+test('puts timed notes on a timeline, through a lowered song too', () => {
+  const [song] = parseLibrary(JSON.stringify({
+    name: 'L',
+    songs: [{
+      id: 1, title: 'T', timing: { bpm: 60, cycle: [3, 3], start: 120 },
+      lines: [
+        { text: 'La la' }, { text: '1° × 2°', notes: true, ticks: [24, 12, 12] },
+        { text: '3°', notes: true, ticks: [48] },
+      ],
+    }],
+  })).songs;
+  assert.deepEqual(timelineOf(song), {
+    timing: { bpm: 60, cycle: [3, 3], start: 120 },
+    notes: [
+      { at: 120, ticks: 24, tine: '1°', lyric: 'La la' },
+      { at: 156, ticks: 12, tine: '2°', lyric: 'La la' },
+      { at: 168, ticks: 48, tine: '3°', lyric: undefined },
+    ],
+    cycleTicks: 144,
+    end: 216,
+  });
+  const lowered = timelineOf(lowerOf(song, 17)!.song)!;
+  assert.deepEqual(lowered.notes.map((n) => [n.at, n.tine]), [[120, '1'], [156, '2'], [168, '3']]);
+  assert.equal(timelineOf({ ...song, timing: undefined }), null);
+  assert.equal(timelineOf({ ...song, lines: [{ text: '×', notes: true, ticks: [24] }] }), null);
+});
+
+test('every starter tune can be played along with', () => {
+  for (const song of parseLibrary(JSON.stringify(starter)).songs) assert.ok(timelineOf(song), song.title);
+});

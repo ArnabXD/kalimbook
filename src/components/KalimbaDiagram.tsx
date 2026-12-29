@@ -1,4 +1,6 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 
 import {
   GUIDE_TINES,
@@ -17,18 +19,47 @@ type Props = {
   tuning?: TuningChange[];
   used?: Set<string>;
   compact?: boolean;
+  /** Index of the tine to light up, or -1. Changes without a React render. */
+  lit?: SharedValue<number>;
 };
+
+/** Where the tines start and how far apart they are, for lanes that must end on them. */
+export const TINE_ROW = { paddingHorizontal: 10, gap: 2 };
+
+function LitTine({ c, label, index, retuned, lit }: {
+  c: Palette;
+  label: string;
+  index: number;
+  retuned: boolean;
+  lit: SharedValue<number>;
+}) {
+  const shown = useAnimatedStyle(() => ({ opacity: lit.get() === index ? 1 : 0 }));
+  // A retuned tine already has the accent color.
+  const [back, ink] = retuned ? [c.text, c.bg] : [c.accent, c.onAccent];
+  return (
+    <Animated.View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.tine, styles.litTine, { backgroundColor: back }, shown]}
+    >
+      <Text allowFontScaling={false} style={[styles.tineNum, { color: ink, fontWeight: "800" }]}>
+        {label}
+      </Text>
+    </Animated.View>
+  );
+}
 
 /**
  * Physical 17- or 21-key C kalimba tine bridge diagram drawn with pure View geometry.
  * Highlights retuned tines in accent copper/amber and marks tines used in a song.
  */
-export function KalimbaDiagram({
+export const KalimbaDiagram = memo(function KalimbaDiagram({
   c,
   keyCount,
   tuning = [],
   used,
   compact = false,
+  lit,
 }: Props) {
   const tuningByLabel = new Map(tuning.map((t) => [t.label, t]));
   const maxHeight = compact ? 52 : 96;
@@ -49,7 +80,7 @@ export function KalimbaDiagram({
           borderColor: c.woodBorder,
           paddingTop: compact ? 8 : 10,
           paddingBottom: compact ? 8 : 14,
-          paddingHorizontal: compact ? 8 : 10,
+          paddingHorizontal: compact ? 8 : TINE_ROW.paddingHorizontal,
           borderRadius: compact ? 12 : 16,
         },
       ]}
@@ -124,6 +155,9 @@ export function KalimbaDiagram({
                     {label}
                   </Text>
                 )}
+                {lit && (
+                  <LitTine c={c} label={label} index={idx} retuned={Boolean(change)} lit={lit} />
+                )}
               </View>
 
               {!compact && (
@@ -159,7 +193,7 @@ export function KalimbaDiagram({
       )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   board: {
@@ -179,7 +213,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    gap: 2,
+    gap: TINE_ROW.gap,
   },
   tineSlot: {
     flex: 1,
@@ -191,6 +225,11 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingBottom: 3,
     gap: 1,
+  },
+  litTine: {
+    ...StyleSheet.absoluteFill,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
   },
   guideInlay: {
     width: "55%",

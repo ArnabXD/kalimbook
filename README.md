@@ -51,7 +51,7 @@ It works on iPhone too, but it isn't in the App Store, so you need a computer to
 
 ## Songs
 
-You start with seven tunes you already know: *Twinkle, Twinkle, Little Star*, *Ode to Joy*, *Jingle Bells*, *Frère Jacques*, *Mary Had a Little Lamb*, *London Bridge Is Falling Down* and *Au clair de la lune*.
+You start with 16 public domain tunes, and you can play along with each of them as the notes fall onto the tines. Some you already know: *Twinkle, Twinkle, Little Star*, *Ode to Joy*, *Jingle Bells*, *Frère Jacques*, *Mary Had a Little Lamb*, *London Bridge Is Falling Down* and *Au clair de la lune*. Nine more, from *Brahms’ Lullaby* to Schubert’s *An die Musik*, come from the [OpenScore Lieder Corpus](https://github.com/OpenScore/Lieder), which volunteers typed in and released under CC0. Thank you!
 
 Want more? Anyone can put songs together in a library and share it. If someone sends you a link to one, open it and tap **Add**. [More about adding songs](https://kalimbook.arnabxd.me/docs/libraries/)
 

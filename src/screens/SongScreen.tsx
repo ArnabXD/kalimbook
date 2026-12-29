@@ -3,7 +3,6 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import {
-  type ReactNode,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -32,6 +31,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { DockButton, DockLabel } from "../components/DockButton";
 import { HeaderButton, Icon } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
@@ -269,6 +269,25 @@ export default function SongScreen({
             </View>
           )}
         </View>
+
+        {song.timing && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setScrolling(false);
+              navigation.navigate("Play", { id: song.id, lower: playLower });
+            }}
+            style={({ pressed }) => [
+              styles.playAlong,
+              { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Icon name="play" filled size={18} color={c.onAccent} />
+            <Text style={[styles.playAlongText, { color: c.onAccent }]}>
+              Play along
+            </Text>
+          </Pressable>
+        )}
 
         {/* Tuning & Diagram Card */}
         <View
@@ -644,50 +663,6 @@ export default function SongScreen({
   );
 }
 
-function DockButton({
-  hint,
-  compact = false,
-  disabled = false,
-  background,
-  onPress,
-  children,
-}: {
-  hint: string;
-  compact?: boolean;
-  disabled?: boolean;
-  background?: string;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={hint}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.dockBtn,
-        !compact && styles.dockBtnWide,
-        {
-          backgroundColor: background,
-          opacity: disabled ? 0.3 : pressed ? 0.6 : 1,
-        },
-      ]}
-    >
-      {children}
-    </Pressable>
-  );
-}
-
-function DockLabel({ color, children }: { color: string; children: string }) {
-  return (
-    <Text maxFontSizeMultiplier={1.3} style={[styles.dockLabel, { color }]}>
-      {children}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
   missing: {
@@ -743,6 +718,15 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     flexShrink: 1,
   },
+  playAlong: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 24,
+  },
+  playAlongText: { fontSize: 16, fontWeight: "700" },
   tuningCard: {
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
@@ -947,20 +931,6 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 8,
   },
-  dockBtn: {
-    minWidth: 56,
-    minHeight: Platform.OS === "android" ? 48 : 44,
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  // Wide enough for the longest label, so nothing moves when Scroll or the speed changes.
-  dockBtnWide: {
-    minWidth: 120,
-  },
   textPanel: {
     alignSelf: "center",
     width: "92%",
@@ -991,9 +961,5 @@ const styles = StyleSheet.create({
     minWidth: 60,
     fontSize: 14,
     textAlign: "center",
-  },
-  dockLabel: {
-    fontSize: 14,
-    fontWeight: "700",
   },
 });

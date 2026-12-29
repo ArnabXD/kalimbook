@@ -34,6 +34,16 @@ The card under the title tells you how to set up your kalimba.
 
 On the home screen, **Ready in C** lists the songs that need no retuning.
 
+## Play along
+
+Songs with a known rhythm have a **Play along** button. After a count-in of one bar, the notes fall onto the tines. Pluck a tine when its note reaches the line.
+
+- The thick lines are the first beat of each bar.
+- Tap the speed to change between 100%, 50% and 75%.
+- **Pause** stops the notes where they are. The round arrow goes back to the start.
+
+No button? That song's library has no timing for it. If one of the app's own tunes has no button, update **Public domain tunes** under **Settings → Song libraries**.
+
 ## While you play
 
 - **Scroll** moves the song by itself. Tap the speed next to it to change between Slow, Medium and Fast.
