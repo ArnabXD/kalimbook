@@ -469,7 +469,7 @@ const SongPage = memo(function SongPage({
               No songs yet
             </Text>
             <Text style={[styles.emptyBody, { color: c.muted }]}>
-              Add a library to fill this list.
+              Add a playlist to fill this list.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -480,7 +480,7 @@ const SongPage = memo(function SongPage({
               ]}
             >
               <Text style={[styles.emptyBtnText, { color: c.accent }]}>
-                Add a library
+                Add a playlist
               </Text>
             </Pressable>
           </View>

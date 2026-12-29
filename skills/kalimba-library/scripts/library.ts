@@ -20,7 +20,7 @@ const REPEAT = /x|[({})]\s*×/i;
 
 /** Far above any real song. Without limits, one wrong number would freeze the app. */
 const MAX_CYCLE_BEATS = 128;
-const MAX_TICKS = 100 * TICKS_PER_BEAT;
+export const MAX_TICKS = 100 * TICKS_PER_BEAT;
 
 const isCount = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
 const isText = (x: unknown): x is string => typeof x === "string" && x.trim() !== "";

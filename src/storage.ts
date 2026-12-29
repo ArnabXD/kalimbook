@@ -204,12 +204,12 @@ function updateLibrary(patch: Partial<Library>): void {
 /** For the connection and the whole download. */
 const TIMEOUT_MS = 20_000;
 
-/** The library format's own messages are also for authors, who can use "invalid JSON". */
+/** The format's own messages are also for authors: they say "library file" and "invalid JSON". */
 function readFile(text: string): LibraryFile {
   try {
     return parseLibrary(text);
   } catch (e) {
-    throw new Error((e as Error).message.replace(" (invalid JSON)", ""));
+    throw new Error((e as Error).message.replace(" (invalid JSON)", "").replace("library file", "playlist"));
   }
 }
 
@@ -239,7 +239,7 @@ export async function addLibrary(address: string): Promise<Source> {
   if (!res.ok) {
     throw new Error(
       res.status === 404
-        ? "There is no library at this link."
+        ? "There is no playlist at this link."
         : "This site isn't answering properly. Try again later.",
     );
   }

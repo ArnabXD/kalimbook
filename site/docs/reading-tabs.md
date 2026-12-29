@@ -47,7 +47,7 @@ Songs with a known rhythm have a **Play along** button. The app counts you in, t
 - The speaker turns the melody off, so you hear only yourself. The metronome clicks on every beat.
 - Drag the lower slider to go slower or faster, from 25% to 200%. Tap the speed to go back to 100%.
 
-No button? That song's library has no timing for it. If one of the app's own tunes has no button, update **Public domain tunes** under **Settings → Song libraries**.
+No button? That song's playlist has no timing for it. If one of the app's own tunes has no button, update **Public domain tunes** under **Settings → Playlists**.
 
 ## While you play
 

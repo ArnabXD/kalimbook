@@ -1,14 +1,34 @@
 ---
-title: Make a library
-description: Make your own Kalimbook song library, with an AI agent or by hand.
+title: Make a playlist
+description: Make your own Kalimbook playlist, with an AI agent or by hand.
 order: 5
 ---
 
-This page is for people who are comfortable with a computer's command line. If that isn't you, ask in the [Telegram group](https://telegram.dog/xdbotschat).
+A playlist is one JSON file. You can start from MIDI files, western notes (C4 D4 E4) or sargam (S R G).
 
-A library is one JSON file, `songs.json`, at a public address. You can start from western notes (C4 D4 E4) or sargam (S R G).
+## From MIDI files
 
-Share only songs you have the right to share. Lyrics and transcriptions have their own copyright, apart from the tune.
+Use the [playlist maker](/playlists/), on a phone or a computer:
+
+1. Tap **Add MIDI files** and pick them. Your first song starts a playlist called "My songs", which you can rename.
+2. Tap the play button next to each song to hear it. If you hear the wrong part, open the song and pick another one. Lyrics come along if the file has them.
+3. Tap **Export file**, then [import the file](/docs/libraries/#import-a-file) in the app.
+
+Your playlists and their MIDI files stay in that browser, so you can add songs later and export again. Keep the name, and the app replaces the old songs. **Import** opens an exported file, or any playlist file, in another browser.
+
+Play every song to check it. Chords keep only their top note, and a song keeps the tempo it starts with. A recording of someone playing freely gives an untidy rhythm.
+
+The other two ways need a computer's command line. If you get stuck, ask in the [Telegram group](https://telegram.dog/xdbotschat).
+
+### Edit a MIDI file
+
+If a song has wrong notes, or too many for 17 keys, change them in the MIDI file. [signal](https://signalmidi.app/edit) is a free editor that works in the browser, without an account:
+
+1. In the **File** menu (**☰** on a phone), tap **Open** and pick your file.
+2. Change the notes, then **Save** under the same file name.
+3. In the playlist maker, remove the old song and add the new file. The same file name keeps the song's star in the app.
+
+On a computer, [MuseScore Studio](https://musescore.org) is free too, and shows the song as sheet music.
 
 ## With an AI agent
 
@@ -54,8 +74,4 @@ bun check.ts path/to/songs.json
 
 ## Publish
 
-Push `songs.json` to a public git repo, then [add the repo's address in the app](/docs/libraries/#add-a-library). Or copy the file to your phone and [import it](/docs/libraries/#import-a-file).
-
-To let others add it with one link, see [Share a library](/docs/libraries/#share-a-library).
-
-Never change a song's `id` or the file's address: saved songs depend on both.
+See [Publish a playlist](/docs/publish/). Name the file `songs.json` if you put it in a git repo.

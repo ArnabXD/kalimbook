@@ -39,7 +39,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "bun test ./src ./skills"
+    "test": "bun test ./src ./skills ./site"
   },
   "reanimated": {
     "staticFeatureFlags": {

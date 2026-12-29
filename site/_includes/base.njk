@@ -22,6 +22,7 @@
   <header class="top">
     <a class="brand" href="/"><img src="/img/logo.png" width="32" height="32" alt="">Kalimbook</a>
     <nav aria-label="Main">
+      <a href="/playlists/"{% if page.url == "/playlists/" %} aria-current="page"{% endif %}>Playlists</a>
       <a href="/docs/"{% if "docs" in (tags or []) %} aria-current="true"{% endif %}>Help</a>
     </nav>
   </header>
@@ -77,10 +78,14 @@
   <main id="main">{{ content | safe }}</main>
   {% endif %}
   <footer>
-    <a href="https://telegram.dog/xdbotschat">Get help on Telegram</a>
-    <a href="https://buymeacoffee.com/arnabxd">Buy me a coffee</a>
-    <a href="https://github.com/ArnabXD/kalimbook">Source code</a>
-    <a href="https://github.com/ArnabXD/kalimbook/blob/main/LICENSE">MIT license</a>
+    <div>
+      <a href="https://telegram.dog/xdbotschat">Get help on Telegram</a>
+      <a href="https://buymeacoffee.com/arnabxd">Buy me a coffee</a>
+    </div>
+    <div>
+      <a href="https://github.com/ArnabXD/kalimbook">Source code</a>
+      <a href="https://github.com/ArnabXD/kalimbook/blob/main/LICENSE">MIT license</a>
+    </div>
   </footer>
 </body>
 </html>

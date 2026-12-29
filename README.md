@@ -54,11 +54,11 @@ It works on iPhone too, but it isn't in the App Store, so you need a computer to
 
 You start with 16 public domain tunes, and Play along works with all of them. Some you already know: *Twinkle, Twinkle, Little Star*, *Ode to Joy*, *Jingle Bells*, *Frère Jacques*, *Mary Had a Little Lamb*, *London Bridge Is Falling Down* and *Au clair de la lune*. Nine more, from *Brahms’ Lullaby* to Schubert’s *An die Musik*, come from the [OpenScore Lieder Corpus](https://github.com/OpenScore/Lieder), which volunteers typed in and released under CC0. Thank you!
 
-Anyone can put more songs together in a library and share it. If a friend sends you a link to one, open it and tap **Add**. [More about adding songs](https://kalimbook.arnabxd.me/docs/libraries/)
+Anyone can put more songs together in a playlist and share it. If a friend sends you a link to one, open it and tap **Add**. [More about adding songs](https://kalimbook.arnabxd.me/docs/libraries/)
 
-You can also [make your own library](https://kalimbook.arnabxd.me/docs/make-a-library/). It is one JSON file, written by hand or by an AI agent, which can convert western notes and sargam for you.
+You can also [make your own playlist](https://kalimbook.arnabxd.me/docs/make-a-library/). It is one JSON file, written by hand or by an AI agent, which can convert western notes and sargam for you.
 
-Libraries are made and hosted by other people, who are responsible for what is in them.
+Playlists are made and hosted by other people, who are responsible for what is in them.
 
 ## Build it
 
@@ -69,7 +69,7 @@ bun install
 bunx expo run:android   # or run:ios
 ```
 
-Built with Expo and React Native. The website is in `site/`, and the agent skill that makes libraries is in `skills/`. Read [AGENTS.md](AGENTS.md) before changing the code.
+Built with Expo and React Native. The website is in `site/`, and the agent skill that makes playlists is in `skills/`. Read [AGENTS.md](AGENTS.md) before changing the code.
 
 ## Help
 

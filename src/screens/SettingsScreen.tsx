@@ -67,11 +67,11 @@ export default function SettingsScreen() {
         <RowGroup>
           <Row
             icon="list-music"
-            title="Song libraries"
+            title="Playlists"
             detail={
               sources.length === 0
                 ? "None yet"
-                : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songCount(songs.length)}`
+                : `${sources.length} ${sources.length === 1 ? "playlist" : "playlists"} · ${songCount(songs.length)}`
             }
             onPress={() => navigation.navigate("Libraries")}
           />

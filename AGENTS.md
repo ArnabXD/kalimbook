@@ -30,7 +30,7 @@ bunx expo lint
 - Only commit public domain tunes, tests included. Copyrighted songs are fine for local testing and playing: keep them out of git and releases.
 - The app's songs are in `src/starter.json`. Never change a song's `id`.
 - Tests use `src/__tests__/fixture.ts`. The landing page plays `site/_data/tune.json`.
-- Users add other songs as libraries: JSON files, from a URL or their device.
+- Users add other songs as libraries: JSON files, from a URL or their device. The app and the website call them playlists; only the code, the format and the skill say library.
 - The library format is `skills/kalimba-library/scripts/library.ts`, explained in `SKILL.md` there. Change both together.
 - That skill is installed on its own, so it must not use files outside its folder.
 
