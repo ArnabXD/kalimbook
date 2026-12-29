@@ -8,46 +8,31 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { version } from "../../package.json";
-import { Icon, type IconName } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
+import { SectionTitle, usePageStyle } from "../components/Page";
+import { Row, RowGroup } from "../components/Row";
 import { Text } from "../components/Text";
+import { songCount } from "../songs";
 import { setKeyCount, useLibraryState } from "../storage";
-import { type Palette, usePalette } from "../theme";
+import { usePalette } from "../theme";
 
 export default function SettingsScreen() {
   const navigation = useNavigation();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
+  const page = usePageStyle();
   const { keyCount, sources, songs } = useLibraryState();
   const [guideOpen, setGuideOpen] = useState(false);
-  const group = [
-    styles.group,
-    { backgroundColor: c.card, borderColor: c.border },
-  ];
   return (
     <ScrollView
       style={{ backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        styles.page,
-        {
-          paddingLeft: Math.max(16, insets.left),
-          paddingRight: Math.max(16, insets.right),
-          paddingBottom: 24 + (Platform.OS === "android" ? insets.bottom : 0),
-        },
-      ]}
+      contentContainerStyle={[page, styles.sections]}
     >
       <View style={styles.section}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.sectionTitle, { color: c.text }]}
-        >
-          My kalimba
-        </Text>
+        <SectionTitle>My kalimba</SectionTitle>
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel="My kalimba"
@@ -79,55 +64,48 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.groups}>
-        <View style={group}>
+        <RowGroup>
           <Row
             icon="list-music"
             title="Song libraries"
             detail={
               sources.length === 0
                 ? "None yet"
-                : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songs.length} song${songs.length === 1 ? "" : "s"}`
+                : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songCount(songs.length)}`
             }
-            c={c}
             onPress={() => navigation.navigate("Libraries")}
           />
-          <View style={[styles.rule, { backgroundColor: c.border }]} />
           <Row
             icon="help"
             title="How to read tabs"
             detail="What the numbers and dots mean"
-            c={c}
             onPress={() => setGuideOpen(true)}
           />
-        </View>
-        <View style={group}>
+        </RowGroup>
+        <RowGroup>
           <Row
             icon="telegram"
             title="Get help"
             detail="Ask on Telegram"
             link
-            c={c}
             onPress={() => Linking.openURL("https://telegram.dog/xdbotschat")}
           />
-          <View style={[styles.rule, { backgroundColor: c.border }]} />
           <Row
             icon="coffee"
             title="Buy me a coffee"
             detail="Support work on Kalimbook"
             link
-            c={c}
             onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
           />
-        </View>
-        <View style={group}>
+        </RowGroup>
+        <RowGroup>
           <Row
             icon="scale"
             title="Licenses"
             detail="The open source work Kalimbook uses"
-            c={c}
             onPress={() => navigation.navigate("Licenses")}
           />
-        </View>
+        </RowGroup>
         <Text selectable style={[styles.version, { color: c.muted }]}>
           Kalimbook {version}
         </Text>
@@ -142,55 +120,9 @@ export default function SettingsScreen() {
   );
 }
 
-function Row({
-  icon,
-  title,
-  detail,
-  link = false,
-  c,
-  onPress,
-}: {
-  icon: IconName;
-  title: string;
-  detail: string;
-  /** Opens the browser. */
-  link?: boolean;
-  c: Palette;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole={link ? "link" : "button"}
-      accessibilityLabel={`${title}. ${detail}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-    >
-      <Icon name={icon} size={22} color={c.accent} />
-      <View style={styles.rowCopy}>
-        <Text style={[styles.rowTitle, { color: c.text }]}>{title}</Text>
-        <Text style={[styles.hint, { color: c.muted }]}>{detail}</Text>
-      </View>
-      <View style={styles.rowEnd}>
-        <Icon
-          name={link ? "arrow-up-right" : "chevron-right"}
-          size={18}
-          color={c.subtle}
-        />
-      </View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  page: {
-    paddingTop: 12,
-    gap: 36,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
-  },
+  sections: { gap: 36 },
   section: { gap: 12 },
-  sectionTitle: { fontSize: 19, fontWeight: "700" },
   choice: { flexDirection: "row", padding: 4, borderRadius: 28 },
   option: {
     flex: 1,
@@ -200,21 +132,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   optionText: { fontSize: 15, fontWeight: "700" },
-  hint: { fontSize: 14, lineHeight: 20 },
   version: { fontSize: 14, textAlign: "center" },
   groups: { gap: 16 },
-  group: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    minHeight: 68,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  rowCopy: { flex: 1 },
-  rowEnd: { width: 18, alignItems: "center" },
-  rowTitle: { fontSize: 16, fontWeight: "600" },
-  // Starts under the row's text, past the icon.
-  rule: { height: StyleSheet.hairlineWidth, marginLeft: 50 },
 });

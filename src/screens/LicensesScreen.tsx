@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { FlatList, Platform, Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 
 import { Icon } from "../components/Icon";
+import { Hint, usePageStyle } from "../components/Page";
 import { Sheet } from "../components/Sheet";
 import { Text } from "../components/Text";
 import licenses from "../licenses.json";
@@ -10,7 +10,7 @@ import { usePalette } from "../theme";
 
 export default function LicensesScreen() {
   const c = usePalette();
-  const insets = useSafeAreaInsets();
+  const page = usePageStyle();
   const [openIndex, setOpenIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const shown = licenses.items[openIndex];
@@ -19,21 +19,14 @@ export default function LicensesScreen() {
       <FlatList
         style={{ backgroundColor: c.bg }}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[
-          styles.page,
-          {
-            paddingLeft: Math.max(16, insets.left),
-            paddingRight: Math.max(16, insets.right),
-            paddingBottom: 24 + (Platform.OS === "android" ? insets.bottom : 0),
-          },
-        ]}
+        contentContainerStyle={page}
         data={licenses.items}
         keyExtractor={(item) => item.name}
         ListHeaderComponent={
-          <Text style={[styles.intro, { color: c.muted }]}>
+          <Hint style={styles.intro}>
             Kalimbook is built with the work of these people and projects. Tap one
             to read its license.
-          </Text>
+          </Hint>
         }
         ItemSeparatorComponent={() => (
           <View style={[styles.rule, { backgroundColor: c.border }]} />
@@ -67,13 +60,7 @@ export default function LicensesScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: {
-    paddingTop: 12,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
-  },
-  intro: { fontSize: 14, lineHeight: 20, paddingBottom: 12 },
+  intro: { paddingBottom: 12 },
   row: {
     flexDirection: "row",
     alignItems: "center",

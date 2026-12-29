@@ -14,6 +14,13 @@ export type Source = { url: string; name: string; count: number };
 /** Two libraries may use the same id, so the app's ids include the library. */
 export const appId = (url: string, id: string) => `${url}#${id}`;
 
+/** A library's songs. Another library's address may be this one's followed by "#" and more. */
+export function songsOf(songs: SongSummary[], sources: Source[], url: string): SongSummary[] {
+  const prefix = appId(url, "");
+  const others = sources.filter((s) => s.url.startsWith(prefix)).map((s) => appId(s.url, ""));
+  return songs.filter((s) => s.id.startsWith(prefix) && !others.some((o) => s.id.startsWith(o)));
+}
+
 /** Raise this when the tables, `summaryOf` or `searchTextOf` change: saved songs are then stored again. */
 const VERSION = 1;
 

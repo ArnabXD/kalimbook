@@ -16,3 +16,18 @@ export function fileUrl(address: string): string {
 
 /** Opens the app with this library filled in, or a page on the site if the app is missing. */
 export const shareLink = (url: string) => `${SITE}/add/?url=${encodeURIComponent(url)}`;
+
+/**
+ * A library's site, to show in place of its address. Code sites hold many people's files, so
+ * theirs has the owner too. A backslash ends the host, as it does when the address is fetched.
+ */
+export function siteName(url: string): string {
+  const m = url
+    .trim()
+    .match(/^https?:\/\/(?:[^/?#\\]*@)?(?:www\.)?(\[[^\]]*\]|[^/?#:\\]+)(?::\d*)?(?:[/\\]+([^/?#\\]+))?/i);
+  if (!m) return url;
+  const host = m[1].toLowerCase();
+  const owner = m[2];
+  if (!owner || !/^(github\.com|raw\.githubusercontent\.com|tangled\.org)$/.test(host)) return host;
+  return `${host === "raw.githubusercontent.com" ? "github.com" : host}/${owner}`;
+}

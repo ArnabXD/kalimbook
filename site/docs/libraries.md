@@ -4,13 +4,15 @@ description: Add, share, import, export, update and remove song libraries in Kal
 order: 4
 ---
 
-A library is a collection of songs that someone put together. Kalimbook comes with one, with seven well-known tunes. You can add as many as you like.
+A library is a collection of songs that someone put together. Kalimbook comes with one, with 16 tunes. You can add as many as you like.
 
 Libraries are made and hosted by other people, who are responsible for what is in them.
 
+You find them under **Settings**, then **Song libraries**. Tap a library to see its songs.
+
 ## Add a library
 
-**Someone sent you a Kalimbook link?** Tap it. The app opens with the address filled in, and you tap **Add**. If a web page opens instead, tap **Open in Kalimbook** there. Links need version 0.2.0 or newer.
+**Someone sent you a Kalimbook link?** Tap it. The app asks if you want the songs, and shows where they come from. Tap **Add**, or **Not now**. If a web page opens instead, tap **Open in Kalimbook** there. Links need version 0.2.0 or newer.
 
 **You have a web address?**
 
@@ -25,7 +27,7 @@ Paste the address just as you got it. If it doesn't work, ask the person who sha
 
 ## Share a library
 
-In **Song libraries**, tap **Share** under a library. The link opens Kalimbook with that library ready to add. People without the app see a page where they can download it. Imported libraries have no address, so [export](#export-a-file) those instead.
+In **Song libraries**, tap a library, then **Share**. The link opens Kalimbook with that library ready to add. People without the app see a page where they can download it. Imported libraries have no address, so [export](#export-a-file) those instead.
 
 You can also write the link yourself, for a README or a post. Put the library's address after `?url=`:
 
@@ -35,17 +37,17 @@ If the address has a `&`, `#` or `%` in it, use **Share** instead, which encodes
 
 ## Import a file
 
-If someone sent you the library as a file, save it on your phone. Then tap **Import from file** and pick it. Importing another file with the same library name replaces the first one.
+If someone sent you the library as a file, save it on your phone. Then tap **Import from file** and pick it. If you import another file with the same library name, the app asks before it replaces the first one.
 
 ## Export a file
 
-Tap **Export** under any library and pick a folder. The file has all of its songs, but not your stars. You can import it on another phone, or put it on the web and add its address.
+Tap a library, then **Export**, and pick a folder. The file has all of its songs, but not your stars. You can import it on another phone, or put it on the web and add its address.
 
 ## Update or remove
 
-Libraries don't update by themselves. Tap **Update** under a library to get its new songs. To update an imported one, import its new file.
+Libraries don't update by themselves. Tap a library, then **Update**, to get its new songs. To update an imported one, import its new file.
 
-**Remove** takes its songs off your phone. Your stars are kept, and show again if you add the same address back, or import a file with the same library name.
+To remove one, tap it, then **Remove**. The app asks first, then takes its songs off your phone. Your stars are kept, and show again if you add the same address back, or import a file with the same library name. To get the app's own tunes back, add `https://kalimbook.arnabxd.me/songs.json`.
 
 ## Make your own
 
