@@ -319,22 +319,27 @@ midiFiles.onchange = async () => {
     create("My songs");
     show();
   }
-  const playlist = current!;
-  const added: Song[] = [];
+  const { key } = current!;
+  const read: { name: string; midi: Midi; part: number; converted: NonNullable<ReturnType<typeof toSong>> }[] = [];
   const failed = await readFiles(midiFiles, fileProblems, async (file) => {
     const midi = readMidi(new Uint8Array(await file.arrayBuffer()));
     const part = likelyMelody(midi);
     const converted = toSong(midi, midi.parts[part]);
     if (!converted) throw new Error("This song needs more notes than a 17-key kalimba has. Try a simpler version of it.");
-    const name = titleOf(file.name);
+    read.push({ name: titleOf(file.name), midi, part, converted });
+  });
+  if (!read.length) return;
+  // Only now: while the files were read, the playlist could be changed or deleted, here or in another tab.
+  const playlist = playlists.find((p) => p.key === key);
+  if (!playlist) return complain(fileProblems, "Nothing was added", ["The playlist was deleted while the files were read."]);
+  const added = read.map(({ name, midi, part, converted }) => {
     let title = name;
     for (let n = 2; playlist.songs.some((s) => s.id === title); n++) title = `${name} ${n}`;
-    const song = { id: title, title, ...converted };
+    const song: Song = { id: title, title, ...converted };
     sources.set(song, { midi, part });
     playlist.songs.push(song);
-    added.push(song);
+    return song;
   });
-  if (!added.length) return;
   save(playlist);
   if (playlist !== current) return show();
   const items = added.map((song) => songItem(playlist, song));
@@ -351,7 +356,7 @@ midiFiles.onchange = async () => {
 };
 
 libraryFiles.onchange = async () => {
-  const before = playlists.length;
+  const before = current;
   await readFiles(libraryFiles, importProblems, async (file) => {
     let library: LibraryFile;
     try {
@@ -363,7 +368,7 @@ libraryFiles.onchange = async () => {
     }
     create(library.name, library.songs);
   });
-  if (playlists.length > before) show();
+  if (current !== before) show();
 };
 
 const fileText = ({ name, songs }: Playlist) => JSON.stringify({ name, songs });

@@ -17,6 +17,10 @@ export type Midi = {
 const MAX_RETUNED = 4;
 const MAX_SKIPPED = 0.05;
 
+// What the library format allows.
+const MIN_BPM = 20;
+const MAX_BPM = 400;
+
 const DRUMS = 9;
 const ON = 0x90;
 const OFF = 0x80;
@@ -133,31 +137,56 @@ function read(bytes: Uint8Array): Midi {
 }
 
 /** The tune of a part: the top note of a chord, without the notes that play under a longer, higher one. */
-function melodyOf(part: Part, scale: number): Note[] {
+function melodyOf(part: Part, quarter: number, scale: number): Note[] {
   const ends = new Array<number>(128).fill(-1);
   const tune: Note[] = [];
   for (const n of [...part.notes].sort((a, b) => a.at - b.at || b.pitch - a.pitch)) {
     ends[n.pitch] = Math.max(ends[n.pitch], n.end);
     if (ends.some((end, pitch) => pitch > n.pitch && end >= n.end && end > n.at)) continue;
-    const note = { pitch: n.pitch, at: Math.round(n.at * scale), end: Math.round(n.end * scale) };
     const last = tune.at(-1);
-    // Notes closer than an eighth of a beat are one chord, played by hand.
-    if (!last || note.at - last.at >= TICKS_PER_BEAT / 8) tune.push(note);
-    else if (note.pitch > last.pitch) tune[tune.length - 1] = { ...note, at: last.at };
+    // Notes this close are one chord, played by hand, if they also sound together. If not, they are a fast run.
+    const together =
+      last &&
+      (n.at === last.at ||
+        (n.at - last.at < quarter / 8 &&
+          2 * (Math.min(last.end, n.end) - n.at) > Math.min(last.end - last.at, n.end - n.at)));
+    if (!together) tune.push({ ...n });
+    else if (n.pitch > last.pitch) tune[tune.length - 1] = { ...n, at: last.at };
   }
-  return tune;
+  let before = -Infinity;
+  return tune.map((n) => {
+    // Very fast notes can round to the same tick, and each needs its own.
+    before = Math.max(Math.round(n.at * scale), before + 1);
+    return { pitch: n.pitch, at: before, end: Math.round(n.end * scale) };
+  });
 }
 
 /** The meter of the whole song. `changes` if it has more than one. */
 function meterOf(midi: Midi, end: number): Meter & { changes: boolean } {
   const usable = midi.meters.filter((m) => m.at < end && m.beats > 0 && m.beats <= 64 && m.unit <= 32);
   const meters = usable.filter((m, i) => m.at !== usable[i + 1]?.at);
-  // Notation programs write a pickup as a short first bar with its own meter.
+  // Notation programs write a pickup as a short first bar with its own meter: three beats before 4/4 are a bar of 3/4.
+  // A real bar of 3/4 looks the same, and is right as a pickup too: every later bar starts where it should.
   if (meters.length > 1 && meters[1].at - meters[0].at < (meters[1].beats * 4 * midi.quarter) / meters[1].unit) {
     meters.shift();
   }
   const [first = { at: 0, beats: 4, unit: 4 }] = meters;
   return { ...first, changes: meters.some((m) => m.beats !== first.beats || m.unit !== first.unit) };
+}
+
+/** The beats of a bar, and how many of the meter's beats each one is: 1, unless the app cannot play that tempo. */
+function beatsOf({ beats, unit }: Meter, bpm: number) {
+  const inThrees = beats > 3 && beats % 3 === 0 && unit >= 8;
+  // Too fast: count several beats as one, such as 6/8 in two.
+  for (let size = 2; bpm > MAX_BPM && size <= beats; size++) {
+    if (beats % size === 0 && (!inThrees || size % 3 === 0) && bpm / size <= MAX_BPM) {
+      return { size, cycle: [beats / size] };
+    }
+  }
+  // Too slow: split each beat.
+  let split = 1;
+  while (bpm * split < MIN_BPM && beats * split <= 64) split *= 2;
+  return { size: 1 / split, cycle: inThrees ? new Array(beats / 3).fill(3 * split) : [beats * split] };
 }
 
 /** The lyric at each note, and whether a new line of lyrics starts there. */
@@ -187,10 +216,14 @@ const letter = (pitch: number) => `${LETTERS[pitch % 12]}${Math.floor(pitch / 12
 /** One part as a song without title and id, or null if it does not fit 17 keys. */
 export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" | "timing" | "lines"> | null {
   const meter = meterOf(midi, part.notes[part.notes.length - 1].at + 1);
-  const scale = (TICKS_PER_BEAT * meter.unit) / 4 / midi.quarter;
-  const tune = melodyOf(part, scale);
+  // A MIDI file plays at 120 until it sets a tempo.
+  const micros = midi.tempos.findLast((t) => t.at <= part.notes[0].at)?.micros || 500_000;
+  const meterBpm = (60e6 / micros) * (meter.unit / 4);
+  const { size, cycle } = beatsOf(meter, meterBpm);
+  const scale = (TICKS_PER_BEAT * meter.unit) / 4 / midi.quarter / size;
+  const tune = melodyOf(part, midi.quarter, scale);
   const lyrics = lyricsAt(midi, tune, scale);
-  const barTicks = meter.beats * TICKS_PER_BEAT;
+  const barTicks = (meter.beats / size) * TICKS_PER_BEAT;
   const origin = Math.round(meter.at * scale);
   const bar = (n: Note) => Math.floor((n.at - origin) / barTicks);
 
@@ -212,15 +245,12 @@ export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" 
   const tab = sargam.includes(null) ? null : toTab(sargam as string[], MAX_RETUNED, MAX_SKIPPED);
   if (!tab) return null;
 
-  const tempo: Midi["tempos"][number] | undefined = midi.tempos.findLast((t) => t.at <= part.notes[0].at) ?? midi.tempos.at(0);
-  const bpm = Math.round((60e6 / (tempo?.micros || 500_000)) * (meter.unit / 4));
-  const inThrees = meter.beats > 3 && meter.beats % 3 === 0 && meter.unit >= 8;
   const timing: Timing | undefined = meter.changes
     ? undefined
     : {
-        bpm: Math.min(Math.max(bpm, 20), 400),
-        ...(!tempo && { bpmUnsure: true }),
-        cycle: inThrees ? new Array(meter.beats / 3).fill(3) : [meter.beats],
+        bpm: Math.min(Math.max(Math.round(meterBpm / size), MIN_BPM), MAX_BPM),
+        ...(!midi.tempos.length && { bpmUnsure: true }),
+        cycle,
         start: (((tune[0].at - origin) % barTicks) + barTicks) % barTicks,
       };
   const lasts = (i: number) => {

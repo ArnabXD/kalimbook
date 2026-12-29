@@ -40,6 +40,8 @@ test("a short first bar is a pickup, but another change of meter leaves the timi
   assert.deepEqual(pickup.timing?.cycle, [3]);
   assert.equal(pickup.timing?.start, 48);
   assert.equal(pickup.lines[0].text, "1° | 2° 3°");
+  const threeBeats = songOf(file([...METER(3, 2), ...note(72), ...note(72), ...note(72), ...METER(4, 2), ...note(74, 384), ...note(76)]))!;
+  assert.deepEqual([threeBeats.timing?.start, threeBeats.lines[0].text], [24, "1° 1° 1° | 2° | 3°"]);
   const changing = songOf(file([...METER(2, 2), ...note(72), ...note(72), ...METER(3, 2), ...note(74), ...METER(2, 2), ...note(74)]))!;
   assert.equal(changing.timing, undefined);
 });
@@ -48,6 +50,38 @@ test("keeps the top of a chord, and drops notes under a held one", () => {
   const chord = [0, 0x90, 72, 90, 0, 76, 90, 0, 79, 90, 96, 72, 0, 0, 76, 0, 0, 79, 0]; // running status
   const held = [0, 0x90, 77, 90, 0, 65, 90, 48, 65, 0, 0, 67, 90, 48, 67, 0, 0, 77, 0];
   assert.equal(songOf(file([...chord, ...held]))!.lines[0].text, "2° 1°");
+});
+
+test("keeps every note of a fast run, but takes a rolled chord as one note", () => {
+  const run = songOf(file([72, 74, 76, 77, 79, 77, 76, 74].flatMap((p) => note(p, 6))))!;
+  assert.equal(run.lines[0].text, "1° 2° 3° 4° 5° 4° 3° 2°");
+  assert.equal(run.lines[0].ticks!.reduce((a, b) => a + b), 12);
+  const fastest = songOf(file([72, 74, 76, 77].flatMap((p) => note(p, 2)).concat(note(79))))!;
+  assert.equal(fastest.lines[0].text, "1° 2° 3° 4° 5°");
+  const rolled = [0, 0x90, 72, 90, 5, 76, 90, 5, 79, 90, 86, 72, 0, 0, 76, 0, 0, 79, 0];
+  assert.deepEqual(songOf(file([...rolled, ...note(74)]))!.lines[0].ticks, [24, 24]);
+});
+
+test("takes the tempo at the first note, and keeps the speed when the app cannot count that fast or slow", () => {
+  const tempo = (quarterBpm: number) => {
+    const micros = Math.round(60e6 / quarterBpm);
+    return meta(0x51, [micros >> 16, (micros >> 8) & 255, micros & 255]);
+  };
+  assert.deepEqual(songOf(file([...note(72), ...tempo(60), ...note(74)]))!.timing, { bpm: 120, cycle: [4], start: 0 });
+  for (const [beats, power, quarterBpm, bpm, cycle] of [
+    [6, 3, 240, 160, [2]],
+    [4, 2, 480, 240, [2]],
+    [5, 2, 480, 96, [1]],
+    [4, 2, 15, 30, [8]],
+    [6, 3, 30, 60, [3, 3]],
+    [6, 3, 8, 32, [6, 6]],
+  ] as const) {
+    const { timing, lines } = songOf(file([...METER(beats, power), ...tempo(quarterBpm), ...note(72), ...note(74)]))!;
+    assert.equal(timing!.bpm, bpm);
+    assert.deepEqual(timing!.cycle, cycle);
+    const seconds = (lines[0].ticks![0] + lines[0].ticks![1]) / 24 / (bpm / 60);
+    assert.ok(Math.abs(seconds - 120 / quarterBpm) < 0.02 * (120 / quarterBpm) + 0.03, `${beats}: ${seconds}`);
+  }
 });
 
 test("puts lyrics above their notes, a line for each line", () => {
