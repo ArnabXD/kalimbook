@@ -61,6 +61,9 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   const tuningByLabel = new Map(tuning.map((t) => [t.label, t]));
   const maxHeight = compact ? 52 : 96;
   const minHeight = compact ? 22 : 44;
+  // iOS masks a view whose corners differ, and redraws it too slowly for smooth notes. So all
+  // four are round, and the row hides the top ones.
+  const corner = compact ? 3 : 6;
 
   return (
     <View
@@ -116,11 +119,12 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                 style={[
                   styles.tine,
                   {
-                    height: h,
+                    height: h + corner,
+                    marginTop: -corner,
+                    paddingTop: corner,
                     backgroundColor: bg,
                     opacity,
-                    borderBottomLeftRadius: compact ? 3 : 6,
-                    borderBottomRightRadius: compact ? 3 : 6,
+                    borderRadius: corner,
                   },
                 ]}
               >
@@ -213,6 +217,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
     gap: TINE_ROW.gap,
+    overflow: "hidden",
   },
   tineSlot: {
     flex: 1,
@@ -227,8 +232,7 @@ const styles = StyleSheet.create({
   },
   litTine: {
     ...StyleSheet.absoluteFill,
-    borderBottomLeftRadius: 6,
-    borderBottomRightRadius: 6,
+    borderRadius: 6,
   },
   guideInlay: {
     width: "55%",
