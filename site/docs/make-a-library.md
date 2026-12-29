@@ -4,11 +4,23 @@ description: Make your own Kalimbook song library, with an AI agent or by hand.
 order: 5
 ---
 
-This page is for people who are comfortable with a computer's command line. If that isn't you, ask in the [Telegram group](https://telegram.dog/xdbotschat).
-
-A library is one JSON file, `songs.json`, at a public address. You can start from western notes (C4 D4 E4) or sargam (S R G).
+A library is one JSON file. You can start from MIDI files, western notes (C4 D4 E4) or sargam (S R G).
 
 Share only songs you have the right to share. Lyrics and transcriptions have their own copyright, apart from the tune.
+
+## From MIDI files
+
+Use the [playlist maker](/playlists/), on a phone or a computer:
+
+1. Tap **New playlist** and name it.
+2. Pick your MIDI files. Open each song and tap **Listen**. If you hear the wrong part, pick another one. Lyrics come along if the file has them.
+3. Tap **Export file**, then [import the file](/docs/libraries/#import-a-file) in the app.
+
+Your playlists stay in that browser, so you can add songs later and export again. Keep the name, and the app replaces the old songs. **Import** opens an exported file, or any library file, in another browser.
+
+Play every song to check it. Chords keep only their top note, and a song keeps the tempo it starts with. A recording of someone playing freely gives an untidy rhythm.
+
+The other two ways need a computer's command line. If you get stuck, ask in the [Telegram group](https://telegram.dog/xdbotschat).
 
 ## With an AI agent
 
@@ -54,8 +66,4 @@ bun check.ts path/to/songs.json
 
 ## Publish
 
-Push `songs.json` to a public git repo, then [add the repo's address in the app](/docs/libraries/#add-a-library). Or copy the file to your phone and [import it](/docs/libraries/#import-a-file).
-
-To let others add it with one link, see [Share a library](/docs/libraries/#share-a-library).
-
-Never change a song's `id` or the file's address: saved songs depend on both.
+See [Publish a playlist](/docs/publish/). Name the file `songs.json` if you put it in a git repo.

@@ -27,7 +27,7 @@ Paste the address just as you got it. If it doesn't work, ask the person who sha
 
 ## Share a library
 
-In **Song libraries**, tap a library, then **Share**. The link opens Kalimbook with that library ready to add. People without the app see a page where they can download it. Imported libraries have no address, so [export](#export-a-file) those instead.
+In **Song libraries**, tap a library, then **Share**. The link opens Kalimbook with that library ready to add. People without the app see a page where they can download it. Imported libraries have no address, so [export](#export-a-file) those, or [publish them](/docs/publish/).
 
 You can also write the link yourself, for a README or a post. Put the library's address after `?url=`:
 
@@ -51,4 +51,4 @@ To remove one, tap it, then **Remove**. The app asks first, then takes its songs
 
 ## Make your own
 
-See [Make a library](/docs/make-a-library/). It takes some computer skills.
+[Turn MIDI files into a playlist](/playlists/), or see [the other ways to make one](/docs/make-a-library/).

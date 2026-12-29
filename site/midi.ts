@@ -1,0 +1,254 @@
+import { fromPiano, toTab } from "../skills/kalimba-library/scripts/convert";
+import { MAX_TICKS, type Song, TICKS_PER_BEAT, type Timing } from "../skills/kalimba-library/scripts/library";
+
+type Note = { at: number; end: number; pitch: number };
+export type Part = { name: string; notes: Note[]; sung: boolean };
+type Meter = { at: number; beats: number; unit: number };
+export type Midi = {
+  /** MIDI ticks in a quarter note. */
+  quarter: number;
+  parts: Part[];
+  tempos: { at: number; micros: number }[];
+  meters: Meter[];
+  lyrics: { at: number; text: string }[];
+};
+
+// Looser than for the skill: the page shows what each song needs, and people choose.
+const MAX_RETUNED = 4;
+const MAX_SKIPPED = 0.05;
+
+const DRUMS = 9;
+const ON = 0x90;
+const OFF = 0x80;
+
+function decode(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+/** Reads a MIDI file. Each channel of each track is a part, without the drums. */
+export function readMidi(bytes: Uint8Array): Midi {
+  try {
+    return read(bytes);
+  } catch (e) {
+    // DataView throws this when the file ends too early.
+    if (e instanceof RangeError) throw new Error("This MIDI file is damaged.");
+    throw e;
+  }
+}
+
+function read(bytes: Uint8Array): Midi {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < 14 || view.getUint32(0) !== 0x4d546864) throw new Error("This is not a MIDI file.");
+  if (view.getUint16(8) === 2) throw new Error("This MIDI file holds separate patterns, not one song.");
+  const quarter = view.getUint16(12);
+  if (quarter === 0 || quarter & 0x8000) throw new Error("This MIDI file counts in seconds, not beats.");
+
+  const midi: Midi = { quarter, parts: [], tempos: [], meters: [], lyrics: [] };
+  const texts: Midi["lyrics"] = [];
+  let pos = 8 + view.getUint32(4);
+
+  const varLength = () => {
+    let value = 0;
+    for (let i = 0; i < 4; i++) {
+      const byte = view.getUint8(pos++);
+      value = value * 128 + (byte & 0x7f);
+      if (byte < 0x80) return value;
+    }
+    throw new RangeError();
+  };
+
+  for (let track = 1; pos + 8 <= bytes.length; ) {
+    const isTrack = view.getUint32(pos) === 0x4d54726b;
+    const end = pos + 8 + view.getUint32(pos + 4);
+    pos += 8;
+    if (!isTrack) {
+      pos = end;
+      continue;
+    }
+    if (end > bytes.length) throw new RangeError();
+
+    let at = 0;
+    let status = 0;
+    let name = "";
+    let sung = false;
+    const channels = new Map<number, Note[]>();
+    const sounding = new Map<number, Note>();
+    while (pos < end) {
+      at += varLength();
+      if (view.getUint8(pos) >= 0x80) status = view.getUint8(pos++);
+      if (status === 0xff) {
+        const type = view.getUint8(pos++);
+        const length = varLength();
+        const data = bytes.subarray(pos, pos + length);
+        pos += length;
+        if (type === 0x01) texts.push({ at, text: decode(data) });
+        else if (type === 0x03) name ||= decode(data).replace(/\0/g, "").trim();
+        else if (type === 0x05) {
+          midi.lyrics.push({ at, text: decode(data) });
+          sung = true;
+        } else if (type === 0x51 && length === 3) {
+          midi.tempos.push({ at, micros: (data[0] << 16) | (data[1] << 8) | data[2] });
+        } else if (type === 0x58 && length >= 2) midi.meters.push({ at, beats: data[0], unit: 2 ** data[1] });
+        else if (type === 0x2f) break;
+      } else if (status >= 0xf0) {
+        pos += varLength();
+      } else if (status >= 0x80) {
+        const kind = status & 0xf0;
+        const channel = status & 0x0f;
+        const pitch = view.getUint8(pos++);
+        if (kind === 0xc0 || kind === 0xd0) continue;
+        const velocity = view.getUint8(pos++);
+        if ((kind !== ON && kind !== OFF) || channel === DRUMS) continue;
+        const key = channel * 128 + pitch;
+        const old = sounding.get(key);
+        if (old) old.end = at;
+        sounding.delete(key);
+        if (kind === ON && velocity > 0) {
+          const note = { at, end: at, pitch };
+          sounding.set(key, note);
+          if (!channels.has(channel)) channels.set(channel, []);
+          channels.get(channel)!.push(note);
+        }
+      } else throw new RangeError();
+    }
+    for (const note of sounding.values()) note.end = at;
+    pos = end;
+    for (const [channel, notes] of channels) {
+      const label = name || `Track ${track}`;
+      midi.parts.push({ name: channels.size > 1 ? `${label}, channel ${channel + 1}` : label, notes, sung });
+    }
+    track++;
+  }
+  if (midi.parts.length === 0) throw new Error("This MIDI file has no notes, or only drums.");
+  // Karaoke files (.kar) keep the lyrics in plain texts, and mark theirs with "@" texts.
+  if (midi.lyrics.length === 0 && texts.some((t) => t.text.startsWith("@"))) {
+    midi.lyrics = texts.filter((t) => !t.text.startsWith("@"));
+  }
+  for (const list of [midi.tempos, midi.meters, midi.lyrics]) list.sort((a, b) => a.at - b.at);
+  return midi;
+}
+
+/** The tune of a part: the top note of a chord, without the notes that play under a longer, higher one. */
+function melodyOf(part: Part, scale: number): Note[] {
+  const ends = new Array<number>(128).fill(-1);
+  const tune: Note[] = [];
+  for (const n of [...part.notes].sort((a, b) => a.at - b.at || b.pitch - a.pitch)) {
+    ends[n.pitch] = Math.max(ends[n.pitch], n.end);
+    if (ends.some((end, pitch) => pitch > n.pitch && end >= n.end && end > n.at)) continue;
+    const note = { pitch: n.pitch, at: Math.round(n.at * scale), end: Math.round(n.end * scale) };
+    const last = tune.at(-1);
+    // Notes closer than an eighth of a beat are one chord, played by hand.
+    if (!last || note.at - last.at >= TICKS_PER_BEAT / 8) tune.push(note);
+    else if (note.pitch > last.pitch) tune[tune.length - 1] = { ...note, at: last.at };
+  }
+  return tune;
+}
+
+/** The meter of the whole song. `changes` if it has more than one. */
+function meterOf(midi: Midi, end: number): Meter & { changes: boolean } {
+  const usable = midi.meters.filter((m) => m.at < end && m.beats > 0 && m.beats <= 64 && m.unit <= 32);
+  const meters = usable.filter((m, i) => m.at !== usable[i + 1]?.at);
+  // Notation programs write a pickup as a short first bar with its own meter.
+  if (meters.length > 1 && meters[1].at - meters[0].at < (meters[1].beats * 4 * midi.quarter) / meters[1].unit) {
+    meters.shift();
+  }
+  const [first = { at: 0, beats: 4, unit: 4 }] = meters;
+  return { ...first, changes: meters.some((m) => m.beats !== first.beats || m.unit !== first.unit) };
+}
+
+/** The lyric at each note, and whether a new line of lyrics starts there. */
+function lyricsAt(midi: Midi, tune: Note[], scale: number) {
+  const at = tune.map(() => ({ text: "", newLine: false }));
+  const spaced = midi.lyrics.some((l) => /\S\s|\s\S/.test(l.text));
+  let i = 0;
+  let newLine = false;
+  for (const l of midi.lyrics) {
+    newLine ||= /^[/\\\r\n]/.test(l.text);
+    const text = l.text.replace(/^[/\\]|[\r\n\0]/g, "");
+    if (text.trim()) {
+      const time = l.at * scale;
+      while (i + 1 < tune.length && Math.abs(tune[i + 1].at - time) <= Math.abs(tune[i].at - time)) i++;
+      at[i].text += /-\s*$/.test(text) ? text.replace(/-\s*$/, "") : spaced ? text : `${text} `;
+      at[i].newLine ||= newLine;
+      newLine = false;
+    }
+    newLine ||= /[\r\n]$/.test(l.text);
+  }
+  return at;
+}
+
+const LETTERS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const letter = (pitch: number) => `${LETTERS[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+
+/** One part as a song without title and id, or null if it does not fit 17 keys. */
+export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" | "timing" | "lines"> | null {
+  const meter = meterOf(midi, part.notes[part.notes.length - 1].at + 1);
+  const scale = (TICKS_PER_BEAT * meter.unit) / 4 / midi.quarter;
+  const tune = melodyOf(part, scale);
+  const lyrics = lyricsAt(midi, tune, scale);
+  const barTicks = meter.beats * TICKS_PER_BEAT;
+  const origin = Math.round(meter.at * scale);
+  const bar = (n: Note) => Math.floor((n.at - origin) / barTicks);
+
+  // A line follows the lyrics, or ends with a bar.
+  const enough = lyrics.some((l) => l.newLine) ? 16 : 8;
+  const lines: number[][] = [];
+  tune.forEach((n, i) => {
+    const line = lines.at(-1);
+    const newBar = i > 0 && bar(n) !== bar(tune[i - 1]);
+    if (!line || lyrics[i].newLine || (newBar && line.length >= enough) || line.length >= 2 * enough) lines.push([i]);
+    else line.push(i);
+  });
+
+  const notes = lines.map((line) =>
+    line.map((i, k) => (k > 0 && bar(tune[i]) !== bar(tune[i - 1]) ? "| " : "") + letter(tune[i].pitch)).join(" "),
+  );
+  const sargam = notes.map(fromPiano);
+  // Only pitches far below hearing have no octave digit.
+  const tab = sargam.includes(null) ? null : toTab(sargam as string[], MAX_RETUNED, MAX_SKIPPED);
+  if (!tab) return null;
+
+  const tempo: Midi["tempos"][number] | undefined = midi.tempos.findLast((t) => t.at <= part.notes[0].at) ?? midi.tempos.at(0);
+  const bpm = Math.round((60e6 / (tempo?.micros || 500_000)) * (meter.unit / 4));
+  const inThrees = meter.beats > 3 && meter.beats % 3 === 0 && meter.unit >= 8;
+  const timing: Timing | undefined = meter.changes
+    ? undefined
+    : {
+        bpm: Math.min(Math.max(bpm, 20), 400),
+        ...(!tempo && { bpmUnsure: true }),
+        cycle: inThrees ? new Array(meter.beats / 3).fill(3) : [meter.beats],
+        start: (((tune[0].at - origin) % barTicks) + barTicks) % barTicks,
+      };
+  const lasts = (i: number) => {
+    const ticks = (tune[i + 1]?.at ?? tune[i].end) - tune[i].at;
+    return Math.min(Math.max(ticks, 1), MAX_TICKS);
+  };
+  return {
+    tuning: tab.tuning,
+    skipped: tab.skipped,
+    ...(timing && { timing }),
+    lines: lines.flatMap((line, i) => {
+      const lyric = line.map((k) => lyrics[k].text).join("").replace(/\s+/g, " ").trim();
+      return [
+        ...(lyric ? [{ text: lyric }] : []),
+        { text: tab.lines[i].text, notes: true as const, ...(timing && { ticks: line.map(lasts) }) },
+      ];
+    }),
+  };
+}
+
+/** The part that is most likely the melody: named so, or with the lyrics, or else the first that fits. */
+export function likelyMelody(midi: Midi): number {
+  const score = (p: Part) =>
+    (toSong(midi, p) ? 4 : 0) + (/melod|vocal|voice|lead|sing/i.test(p.name) ? 2 : 0) + (p.sung ? 1 : 0);
+  const scores = midi.parts.map(score);
+  return scores.indexOf(Math.max(...scores));
+}
+
+/** A song title from a file name. Downloads can hold the extension twice: "Song.mid.mid", "Song.mid (1).mid". */
+export const titleOf = (fileName: string) =>
+  fileName.replace(/_/g, " ").replace(/\.(midi?|kar)(?![\p{L}\p{N}])/giu, "").trim() || "Untitled";

@@ -1,0 +1,73 @@
+---
+title: Playlists
+description: Turn MIDI files into kalimba tabs and collect them in playlists for Kalimbook.
+layout: base.njk
+---
+{% set chevron %}<svg class="docs-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>{% endset %}
+<section class="maker">
+  <div class="maker-top">
+    <h1>Playlists</h1>
+    <button class="plain" id="new" type="button">New playlist</button>
+    <label class="plain pick">Import<input id="import" type="file" accept=".json,application/json" multiple aria-label="Import playlists"></label>
+  </div>
+  <p class="intro">Turn MIDI files into kalimba tabs, and play them in Kalimbook. Playlists are kept only in this browser, so export the ones you want to keep.</p>
+  <div id="import-problems" role="alert"></div>
+  <div class="maker-main">
+    <nav id="playlists" class="side" aria-label="Your playlists" hidden></nav>
+    <div class="editor">
+      <div class="editor-top" hidden>
+        <label class="name">
+          <input id="name" type="text" autocomplete="off" aria-label="Playlist name">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+        </label>
+        <button class="plain" id="copy" type="button">Copy as text</button>
+        <button class="button" id="export" type="button">Export file</button>
+      </div>
+      <div id="save-problems" role="alert"></div>
+      <div id="next" role="status"></div>
+      <label class="drop pick">
+        <b>Add MIDI files</b>
+        <span class="for-mouse">Click to choose, or drop them here.</span>
+        <span class="for-touch">Tap to choose.</span>
+        <input id="files" type="file" accept=".mid,.midi,.kar,audio/midi,audio/x-midi" multiple aria-label="Add MIDI files">
+      </label>
+      <div id="file-problems" role="alert"></div>
+      <p id="status" role="status"></p>
+      <div id="sample">
+        <p>A song becomes a tab like this. Chords keep only their top note.</p>
+        <div class="tab preview">
+          <p>Twinkle, twinkle, little star</p>
+          <p class="n">1 1 5 5 | 6 6 5</p>
+          <p>How I wonder what you are</p>
+          <p class="n">4 4 3 3 | 2 2 1</p>
+        </div>
+      </div>
+      <ol id="songs"></ol>
+      <div class="editor-end" hidden>
+        <p class="note">Share only songs you have the right to share.</p>
+        <button class="quiet" id="delete" type="button">Delete playlist</button>
+      </div>
+    </div>
+  </div>
+  <template id="song">
+    <li>
+      <details>
+        <summary><span class="song-title"></span><span class="brief"></span>{{ chevron | safe }}</summary>
+        <div class="fields">
+          <label>Title <input class="title" type="text" autocomplete="off"></label>
+          <label hidden>Part with the melody <select class="part"></select><small>You can change this until you close the page.</small></label>
+        </div>
+        <div class="listen">
+          <button class="plain play" type="button" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="if-off" d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/><rect class="if-on" x="5" y="5" width="14" height="14" rx="2"/></svg>
+            Listen
+          </button>
+          <p class="facts" role="status"></p>
+        </div>
+        <div class="tab preview" role="group" aria-label="Tab"></div>
+        <button class="quiet remove" type="button">Remove song</button>
+      </details>
+    </li>
+  </template>
+</section>
+<script type="module" src="/playlists.js"></script>

@@ -5,8 +5,8 @@ export default (config) => {
   // The dev server misses edits with this cache on.
   config.setUseTemplateCache(false);
   config.addPlugin(IdAttributePlugin);
-  config.addWatchTarget("kalimba.js");
-  config.on("eleventy.after", ({ directories }) => execFileSync("bun", ["build", "kalimba.js", "--minify", "--outdir", directories.output]));
+  for (const script of ["kalimba.js", "midi.ts", "playlists.ts", "sound.ts", "../skills/kalimba-library/scripts"]) config.addWatchTarget(script);
+  config.on("eleventy.after", ({ directories }) => execFileSync("bun", ["build", "kalimba.js", "playlists.ts", "--minify", "--outdir", directories.output]));
   config.addPassthroughCopy({
     "kalimba.glb": "kalimba.glb",
     "style.css": "style.css",
