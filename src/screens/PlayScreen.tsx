@@ -1,6 +1,6 @@
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useKeepAwake } from "expo-keep-awake";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState, StyleSheet, View, useWindowDimensions } from "react-native";
 import { type AudioBuffer, AudioContext, AudioManager } from "react-native-audio-api";
 import Animated, {
@@ -64,7 +64,13 @@ const Score = memo(function Score({
     }
   }
   const byTine = new Map<string, typeof notes>(tines.map((t) => [t, []]));
-  for (const n of notes) byTine.get(n.tine)?.push(n);
+  // A 17-key kalimba lacks the low tines of a 21-key one.
+  const missing = [...skips];
+  for (const n of notes) {
+    const lane = byTine.get(n.tine);
+    if (lane) lane.push(n);
+    else missing.push(n.at);
+  }
   return (
     <>
       {lines.map(({ at, strong }) => (
@@ -76,7 +82,7 @@ const Score = memo(function Score({
           ]}
         />
       ))}
-      {skips.map((at) => (
+      {missing.map((at) => (
         <Text
           key={at}
           allowFontScaling={false}
@@ -229,8 +235,8 @@ export default function PlayScreen({
     let closed = false;
     ctx.resume().catch((e) => !closed && fail(e));
     const timeOf = (t: number) => 0.2 + (t - from) * secPerTick;
-    const loopEnd = looping ? lines[start.line].end : Infinity;
-    const waiting = notes.filter((n) => n.at >= Math.max(from, begin) && n.at < loopEnd);
+    const stop = looping ? lines[start.line].end : end;
+    const waiting = notes.filter((n) => n.at >= Math.max(from, begin) && n.at < stop);
     let nextBeat = Math.ceil(from / TICKS_PER_BEAT) * TICKS_PER_BEAT;
     // Where the falling notes were at a moment of the phone's clock, once they move.
     let fall: { at: number; ms: number } | null = null;
@@ -262,7 +268,7 @@ export default function PlayScreen({
           }),
         );
       }
-      for (; nextBeat < end && timeOf(nextBeat) < now + AHEAD; nextBeat += TICKS_PER_BEAT) {
+      for (; nextBeat < stop && timeOf(nextBeat) < now + AHEAD; nextBeat += TICKS_PER_BEAT) {
         if (nextBeat < begin || heard.current.clicks) {
           click(ctx, nextBeat % cycleTicks === 0, timeOf(nextBeat));
         }
@@ -275,7 +281,7 @@ export default function PlayScreen({
       setLine(lineAt(lines, Math.max(at, begin)));
       const beat = Math.floor(at / TICKS_PER_BEAT) % beatsInCycle;
       setCount(at < begin ? ((beat + beatsInCycle) % beatsInCycle) + 1 : null);
-      if (at >= loopEnd) {
+      if (looping && at >= stop) {
         clearInterval(timer);
         jump(start.line);
       } else if (at >= end + RING / secPerTick) {
@@ -402,7 +408,11 @@ export default function PlayScreen({
       {!wide && words}
       <View style={styles.root}>
         <View
-          onLayout={(e) => setStage(e.nativeEvent.layout.height)}
+          onLayout={(e) => {
+            const { height } = e.nativeEvent.layout;
+            // iOS first lays this out without the header. A transition drops that drawing for the next.
+            startTransition(() => setStage(height));
+          }}
           style={[styles.stage, { borderBottomColor: c.accent }]}
         >
           <View accessible accessibilityLabel="Notes falling onto the tines" style={StyleSheet.absoluteFill}>
@@ -539,9 +549,12 @@ const styles = StyleSheet.create({
   tail: { position: "absolute", bottom: 0, width: 4, borderRadius: 2, opacity: 0.4 },
   noteText: { fontFamily: FONTS.notes, fontWeight: "800" },
   count: {
-    ...StyleSheet.absoluteFill,
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "50%",
+    marginTop: -44,
     textAlign: "center",
-    textAlignVertical: "center",
     fontSize: 72,
     lineHeight: 88,
     fontWeight: "700",
