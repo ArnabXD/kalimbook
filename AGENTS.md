@@ -1,25 +1,54 @@
-Kalimbook, a kalimba tabs and tuner app: Expo, React Native, bun.
+# Kalimbook
 
-- Expo changes every SDK. Before using an Expo or React Native API, read the docs for the `expo` version in `package.json`: `https://docs.expo.dev/versions/v<major>.0.0/` (index: https://docs.expo.dev/llms.txt).
-- Navigation is React Navigation, set up in `App.tsx`. Not Expo Router.
-- The only songs in the app are the public domain tunes in `src/starter.json`. The site publishes that file as `/songs.json`, where the app gets updates: never move the address or change a song's `id`. Never commit a copyrighted song, tests included: only public domain tunes may be in this repo, and tests use `src/__tests__/fixture.ts`. The landing page plays its own tune, `site/_data/tune.json`. All other songs come from libraries, JSON files the user adds by URL or imports from their device. The format is `skills/kalimba-library/scripts/library.ts`, described in the `SKILL.md` there.
-- `skills/kalimba-library/` is installed without the rest of the repo, so it must not use files outside its folder.
-- `site/` is the website, https://kalimbook.arnabxd.me: Eleventy, with its own `package.json`. Run `bun install` and `bun run start` in it. A push to `main` deploys it. When a screen changes, update the page in `site/docs/` that describes it.
-- Share links are `https://kalimbook.arnabxd.me/add/?url=<library>`: people post them, so never move the page or rename `url`. Android opens them in the app because `site/.well-known/assetlinks.json` holds the release key's fingerprint.
-- Do not add `workspaces` to `package.json`: Bun would switch to isolated installs, which some React Native libraries cannot build with.
-- `ios/` and `android/` are generated and gitignored. Never edit them; use `app.json` and config plugins.
-- To release: change `version` in `package.json` (the only place), commit, and push a tag `v<version>`. `.github/workflows/release.yml` builds the APKs and an unsigned IPA. The site downloads `kalimbook.apk` from the latest release: never rename it.
-- `site/altstore.11ty.js` makes `/altstore.json`, where AltStore and SideStore get the app: never move that address. If the app gets a new iOS permission, add it there, or they refuse to install it.
-- Expo Go does not work here. After adding a native library, rebuild with `bunx expo run:ios` or `run:android`.
-- Add packages with `bunx expo install <package>`, never `bun add` (except in `site/`).
-- After adding, updating or removing a package, run `bun scripts/licenses.ts`: it writes the texts on the Licenses page.
-- Icons are SVG paths in `src/components/Icon.tsx`, copied from Lucide.
-- Tests go in `__tests__/` in the folder of the code they cover.
+A kalimba tabs and tuner app: Expo, React Native, Bun. The website is in `site/`.
 
-Before calling a task done:
+Before you finish, run:
 
 ```bash
 bun run test
 bunx tsc --noEmit
 bunx expo lint
 ```
+
+## App
+
+- Expo changes every version. Read the docs for ours first: `https://docs.expo.dev/versions/v<major>.0.0/`.
+- Navigation is React Navigation, in `App.tsx`. Not Expo Router.
+- Expo Go does not work. Use `bunx expo run:android` or `run:ios`, and rebuild after adding a native library.
+- `android/` and `ios/` are generated. Change `app.json` or a config plugin instead.
+- Icons are Lucide SVG paths, in `src/components/Icon.tsx`.
+- Tests go in `__tests__/`, next to the code.
+
+## Packages
+
+- Add with `bunx expo install <package>`, never `bun add` (except in `site/`).
+- After any package change, run `bun scripts/licenses.ts`.
+- Do not add `workspaces` to `package.json`: some native libraries stop building.
+
+## Songs
+
+- Only commit public domain tunes, tests included. Copyrighted songs are fine for local testing and playing: keep them out of git and releases.
+- The app's songs are in `src/starter.json`. Never change a song's `id`.
+- Tests use `src/__tests__/fixture.ts`. The landing page plays `site/_data/tune.json`.
+- Users add other songs as libraries: JSON files, from a URL or their device.
+- The library format is `skills/kalimba-library/scripts/library.ts`, explained in `SKILL.md` there. Change both together.
+- That skill is installed on its own, so it must not use files outside its folder.
+
+## Website
+
+- Eleventy, with its own `package.json`. In `site/`: `bun install`, then `bun run start`.
+- Pushing to `main` deploys it to https://kalimbook.arnabxd.me.
+- When a screen changes, update its page in `site/docs/`.
+
+## Never move or rename
+
+- `/songs.json`: the app gets song updates here (from `src/starter.json`).
+- `/add/?url=<library>`: people share these links. `site/.well-known/assetlinks.json` makes Android open them in the app.
+- `/altstore.json`: AltStore and SideStore get the app here (from `site/altstore.11ty.js`).
+- `kalimbook.apk`: the site downloads it from the latest release.
+
+## Release
+
+Change `version` in `package.json` (the only place), commit, and push a tag `v<version>`. GitHub Actions builds the APKs and an unsigned IPA.
+
+New iOS permission? Add it to `site/altstore.11ty.js` too, or AltStore and SideStore refuse to install the app.
