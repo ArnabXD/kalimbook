@@ -25,6 +25,11 @@ test('marks notes that do not fit', () => {
   // One stray note in 89 is skipped and marked; the rest still plays.
   const stray = toTab([...Array(8).fill(',P ,D ,N S R G M P D N S’'), 'r'])!;
   assert.deepEqual([stray.skipped, stray.lines.at(-1)!.text], [1, '×']);
+  // Bach's Minuet in G: the four C#5 are in the way, not the rarer B3 and E4.
+  const minuet = { B3: 1, D4: 2, E4: 1, 'F#4': 7, G4: 25, A4: 17, B4: 17, C5: 12, 'C#5': 4, D5: 16, E5: 9, 'F#5': 7, G5: 7, A5: 2, B5: 2 };
+  const lines = Object.entries(minuet).map(([note, times]) => fromPiano(Array(times).fill(note).join(' '))!);
+  const tab = toTab(lines, 2, 0.05)!;
+  assert.deepEqual([tab.skipped, tab.tuning, tab.lines[8].text], [4, [], '× × × ×']);
   assert.equal(toTab(['S R G’’'])!.lines[0].suspect, true);
 });
 

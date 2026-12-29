@@ -42,18 +42,31 @@ export function problem(lines: string[]): string | null {
   return null;
 }
 
-/** Tine index per pitch (ascending), each tine moved at most a semitone and used for one pitch. */
-function assign(sorted: number[], from = 0): number[] | null {
-  if (!sorted.length) return [];
-  let best: number[] | null = null;
-  for (let t = from; t < TINES.length && TINES[t] <= sorted[0] + 1; t++) {
-    if (TINES[t] < sorted[0] - 1) continue;
-    const rest = assign(sorted.slice(1), t + 1);
-    if (rest && (!best || retuned(sorted, [t, ...rest]) < retuned(sorted, best))) best = [t, ...rest];
-  }
-  return best;
+type Fit = { skipped: number; retuned: number; tines: (number | null)[] };
+
+/** A tine for each pitch (ascending), moved at most a semitone and used for one pitch. Null for a pitch given up: as few notes as possible, then as few moved tines. */
+function assign(pitches: number[], times: number[], maxRetuned: number): Fit {
+  const known = new Map<string, Fit>();
+  const from = (i: number, tine: number, moves: number): Fit => {
+    if (i === pitches.length) return { skipped: 0, retuned: 0, tines: [] };
+    const key = `${i} ${tine} ${moves}`;
+    const old = known.get(key);
+    if (old) return old;
+    const rest = from(i + 1, tine, moves);
+    let best: Fit = { ...rest, skipped: rest.skipped + times[i], tines: [null, ...rest.tines] };
+    for (let t = tine; t < TINES.length && TINES[t] <= pitches[i] + 1; t++) {
+      const move = TINES[t] === pitches[i] ? 0 : 1;
+      if (TINES[t] < pitches[i] - 1 || move > moves) continue;
+      const next = from(i + 1, t + 1, moves - move);
+      const retuned = next.retuned + move;
+      if (next.skipped < best.skipped || (next.skipped === best.skipped && retuned < best.retuned))
+        best = { skipped: next.skipped, retuned, tines: [t, ...next.tines] };
+    }
+    known.set(key, best);
+    return best;
+  };
+  return from(0, 0, maxRetuned);
 }
-const retuned = (p: number[], tines: number[]) => tines.filter((t, i) => TINES[t] !== p[i]).length;
 
 const label = (t: number) => `${(t % 7) + 1}${'°'.repeat(Math.floor(t / 7))}`;
 
@@ -67,44 +80,34 @@ const marksMissing = (lines: string[]) => {
   return notes.every((m) => !m[1] && !m[4]) && leaping >= 0.03 * notes.length;
 };
 
-/** The key retuning fewest tines, then the most centred. Null if none fits. */
-function fit(used: number[]) {
+/** The key that gives up fewest notes, then retunes fewest tines, then is the most centred. */
+function fit(used: number[], times: number[], maxRetuned: number) {
   const [low, high] = [used[0], used[used.length - 1]];
-  let best: { shift: number; tines: number[]; cost: number; off: number } | null = null;
-  for (let shift = 59 - low; shift <= 89 - high; shift++) {
-    const p = used.map((x) => x + shift);
-    const tines = assign(p);
-    if (!tines) continue;
-    const cost = retuned(p, tines);
+  let best: (Fit & { shift: number; off: number }) | null = null;
+  for (let shift = 59 - high; shift <= 89 - low; shift++) {
+    const now = assign(used.map((x) => x + shift), times, maxRetuned);
     const off = Math.abs((low + high) / 2 + shift - 74);
-    if (cost <= MAX_RETUNED && (!best || cost < best.cost || (cost === best.cost && off < best.off)))
-      best = { shift, tines, cost, off };
+    if (!best || (now.skipped - best.skipped || now.retuned - best.retuned || off - best.off) < 0)
+      best = { ...now, shift, off };
   }
   return best;
 }
 
-/** Fits the song on 17 keys, giving up its rarest pitches (shown as ×) only if it must. */
-export function toTab(lines: string[]): Tab | null {
+/** Fits the song on 17 keys, giving up pitches (shown as ×) only if it must. */
+export function toTab(lines: string[], maxRetuned = MAX_RETUNED, maxSkipped = MAX_SKIPPED): Tab | null {
   const all = lines.filter(isNotes).flatMap(pitches);
   const count = new Map<number, number>();
   for (const p of all) count.set(p, (count.get(p) ?? 0) + 1);
-  const rarest = [...count].sort((a, b) => a[1] - b[1]);
-  let skipped = 0;
-  let used = [...count.keys()].sort((a, b) => a - b);
-  let best = fit(used);
-  while (!best) {
-    const [drop, times] = rarest.shift()!;
-    skipped += times;
-    if (skipped > MAX_SKIPPED * all.length) return null;
-    used = used.filter((p) => p !== drop);
-    best = fit(used);
-  }
-  const { shift, tines } = best;
-  const tab = new Map(used.map((p, i) => [p, label(tines[i])]));
+  const used = [...count.keys()].sort((a, b) => a - b);
+  const best = fit(used, used.map((p) => count.get(p)!), maxRetuned);
+  if (!best || best.skipped > maxSkipped * all.length) return null;
+  const { shift, tines, skipped } = best;
+  const tab = new Map(used.flatMap((p, i) => (tines[i] === null ? [] : [[p, label(tines[i])] as const])));
   return {
     skipped,
     ...(marksMissing(lines) && { octavesUnsure: true }),
     tuning: tines.flatMap((t, i) => {
+      if (t === null) return [];
       const diff = used[i] + shift - TINES[t];
       const name = LETTERS[t % 7];
       return diff ? [`${label(t)}: ${name} → ${name}${diff > 0 ? '♯' : '♭'}`] : [];
