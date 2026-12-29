@@ -11,6 +11,29 @@ test('fills in what a library may leave out, and drops unknown fields', () => {
   });
 });
 
+const timed = (timing: object, line: object = {}) =>
+  read({ timing: { bpm: 90, cycle: [3, 3], ...timing }, lines: [{ text: '1 × 2°', notes: true, ticks: [24, 8, 16], ...line }] });
+
+test('keeps the timing of a song', () => {
+  const song = timed({ extra: 1 });
+  assert.deepEqual(song.timing, { bpm: 90, cycle: [3, 3], start: 0 });
+  assert.deepEqual(song.lines[0].ticks, [24, 8, 16]);
+});
+
+test('refuses timing that does not match the notes', () => {
+  assert.throws(() => timed({ bpm: 0 }), /"bpm"/);
+  assert.throws(() => timed({ cycle: [] }), /"cycle"/);
+  assert.throws(() => timed({ cycle: [2.5] }), /"cycle"/);
+  assert.throws(() => timed({ start: 144 }), /"start"/);
+  assert.throws(() => timed({}, { ticks: undefined }), /line 1 needs "ticks" with 3/);
+  assert.throws(() => timed({}, { ticks: [24, 24] }), /with 3/);
+  assert.throws(() => timed({}, { ticks: [24, 0, 24] }), /with 3/);
+  assert.throws(() => timed({}, { ticks: [24, 24, 1e12] }), /at most 2400/);
+  assert.throws(() => timed({ cycle: [1e12] }), /longer than 128/);
+  assert.throws(() => timed({}, { text: '1 2 3 (x2)' }), /repeats/);
+  assert.throws(() => timed({}, { text: '{1 2 3}×3' }), /repeats/);
+});
+
 test('says what is wrong with a file', () => {
   assert.throws(() => parseLibrary('<html>'), /invalid JSON/);
   assert.throws(() => parseLibrary('null'), /"name"/);

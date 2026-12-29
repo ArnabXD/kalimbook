@@ -1,4 +1,4 @@
-import type { Line, Song } from "./library";
+import { type Line, type Song, TICKS_PER_BEAT } from "./library";
 
 export type { Song };
 
@@ -168,7 +168,8 @@ export function keysUsedOf(song: Song): readonly string[] {
   return keys;
 }
 
-const semitone = (key: string) =>
+/** Half steps above middle C. */
+export const semitone = (key: string) =>
   [0, 2, 4, 5, 7, 9, 11][Number(key[0]) - 1] +
   12 * (LOW_TINES.includes(key) ? -1 : key.length - 1);
 
@@ -250,7 +251,7 @@ export function searchSongs(
 export const needs = (s: SongSummary) =>
   s.tuning.length ? `Tune ${s.tuning.join(", ")}` : "Standard C tuning";
 
-const CREDIT = /^(singers?|lyrics|music|movie|film|album)\s*:?$/i;
+const CREDIT = /^(singers?|lyrics|music|movie|film|album|source)\s*:?$/i;
 const HEADING = /^[A-Z][A-Z0-9 ]*:$/;
 export const isHeading = (t: string) =>
   HEADING.test(t.trim().replace(/\s+:$/, ":"));
@@ -260,7 +261,7 @@ const BOILERPLATE_INTRO =
 
 export type SongBlock =
   | { type: "heading"; text: string }
-  | { type: "phrase"; lyric?: string; notes: string; suspect?: boolean }
+  | { type: "phrase"; lyric?: string; notes: string; ticks?: number[]; suspect?: boolean }
   | { type: "text"; text: string };
 
 /** Splits the header ("Singer:", "Lata", ...) from the playable body. */
@@ -303,6 +304,7 @@ export function parseSongBlocks(s: Song): {
         type: "phrase",
         lyric: pendingLyric,
         notes: line.text,
+        ticks: line.ticks,
         suspect: line.suspect,
       });
       pendingLyric = undefined;
@@ -498,6 +500,29 @@ export function noteRuns(line: string): NoteToken[] {
     else runs.push({ type, value });
   }
   return runs;
+}
+
+type TimedNote = { at: number; ticks: number; tine: string; lyric?: string };
+
+/** When each note of a timed song is played, in ticks from the start of its first cycle. Null without timing or notes to play. */
+export function timelineOf(song: Song) {
+  const { timing } = song;
+  if (!timing) return null;
+  const notes: TimedNote[] = [];
+  let at = timing.start;
+  for (const block of parseSongBlocks(song).blocks) {
+    if (block.type !== "phrase") continue;
+    tokenizeNoteLine(block.notes)
+      .filter((t) => t.type === "note" || t.type === "skip")
+      .forEach((t, i) => {
+        const ticks = block.ticks![i];
+        if (t.type === "note") notes.push({ at, ticks, tine: t.value, lyric: block.lyric });
+        at += ticks;
+      });
+  }
+  if (notes.length === 0) return null;
+  const cycleTicks = TICKS_PER_BEAT * timing.cycle.reduce((a, b) => a + b, 0);
+  return { timing, notes, cycleTicks, end: at };
 }
 
 /** Counts how many playable note lines appear in a song. */

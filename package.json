@@ -41,5 +41,10 @@
     "lint": "expo lint",
     "test": "bun test ./src ./skills"
   },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
+  },
   "private": true
 }

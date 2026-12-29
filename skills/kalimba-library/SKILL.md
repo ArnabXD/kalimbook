@@ -11,7 +11,7 @@ A library for the Kalimbook app is one JSON file, `songs.json`, at a public URL.
 
 The scripts are in the `scripts` folder next to this file. `<skill>` below is the folder that holds this file. They need [Bun](https://bun.sh) and nothing else. If `bun --version` fails, ask the user to install it.
 
-1. Get the notation from the user, and check that they may share each song.
+1. Get the notation: from the user, or from a source you can read.
 2. Save each song in its own temporary text file: only lyrics and notes, each lyric above its notes, without title or credits. Apply the key signature first (see Notes), because no script can notice a missing sharp or flat. Then convert the file with `bun <skill>/scripts/convert.ts`.
 3. Add the result to `songs.json` in the user's folder, with an `id` and a `title`. Put credits at the start of `lines`, and leave out any you don't know. Keep the songs that are already there.
 4. Run `bun <skill>/scripts/check.ts songs.json` until it passes.
@@ -24,9 +24,8 @@ The scripts are in the `scripts` folder next to this file. `<skill>` below is th
 
 ## Rules
 
-- Add only songs the user may share: public domain tunes, their own songs, or songs they have permission for. Ask when unsure. Lyrics and transcriptions have their own copyright, apart from the tune.
-- Read a site's terms before you take anything from it. "Personal use" means the result must not be published.
-- Never guess notes. Work from notation the user gives you or a source you can read. If a line is unclear, leave the song out and tell the user.
+- Which songs to add, and whether to publish them, is the user's choice.
+- Never guess notes. If a line is unclear, leave the song out and tell the user.
 - Run `check.ts` after every change. It uses the app's own reader, so a file that passes will load.
 
 ## Format
@@ -60,15 +59,34 @@ The scripts are in the `scripts` folder next to this file. `<skill>` below is th
 | `url` | no | Where the song came from, starting with `https://` |
 | `tuning` | no | Tines to retune by a half step, such as `"4: F → F♯"` or `"7°: B → B♭"`. Use at most two |
 | `lines` | yes | The song from top to bottom. At least one line has `"notes": true` |
+| `timing` | no | The rhythm, for **Play along**. See Timing |
 | `octavesUnsure` | no | `true` if the source left out octave marks |
 | `skipped` | no | How many notes are written as `×` because no tine plays them. The app hides songs above 0 |
 
 Lines:
 
-- Credits come first, as two lines each: a label (`Singer`, `Lyrics`, `Music`, `Movie` or `Album`), then the name. For a folk tune, use `Music` and `Traditional`.
+- Credits come first, as two lines each: a label (`Singer`, `Lyrics`, `Music`, `Movie`, `Album` or `Source`), then the name. For a folk tune, use `Music` and `Traditional`.
 - A line in capitals that ends in a colon, such as `CHORUS:`, is a heading.
 - A lyric goes right above the notes it is sung to.
 - `"suspect": true` on a notes line asks the player to check its octave by ear.
+
+## Timing
+
+A song with `timing` gets a **Play along** button. Add it only when the source shows the rhythm, and never guess it. It works for any meter or taal:
+
+```json
+{
+  "timing": { "bpm": 90, "cycle": [3, 3], "start": 120 },
+  "lines": [{ "text": "1 | 2 3 1°", "notes": true, "ticks": [24, 24, 12, 36] }]
+}
+```
+
+- `bpm`: beats a minute, from 20 to 400. The beat is the lower number of the time signature, so an eighth note in 6/8. In a taal it is the matra.
+- `cycle`: the beats in each group of one bar or taal. 4/4 is `[4]`, 3/4 is `[3]`, 6/8 and Dadra are `[3, 3]`, Jhaptal is `[2, 3, 2, 3]`, Teental is `[4, 4, 4, 4]`.
+- `start`: how many ticks into the cycle the first note falls. Leave it out if the song starts on beat 1.
+- `ticks`: on every notes line, one whole number for each note and each `×`: the time until the next note, rests included. A beat is 24 ticks, a half beat 12, a third of a beat 8. The most is 2400.
+
+Write repeats out: `(x2)` is not allowed in a song with `timing`. Leave `timing` out for free rhythm or a song that changes meter.
 
 ## Notes
 
@@ -98,6 +116,6 @@ Western notes can be written in two ways. Do not mix them in one line:
 - With octave numbers: `C4 F#4 Bb4 C5`.
 - With octave marks: `B- C D C+`. No mark is the middle octave, `-` is one lower and `+` one higher. Never put hyphens between notes.
 
-Sharps and flats are `#` and `b`, or `♯` and `♭`. Take the key signature into account: in G major, write every F as `F#`. Chords and note lengths are not supported, so keep only the melody.
+Sharps and flats are `#` and `b`, or `♯` and `♭`. Take the key signature into account: in G major, write every F as `F#`. Chords are not supported, so keep only the melody. The script does not read note lengths: add `timing` and `ticks` afterwards.
 
 If the script refuses a line, fix that line from the source. Do not guess.

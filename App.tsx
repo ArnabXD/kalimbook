@@ -13,6 +13,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import HomeScreen from "./src/screens/HomeScreen";
 import LibrariesScreen from "./src/screens/LibrariesScreen";
 import LicensesScreen from "./src/screens/LicensesScreen";
+import PlayScreen from "./src/screens/PlayScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import SongScreen from "./src/screens/SongScreen";
 import TunerScreen from "./src/screens/TunerScreen";
@@ -47,6 +48,10 @@ const RootStack = createNativeStackNavigator({
         headerBackButtonDisplayMode: "minimal",
         headerShadowVisible: false,
       },
+    },
+    Play: {
+      screen: PlayScreen,
+      options: { ...PAGE, title: "Play along" },
     },
     Settings: {
       screen: SettingsScreen,

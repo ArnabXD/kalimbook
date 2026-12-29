@@ -17,58 +17,70 @@
         },
         {
           "text": "1° 1° 1° 2° 3° 2°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 48, 48]
         },
         {
           "text": "Mon ami Pierrot"
         },
         {
           "text": "1° 3° 2° 2° 1°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 96]
         },
         {
           "text": "Prête-moi ta plume"
         },
         {
           "text": "1° 1° 1° 2° 3° 2°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 48, 48]
         },
         {
           "text": "Pour écrire un mot"
         },
         {
           "text": "1° 3° 2° 2° 1°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 96]
         },
         {
           "text": "Ma chandelle est morte"
         },
         {
           "text": "2° 2° 2° 2° 6 6",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 48, 48]
         },
         {
           "text": "Je n'ai plus de feu"
         },
         {
           "text": "2° 1° 7 6 5",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 96]
         },
         {
           "text": "Ouvre-moi ta porte"
         },
         {
           "text": "1° 1° 1° 2° 3° 2°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 48, 48]
         },
         {
           "text": "Pour l'amour de Dieu"
         },
         {
           "text": "1° 3° 2° 2° 1°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 96]
         }
-      ]
+      ],
+      "timing": {
+        "bpm": 112,
+        "cycle": [4]
+      }
     },
     {
       "id": "frere-jacques",
@@ -85,31 +97,39 @@
           "text": "Frère Jacques"
         },
         {
-          "text": "1° 2° 3° 1° (x2)",
-          "notes": true
+          "text": "1° 2° 3° 1° | 1° 2° 3° 1°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 24]
         },
         {
           "text": "Dormez-vous ?"
         },
         {
-          "text": "3° 4° 5° (x2)",
-          "notes": true
+          "text": "3° 4° 5° | 3° 4° 5°",
+          "notes": true,
+          "ticks": [24, 24, 48, 24, 24, 48]
         },
         {
           "text": "Sonnez les matines"
         },
         {
-          "text": "5° 6° 5° 4° 3° 1° (x2)",
-          "notes": true
+          "text": "5° 6° 5° 4° 3° 1° | 5° 6° 5° 4° 3° 1°",
+          "notes": true,
+          "ticks": [12, 12, 12, 12, 24, 24, 12, 12, 12, 12, 24, 24]
         },
         {
           "text": "Ding, dang, dong"
         },
         {
-          "text": "1° 5 1° (x2)",
-          "notes": true
+          "text": "1° 5 1° | 1° 5 1°",
+          "notes": true,
+          "ticks": [24, 24, 48, 24, 24, 48]
         }
-      ]
+      ],
+      "timing": {
+        "bpm": 120,
+        "cycle": [4]
+      }
     },
     {
       "id": "jingle-bells",
@@ -130,30 +150,38 @@
         },
         {
           "text": "3 3 3 | 3 3 3 | 3 5 1 2 | 3",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 48, 24, 24, 48, 24, 24, 36, 12, 96]
         },
         {
           "text": "Oh what fun it is to ride in a one-horse open sleigh"
         },
         {
           "text": "4 4 4 4 | 4 3 3 3 3 | 2 2 3 2 5",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 36, 12, 24, 24, 24, 12, 12, 24, 24, 24, 24, 96]
         },
         {
           "text": "Jingle bells, jingle bells, jingle all the way"
         },
         {
           "text": "3 3 3 | 3 3 3 | 3 5 1 2 | 3",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 48, 24, 24, 48, 24, 24, 36, 12, 96]
         },
         {
           "text": "Oh what fun it is to ride in a one-horse open sleigh"
         },
         {
           "text": "4 4 4 4 | 4 3 3 3 3 | 5 5 4 2 1",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 36, 12, 24, 24, 24, 12, 12, 24, 24, 24, 24, 96]
         }
-      ]
+      ],
+      "timing": {
+        "bpm": 160,
+        "cycle": [4]
+      }
     },
     {
       "id": "london-bridge",
@@ -171,30 +199,38 @@
         },
         {
           "text": "5 6 5 4 3 4 5",
-          "notes": true
+          "notes": true,
+          "ticks": [36, 12, 24, 24, 24, 24, 48]
         },
         {
           "text": "Falling down, falling down"
         },
         {
           "text": "2 3 4 | 3 4 5",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 48, 24, 24, 48]
         },
         {
           "text": "London Bridge is falling down"
         },
         {
           "text": "5 6 5 4 3 4 5",
-          "notes": true
+          "notes": true,
+          "ticks": [36, 12, 24, 24, 24, 24, 48]
         },
         {
           "text": "My fair lady"
         },
         {
           "text": "2 5 3 1",
-          "notes": true
+          "notes": true,
+          "ticks": [48, 48, 24, 72]
         }
-      ]
+      ],
+      "timing": {
+        "bpm": 120,
+        "cycle": [4]
+      }
     },
     {
       "id": "mary-had-a-little-lamb",
@@ -218,30 +254,38 @@
         },
         {
           "text": "3 2 1 2 3 3 3",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 48]
         },
         {
           "text": "Little lamb, little lamb"
         },
         {
           "text": "2 2 2 | 3 5 5",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 48, 24, 24, 48]
         },
         {
           "text": "Mary had a little lamb"
         },
         {
           "text": "3 2 1 2 3 3 3",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24]
         },
         {
           "text": "Its fleece was white as snow"
         },
         {
           "text": "3 2 2 3 2 1",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 96]
         }
-      ]
+      ],
+      "timing": {
+        "bpm": 120,
+        "cycle": [4]
+      }
     },
     {
       "id": "ode-to-joy",
@@ -259,27 +303,35 @@
         },
         {
           "text": "3° 3° 4° 5° | 5° 4° 3° 2° | 1° 1° 2° 3° | 3° 2° 2°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 36, 12, 48]
         },
         {
           "text": "3° 3° 4° 5° | 5° 4° 3° 2° | 1° 1° 2° 3° | 2° 1° 1°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 36, 12, 48]
         },
         {
           "text": "MIDDLE:"
         },
         {
           "text": "2° 2° 3° 1° | 2° 3° 4° 3° 1° | 2° 3° 4° 3° 2° | 1° 2° 5",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 24, 24, 24, 24, 48]
         },
         {
           "text": "ENDING:"
         },
         {
           "text": "3° 3° 4° 5° | 5° 4° 3° 2° | 1° 1° 2° 3° | 2° 1° 1°",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 36, 12, 48]
         }
-      ]
+      ],
+      "timing": {
+        "bpm": 112,
+        "cycle": [4]
+      }
     },
     {
       "id": "twinkle-twinkle",
@@ -303,42 +355,973 @@
         },
         {
           "text": "1 1 5 5 6 6 5",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 48]
         },
         {
           "text": "How I wonder what you are"
         },
         {
           "text": "4 4 3 3 2 2 1",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 48]
         },
         {
           "text": "Up above the world so high"
         },
         {
           "text": "5 5 4 4 3 3 2",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 48]
         },
         {
           "text": "Like a diamond in the sky"
         },
         {
           "text": "5 5 4 4 3 3 2",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 48]
         },
         {
           "text": "Twinkle, twinkle, little star"
         },
         {
           "text": "1 1 5 5 6 6 5",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 48]
         },
         {
           "text": "How I wonder what you are"
         },
         {
           "text": "4 4 3 3 2 2 1",
-          "notes": true
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 48]
+        }
+      ],
+      "timing": {
+        "bpm": 100,
+        "cycle": [4]
+      }
+    },
+    {
+      "id": "brahms-lullaby",
+      "title": "Brahms’ Lullaby (Wiegenlied)",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Brahms%2C_Johannes/5_Lieder%2C_Op.49/4_Wiegenlied",
+      "timing": {
+        "bpm": 75,
+        "cycle": [3],
+        "start": 48
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Johannes Brahms"
+        },
+        {
+          "text": "Lyrics"
+        },
+        {
+          "text": "Traditional German"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Guten Abend,"
+        },
+        {
+          "text": "3° 3° 5° 3°",
+          "notes": true,
+          "ticks": [12, 12, 36, 12]
+        },
+        {
+          "text": "gut Nacht, mit Rosen bedacht, mit Näglein besteckt"
+        },
+        {
+          "text": "3° 5° 3° 5° 1°° 7° 6° 6° 5° 2° 3° 4° 2° 2° 3° 4°",
+          "notes": true,
+          "ticks": [24, 48, 12, 12, 24, 36, 12, 24, 24, 12, 12, 24, 24, 12, 12, 48]
+        },
+        {
+          "text": "schlupf unter die Deck:"
+        },
+        {
+          "text": "2° 4° 7° 6° 5° 7° 1°°",
+          "notes": true,
+          "ticks": [12, 12, 12, 12, 24, 24, 48]
+        },
+        {
+          "text": "morgen früh, wenn Gott will,"
+        },
+        {
+          "text": "1° 1° 1°° 6° 4° 5°",
+          "notes": true,
+          "ticks": [12, 12, 48, 12, 12, 48]
+        },
+        {
+          "text": "wirst du wieder geweckt,"
+        },
+        {
+          "text": "3° 1° 4° 5° 6° 5°",
+          "notes": true,
+          "ticks": [12, 12, 24, 24, 24, 48]
+        },
+        {
+          "text": "morgen früh, wenn Gott will,"
+        },
+        {
+          "text": "1° 1° 1°° 6° 4° 5°",
+          "notes": true,
+          "ticks": [12, 12, 48, 12, 12, 48]
+        },
+        {
+          "text": "wirst du wieder geweckt."
+        },
+        {
+          "text": "3° 1° 4° 5° 4° 3° 2° 1°",
+          "notes": true,
+          "ticks": [12, 12, 6, 6, 24, 24, 24, 48]
+        }
+      ]
+    },
+    {
+      "id": "an-die-musik",
+      "title": "An die Musik",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Schubert%2C_Franz/_/An_die_Musik%2C_D.547",
+      "timing": {
+        "bpm": 52,
+        "cycle": [4],
+        "start": 24
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Franz Schubert"
+        },
+        {
+          "text": "Lyrics"
+        },
+        {
+          "text": "Franz von Schober"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Du holde Kunst,"
+        },
+        {
+          "text": "5° 1°° 1°° 3°",
+          "notes": true,
+          "ticks": [24, 24, 24, 72]
+        },
+        {
+          "text": "in wie viel grauen Stunden,"
+        },
+        {
+          "text": "6° 1° 1° 3° 2° 1° 2° 3° 1°",
+          "notes": true,
+          "ticks": [24, 36, 12, 12, 12, 12, 12, 24, 96]
+        },
+        {
+          "text": "wo mich des Lebens wilder Kreis umstrickt,"
+        },
+        {
+          "text": "5° 6° 6° 7 7 1° 1° 3° 2° 1° 2° 3°",
+          "notes": true,
+          "ticks": [24, 24, 24, 36, 12, 36, 12, 12, 12, 12, 12, 72]
+        },
+        {
+          "text": "hast du mein Herz zu warmer Lieb entzunden,"
+        },
+        {
+          "text": "1°° 2°° 4° 3° 5° 7° 1°° 3°° 2°° 7° 5° 4° 3° 3°",
+          "notes": true,
+          "ticks": [24, 36, 12, 24, 48, 24, 36, 12, 12, 12, 12, 12, 24, 48]
+        },
+        {
+          "text": "hast mich in eine bessre Welt entrückt,"
+        },
+        {
+          "text": "5° 6° 6° 6° 7° 1°° 1°° 1°° 3°° 2°° 1°°",
+          "notes": true,
+          "ticks": [24, 36, 12, 24, 12, 12, 36, 12, 36, 12, 60]
+        },
+        {
+          "text": "in eine bessre Welt entrückt."
+        },
+        {
+          "text": "6° 7° 1°° 1°° 3° 3° 5° 7 7 1°",
+          "notes": true,
+          "ticks": [12, 12, 12, 24, 12, 12, 24, 12, 12, 48]
+        }
+      ]
+    },
+    {
+      "id": "marmotte",
+      "title": "Marmotte",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Beethoven%2C_Ludwig_van/8_Lieder%2C_Op.52/7_Marmotte",
+      "timing": {
+        "bpm": 220,
+        "cycle": [3, 3],
+        "start": 120
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Ludwig van Beethoven"
+        },
+        {
+          "text": "Lyrics"
+        },
+        {
+          "text": "Johann Wolfgang von Goethe"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Ich komme schon durch manches Land,"
+        },
+        {
+          "text": "6 2° 2° 2° 2° 3° 4° 3° 2°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 24, 24, 24, 48]
+        },
+        {
+          "text": "avec que la marmotte,"
+        },
+        {
+          "text": "2° 3° 3° 4° 3° 2° 3° 6",
+          "notes": true,
+          "ticks": [24, 48, 24, 24, 24, 24, 72, 48]
+        },
+        {
+          "text": "und immer was zu essen fand,"
+        },
+        {
+          "text": "6 2° 2° 2° 2° 3° 4° 3° 2°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 24, 24, 24, 48]
+        },
+        {
+          "text": "avec que la marmotte,"
+        },
+        {
+          "text": "2° 3° 3° 6 6 2° 2°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 72, 48]
+        },
+        {
+          "text": "avec que si,"
+        },
+        {
+          "text": "2° 3° 4° 4° 5°",
+          "notes": true,
+          "ticks": [12, 12, 48, 24, 48]
+        },
+        {
+          "text": "avec que la,"
+        },
+        {
+          "text": "5° 6° 6° 5°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48]
+        },
+        {
+          "text": "avecque la marmotte,"
+        },
+        {
+          "text": "5° 4° 3° 2° 4° 3° 2° 3° 3°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 72, 48]
+        },
+        {
+          "text": "avec que si,"
+        },
+        {
+          "text": "2° 3° 4° 4° 5°",
+          "notes": true,
+          "ticks": [12, 12, 48, 24, 48]
+        },
+        {
+          "text": "avec que la,"
+        },
+        {
+          "text": "5° 6° 6° 5°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48]
+        },
+        {
+          "text": "avec que la marmotte."
+        },
+        {
+          "text": "5° 4° 3° 2° 3° 4° 3° 2° 2°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 72, 48]
+        }
+      ]
+    },
+    {
+      "id": "das-bluemchen-wunderhold",
+      "title": "Das Blümchen Wunderhold",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Beethoven%2C_Ludwig_van/8_Lieder%2C_Op.52/8_Das_Bl%C3%BCmchen_Wunderhold",
+      "timing": {
+        "bpm": 78,
+        "cycle": [2],
+        "start": 36
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Ludwig van Beethoven"
+        },
+        {
+          "text": "Lyrics"
+        },
+        {
+          "text": "Gottfried August Bürger"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Es blüht ein Blümchen irgendwo in einem stillen Tal,"
+        },
+        {
+          "text": "5° 5° 5° 5° 5° 3° 3° 1° 1° 6 6 2° 2° 5",
+          "notes": true,
+          "ticks": [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 36]
+        },
+        {
+          "text": "das schmeichelt Aug und Herz so froh wie Abendsonnenstrahl."
+        },
+        {
+          "text": "5 1° 1° 1° 3° 2° 2° 2° 4° 3° 3° 5° 3° 2°",
+          "notes": true,
+          "ticks": [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 36]
+        },
+        {
+          "text": "Das ist viel köstlicher als Gold,"
+        },
+        {
+          "text": "3° 5° 5° 5° 5° 3° 3° 1°",
+          "notes": true,
+          "ticks": [12, 12, 12, 12, 12, 12, 12, 12]
+        },
+        {
+          "text": "als Perl und Diamant."
+        },
+        {
+          "text": "1° 6 6 2° 2° 5",
+          "notes": true,
+          "ticks": [12, 12, 12, 12, 12, 36]
+        },
+        {
+          "text": "Drum wird es Blümchen Wunderhold mit gutem Fug genannt."
+        },
+        {
+          "text": "5 1° 1° 1° 3° 2° 2° 2° 4° 3° 4° 2° 3° 1°",
+          "notes": true,
+          "ticks": [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 24]
+        }
+      ]
+    },
+    {
+      "id": "nobody-knows-de-trouble",
+      "title": "Nobody Knows de Trouble I’ve Seen",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Burleigh%2C_Harry_Thacker/_/Nobody_Knows_de_Trouble_I%E2%80%99ve_Seen",
+      "timing": {
+        "bpm": 80,
+        "cycle": [4]
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Traditional spiritual, arranged by Harry Thacker Burleigh"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Nobody knows de trouble I’ve seen,"
+        },
+        {
+          "text": "3° 5 6 1° 2° 3° 3° 3° 3°",
+          "notes": true,
+          "ticks": [12, 24, 12, 36, 12, 18, 6, 24, 48]
+        },
+        {
+          "text": "Nobody knows but Jesus Nobody knows de trouble I’ve seen,"
+        },
+        {
+          "text": "3° 5 6 1° 1° 6 5 3° 5 6 1° 2° 3° 3° 3° 3°",
+          "notes": true,
+          "ticks": [12, 24, 12, 24, 24, 24, 72, 12, 24, 12, 36, 12, 18, 6, 24, 48]
+        },
+        {
+          "text": "Glory hallelujah!"
+        },
+        {
+          "text": "5° 3° 2° 3° 1° 1°",
+          "notes": true,
+          "ticks": [36, 12, 24, 24, 48, 24]
+        },
+        {
+          "text": "Sometimes I’m up,"
+        },
+        {
+          "text": "3° 5° 5° 5°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24]
+        },
+        {
+          "text": "sometimes I’m down."
+        },
+        {
+          "text": "3° 5° 5° 3°",
+          "notes": true,
+          "ticks": [24, 24, 24, 48]
+        },
+        {
+          "text": "Oh yes, Lord! Sometimes I’m almos’ to the groun’ Oh yes,"
+        },
+        {
+          "text": "5° 3° 2° 3° 5° 5° 5° 3° 5° 5° 3° 3° 2°",
+          "notes": true,
+          "ticks": [48, 48, 72, 24, 24, 24, 24, 24, 24, 24, 48, 48, 48]
+        },
+        {
+          "text": "Lord Oh Nobody knows de trouble I’ve seen,"
+        },
+        {
+          "text": "1° 3° 3° 5 6 1° 2° 3° 3° 3° 3°",
+          "notes": true,
+          "ticks": [72, 24, 12, 24, 12, 36, 12, 18, 6, 24, 48]
+        },
+        {
+          "text": "Nobody knows but Jesus Nobody knows de trouble I’ve seen,"
+        },
+        {
+          "text": "3° 5 6 1° 1° 6 5 3° 5 6 1° 2° 3° 3° 3° 3°",
+          "notes": true,
+          "ticks": [12, 24, 12, 24, 24, 24, 72, 12, 24, 12, 36, 12, 6, 18, 24, 48]
+        },
+        {
+          "text": "Glory hallelujah!"
+        },
+        {
+          "text": "5° 3° 2° 3° 1° 1°",
+          "notes": true,
+          "ticks": [42, 6, 24, 24, 48, 24]
+        },
+        {
+          "text": "If you get there before I do Oh yes,"
+        },
+        {
+          "text": "3° 5° 5° 5° 3° 5° 5° 3° 5° 3°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 48, 48, 48]
+        },
+        {
+          "text": "Lord! Tell all-a my friends I’m coming too,"
+        },
+        {
+          "text": "2° 3° 5° 5° 5° 5° 3° 5° 5° 3°",
+          "notes": true,
+          "ticks": [72, 24, 12, 12, 24, 24, 24, 12, 36, 48]
+        },
+        {
+          "text": "Oh yes, Lord! Oh Nobody knows de trouble I’ve seen,"
+        },
+        {
+          "text": "3° 2° 1° 3° 3° 5 6 1° 2° 3° 3° 3° 3°",
+          "notes": true,
+          "ticks": [48, 48, 72, 24, 12, 24, 12, 36, 12, 18, 6, 24, 48]
+        },
+        {
+          "text": "Nobody knows but Jesus."
+        },
+        {
+          "text": "3° 5 6 1° 1° 6 5",
+          "notes": true,
+          "ticks": [12, 24, 12, 24, 24, 24, 72]
+        },
+        {
+          "text": "Nobody knows de trouble I’ve seen,"
+        },
+        {
+          "text": "3° 5 6 1° 2° 3° 3° 3° 3°",
+          "notes": true,
+          "ticks": [12, 24, 12, 36, 12, 6, 18, 24, 48]
+        },
+        {
+          "text": "Glory hallelujah!"
+        },
+        {
+          "text": "5° 3° 2° 3° 1° 1°",
+          "notes": true,
+          "ticks": [42, 6, 24, 24, 48, 24]
+        }
+      ]
+    },
+    {
+      "id": "aus-meinen-traenen-spriessen",
+      "title": "Aus meinen Tränen sprießen",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Schumann%2C_Robert/Dichterliebe%2C_Op.48/02_Aus_meinen_Tr%C3%A4nen_sprie%C3%9Fen",
+      "timing": {
+        "bpm": 40,
+        "cycle": [2],
+        "start": 36
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Robert Schumann"
+        },
+        {
+          "text": "Lyrics"
+        },
+        {
+          "text": "Heinrich Heine"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Aus meinen Tränen spriessen"
+        },
+        {
+          "text": "3° 3° 3° 3° 3° 4° 3°",
+          "notes": true,
+          "ticks": [12, 18, 6, 12, 12, 24, 18]
+        },
+        {
+          "text": "viel blühende Blumen hervor,"
+        },
+        {
+          "text": "3° 2° 2° 3° 1° 1° 3° 2°",
+          "notes": true,
+          "ticks": [6, 12, 6, 6, 12, 6, 6, 36]
+        },
+        {
+          "text": "und meine Seufzer werden"
+        },
+        {
+          "text": "3° 3° 3° 3° 3° 4° 3°",
+          "notes": true,
+          "ticks": [12, 18, 6, 12, 12, 24, 18]
+        },
+        {
+          "text": "ein Nachtigallenchor."
+        },
+        {
+          "text": "3° 2° 3° 1° 3° 2°",
+          "notes": true,
+          "ticks": [6, 18, 6, 18, 6, 36]
+        },
+        {
+          "text": "Und wenn du mich lieb hast,"
+        },
+        {
+          "text": "2° 2° 2° 2° 2° 2°",
+          "notes": true,
+          "ticks": [12, 12, 6, 6, 12, 12]
+        },
+        {
+          "text": "Kindchen, schenk’ ich dir die Blumen all’,"
+        },
+        {
+          "text": "3° 3° 6 6 6 6 2° 2° 7",
+          "notes": true,
+          "ticks": [24, 24, 6, 6, 6, 6, 18, 6, 36]
+        },
+        {
+          "text": "und vor deinem Fenster soll klingen"
+        },
+        {
+          "text": "3° 3° 3° 3° 3° 2° 3° 4° 3°",
+          "notes": true,
+          "ticks": [6, 6, 18, 6, 8, 8, 8, 24, 18]
+        },
+        {
+          "text": "das Lied der Nachtigall."
+        },
+        {
+          "text": "3° 2° 3° 1° 3° 2°",
+          "notes": true,
+          "ticks": [6, 18, 6, 18, 6, 36]
+        }
+      ]
+    },
+    {
+      "id": "der-erlkoenig-schroeter",
+      "title": "Der Erlkönig",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Schr%C3%B6ter%2C_Corona/25_Lieder/17_Der_Erlk%C3%B6nig",
+      "timing": {
+        "bpm": 176,
+        "cycle": [3, 3],
+        "start": 120
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Corona Schröter"
+        },
+        {
+          "text": "Lyrics"
+        },
+        {
+          "text": "Johann Wolfgang von Goethe"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Wer reit't so spät durch Nacht und Wind?"
+        },
+        {
+          "text": "6 1° 6 1° 6 4° 3° 4° 5°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 36, 12, 24, 48]
+        },
+        {
+          "text": "Es ist der Vater mit seinem Kind;"
+        },
+        {
+          "text": "4° 3° 3° 3° 4° 5° 6° 4° 4°",
+          "notes": true,
+          "ticks": [24, 48, 24, 36, 12, 24, 48, 24, 48]
+        },
+        {
+          "text": "er hat den Knaben wohl in den Arm,"
+        },
+        {
+          "text": "1° 2° 1° 2° 3° 2° 3° 4° 3° 4° 5°",
+          "notes": true,
+          "ticks": [24, 36, 12, 24, 36, 12, 24, 36, 12, 24, 48]
+        },
+        {
+          "text": "er fasst ihn sicher,"
+        },
+        {
+          "text": "1° 1° 2° 1° 4° 4°",
+          "notes": true,
+          "ticks": [24, 36, 12, 24, 36, 12]
+        },
+        {
+          "text": "er hält ihn warm."
+        },
+        {
+          "text": "1° 2° 5° 3° 4°",
+          "notes": true,
+          "ticks": [24, 36, 12, 24, 24]
+        }
+      ]
+    },
+    {
+      "id": "noel-trois-anges",
+      "title": "Noël (Trois anges sont venus ce soir)",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Holm%C3%A8s%2C_Augusta_Mary_Anne/M%C3%A9lodies_pour_piano_et_chant/01_No%C3%ABl",
+      "timing": {
+        "bpm": 114,
+        "cycle": [4],
+        "start": 72
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "Augusta Holmès"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "Trois anges sont venus ce soir M'apporter de bien belles choses;"
+        },
+        {
+          "text": "1° 5° 3° 4° 6° 5° 3° 1° 1° 2° 3° 5° 3° 2° 1° 2° 3°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 48, 24]
+        },
+        {
+          "text": "L'un d'eux avait un encensoir,"
+        },
+        {
+          "text": "1° 5° 3° 4° 6° 5° 3° 1°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 24]
+        },
+        {
+          "text": "L'autre avait un chapeau de roses,"
+        },
+        {
+          "text": "2° 3° 2° 5° 6° 7° 2°° 6° 5°",
+          "notes": true,
+          "ticks": [12, 12, 24, 12, 12, 24, 24, 48, 24]
+        },
+        {
+          "text": "Et le troisième avait en main Une robe toute fleurie De perles,"
+        },
+        {
+          "text": "5° 6° 1°° 7° 6° 5° 6° 1°° 7° 6° 5° 1°° 5° 3° 2° 1° 5° 5° 5° 6° 1°°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 48, 24, 24, 24, 24]
+        },
+        {
+          "text": "d'or et de jasmin,"
+        },
+        {
+          "text": "7° 6° 5° 6° 1°° 7°",
+          "notes": true,
+          "ticks": [24, 12, 12, 24, 24, 24]
+        },
+        {
+          "text": "Comme en a Madame Marie!"
+        },
+        {
+          "text": "6° 5° 1°° 5° 3° 2° 1° 5° 5°",
+          "notes": true,
+          "ticks": [12, 12, 24, 24, 24, 12, 12, 48, 24]
+        },
+        {
+          "text": "«Noël! Noël!"
+        },
+        {
+          "text": "5° 6° 1°° 5°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24]
+        },
+        {
+          "text": "Nous venons du ciel T'apporter ce que tu désires,"
+        },
+        {
+          "text": "3° 5° 6° 1°° 5° 1° 2° 3° 5° 3° 2° 1° 2° 3°",
+          "notes": true,
+          "ticks": [12, 12, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 48, 24]
+        },
+        {
+          "text": "Car le bon Dieu Au fond du ciel bleu Est chagrin lorsque tu soupires.»"
+        },
+        {
+          "text": "5° 6° 1°° 5° 3° 5° 6° 1°° 2°° 6° 1°° 5° 1° 2° 3° 5° 2° 1°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 24, 12, 12, 24, 24, 48, 24]
+        },
+        {
+          "text": "«Veux-tu le bel encensoir d'or,"
+        },
+        {
+          "text": "1° 5° 3° 4° 6° 5° 3° 1°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 24]
+        },
+        {
+          "text": "Ou la rose éclose en couronne?"
+        },
+        {
+          "text": "1° 2° 3° 5° 3° 2° 1° 2° 3°",
+          "notes": true,
+          "ticks": [12, 12, 24, 24, 24, 12, 12, 48, 24]
+        },
+        {
+          "text": "Veux-tu la robe,"
+        },
+        {
+          "text": "1° 5° 3° 4°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24]
+        },
+        {
+          "text": "ou bien encor Un collier où l'argent fleuronne?"
+        },
+        {
+          "text": "6° 5° 3° 1° 2° 3° 2° 5° 6° 7° 2°° 6° 5°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 12, 12, 24, 12, 12, 24, 24, 48, 24]
+        },
+        {
+          "text": "Veux-tu des fruits du Paradis Ou du blé des célestes granges?"
+        },
+        {
+          "text": "5° 6° 1°° 7° 6° 5° 6° 1°° 7° 6° 5° 1°° 5° 5° 3° 2° 1° 5° 5°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 24, 12, 12, 24, 12, 12, 48, 24]
+        },
+        {
+          "text": "Ou comme les bergers,"
+        },
+        {
+          "text": "5° 6° 1°° 7° 6° 5° 6°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 12, 12, 24]
+        },
+        {
+          "text": "jadis, Veux-tu voir Jésus dans ses langes?» Noël!"
+        },
+        {
+          "text": "1°° 7° 6° 5° 1°° 5° 3° 2° 1° 5° 5° 5° 6°",
+          "notes": true,
+          "ticks": [24, 24, 12, 12, 24, 24, 24, 12, 12, 48, 24, 24, 24]
+        },
+        {
+          "text": "Noël! Retournez au ciel,"
+        },
+        {
+          "text": "1°° 5° 3° 5° 6° 1°° 5°",
+          "notes": true,
+          "ticks": [24, 24, 12, 12, 24, 24, 24]
+        },
+        {
+          "text": "Mes beaux anges,"
+        },
+        {
+          "text": "1° 2° 3° 5°",
+          "notes": true,
+          "ticks": [12, 12, 24, 24]
+        },
+        {
+          "text": "à l'instant même;"
+        },
+        {
+          "text": "3° 2° 1° 2° 3°",
+          "notes": true,
+          "ticks": [24, 12, 12, 48, 24]
+        },
+        {
+          "text": "Dans le ciel bleu Demandez à Dieu Le bonheur pour celui que j'aime!"
+        },
+        {
+          "text": "5° 6° 1°° 5° 3° 5° 6° 1°° 2°° 6° 1°° 5° 1° 2° 3° 5° 2° 1°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 12, 12, 24, 24, 24, 12, 12, 24, 12, 12, 24, 24, 48, 24]
+        }
+      ]
+    },
+    {
+      "id": "the-maid-of-lodi",
+      "title": "The Maid of Lodi",
+      "url": "https://github.com/OpenScore/Lieder/tree/main/scores/Shield%2C_William/_/The_Maid_of_Lodi",
+      "timing": {
+        "bpm": 200,
+        "cycle": [3, 3],
+        "start": 120
+      },
+      "lines": [
+        {
+          "text": "Music"
+        },
+        {
+          "text": "William Shield"
+        },
+        {
+          "text": "Lyrics"
+        },
+        {
+          "text": "Traditional ballad"
+        },
+        {
+          "text": "Source"
+        },
+        {
+          "text": "OpenScore Lieder Corpus (CC0)"
+        },
+        {
+          "text": "I sing the Maid of Lodi"
+        },
+        {
+          "text": "5 1° 1° 3° 1° 7 6",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 24, 96]
+        },
+        {
+          "text": "who sweetly sung to me"
+        },
+        {
+          "text": "4° 3° 5° 1° 2° 5° 7 1°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 120]
+        },
+        {
+          "text": "Whose brows were never cloudy"
+        },
+        {
+          "text": "5 1° 1° 3° 1° 7 6",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 24, 96]
+        },
+        {
+          "text": "nor e’er distent with glee"
+        },
+        {
+          "text": "4° 3° 5° 1° 2° 5° 7 1°",
+          "notes": true,
+          "ticks": [24, 24, 24, 24, 24, 24, 24, 120]
+        },
+        {
+          "text": "she values not the wealthy"
+        },
+        {
+          "text": "1° 7 5 5° 7 2° 1°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 24, 96]
+        },
+        {
+          "text": "Unless they're great and good"
+        },
+        {
+          "text": "1° 7 5 5° 7 1°",
+          "notes": true,
+          "ticks": [24, 48, 24, 48, 24, 120]
+        },
+        {
+          "text": "For she is strong and healthy and by labour earns her food"
+        },
+        {
+          "text": "5 5° 5° 5° 3° 1° 7 6 1°° 6° 5° 3° 1° 2° 5° 7 1°",
+          "notes": true,
+          "ticks": [24, 48, 24, 24, 24, 24, 24, 48, 48, 24, 24, 24, 24, 24, 24, 24, 48]
         }
       ]
     }
