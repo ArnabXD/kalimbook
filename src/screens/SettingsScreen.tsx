@@ -8,42 +8,31 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { version } from "../../package.json";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
+import { SectionTitle, usePageStyle } from "../components/Page";
 import { Row, RowGroup } from "../components/Row";
 import { Text } from "../components/Text";
+import { songCount } from "../songs";
 import { setKeyCount, useLibraryState } from "../storage";
 import { usePalette } from "../theme";
 
 export default function SettingsScreen() {
   const navigation = useNavigation();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
+  const page = usePageStyle();
   const { keyCount, sources, songs } = useLibraryState();
   const [guideOpen, setGuideOpen] = useState(false);
   return (
     <ScrollView
       style={{ backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        styles.page,
-        {
-          paddingLeft: Math.max(16, insets.left),
-          paddingRight: Math.max(16, insets.right),
-          paddingBottom: 24 + (Platform.OS === "android" ? insets.bottom : 0),
-        },
-      ]}
+      contentContainerStyle={[page, styles.sections]}
     >
       <View style={styles.section}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.sectionTitle, { color: c.text }]}
-        >
-          My kalimba
-        </Text>
+        <SectionTitle>My kalimba</SectionTitle>
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel="My kalimba"
@@ -82,7 +71,7 @@ export default function SettingsScreen() {
             detail={
               sources.length === 0
                 ? "None yet"
-                : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songs.length} song${songs.length === 1 ? "" : "s"}`
+                : `${sources.length} ${sources.length === 1 ? "library" : "libraries"} · ${songCount(songs.length)}`
             }
             onPress={() => navigation.navigate("Libraries")}
           />
@@ -132,15 +121,8 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: {
-    paddingTop: 12,
-    gap: 36,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
-  },
+  sections: { gap: 36 },
   section: { gap: 12 },
-  sectionTitle: { fontSize: 19, fontWeight: "700" },
   choice: { flexDirection: "row", padding: 4, borderRadius: 28 },
   option: {
     flex: 1,

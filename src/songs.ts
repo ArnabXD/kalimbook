@@ -18,6 +18,8 @@ export const summaryOf = (s: Song): SongSummary => ({
   tuning: s.tuning,
 });
 
+export const songCount = (n: number) => `${n} song${n === 1 ? "" : "s"}`;
+
 /** Standard 17-key C kalimba tines laid out physically from left to right. */
 export const KALIMBA_TINES = [
   "2°°",

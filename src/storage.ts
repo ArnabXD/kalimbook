@@ -17,8 +17,8 @@ import {
   saveSource,
 } from "./database";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
-import { SITE, fileUrl } from "./links";
-import type { KeyCount, SongSummary } from "./songs";
+import { SITE, fileUrl, siteName } from "./links";
+import { type KeyCount, type SongSummary, songCount } from "./songs";
 import starter from "./starter.json";
 
 const KEYS = {
@@ -249,6 +249,8 @@ export async function addLibrary(address: string): Promise<Source> {
 const FILE_SOURCE = "file:";
 /** Imported libraries have no web address to update from. */
 export const isImported = (url: string) => url.startsWith(FILE_SOURCE);
+export const describeSource = ({ url, count }: Source) =>
+  `${songCount(count)} · ${isImported(url) ? "Imported from a file" : siteName(url)}`;
 
 /**
  * Adds a library from a file on the phone. One with the same name as an earlier import replaces

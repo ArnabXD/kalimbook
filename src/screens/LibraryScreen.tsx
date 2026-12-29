@@ -1,29 +1,37 @@
+import { LegendList } from "@legendapp/list/react-native";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useCallback, useLayoutEffect, useMemo } from "react";
-import { Platform, Share, StyleSheet, View, useWindowDimensions } from "react-native";
-// Gesture Handler's, like the rows in it, so a scroll cancels their press.
-import { FlatList } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import {
-  ActionTile,
-  NoticeText,
-  confirm,
-  songCount,
-  useTasks,
-} from "../components/LibraryActions";
+  ActivityIndicator,
+  Pressable,
+  type ScrollViewProps,
+  Share,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
+
+import { Icon, type IconName } from "../components/Icon";
+import { NoticeText, confirm, useTasks } from "../components/LibraryActions";
+import { Hint, usePageStyle } from "../components/Page";
+import { Separator, SongRow, useSongRowLayout } from "../components/SongRow";
 import { Text } from "../components/Text";
 import { songsOf } from "../database";
-import { shareLink, siteName } from "../links";
+import { shareLink } from "../links";
+import { type SongSummary, songCount } from "../songs";
 import {
   addLibrary,
+  describeSource,
   exportLibrary,
   isImported,
   removeLibrary,
   useLibraryState,
 } from "../storage";
 import { usePalette } from "../theme";
-import { Separator, SongRow } from "./HomeScreen";
+
+// Gesture Handler's, like the rows in it, so a scroll cancels their press.
+const renderScroll = (props: ScrollViewProps) => <ScrollView {...props} />;
 
 /** One library: what is in it, and what can be done with it. */
 export default function LibraryScreen({
@@ -33,8 +41,8 @@ export default function LibraryScreen({
 }: StaticScreenProps<{ url: string }>) {
   const navigation = useNavigation();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
+  const page = usePageStyle();
+  const { titleLines, leftPad, rightPad, wideColumn } = useSongRowLayout();
   const { sources, songs, favorites } = useLibraryState();
   const { busy, notice, say, run } = useTasks();
   const source = sources.find((s) => s.url === url);
@@ -49,20 +57,13 @@ export default function LibraryScreen({
     (id: string) => navigation.navigate("Song", { id }),
     [navigation],
   );
-
-  // As on Home, so the rows look the same.
-  const titleLines = fontScale > 1.4 ? undefined : 2;
-  const leftPad = Math.max(16, insets.left);
-  const rightPad = Math.max(16, insets.right);
-  const wideColumn = width - leftPad - rightPad > 640;
+  const favSet = useMemo(() => new Set(favorites), [favorites]);
 
   if (!source) {
     // Seen as the page closes after Remove.
     return (
       <View style={[styles.gone, { backgroundColor: c.bg }]}>
-        <Text style={[styles.hint, { color: c.muted }]}>
-          This library is no longer on your phone.
-        </Text>
+        <Hint>This library is no longer on your phone.</Hint>
       </View>
     );
   }
@@ -101,47 +102,51 @@ export default function LibraryScreen({
     });
   };
 
+  const renderRow = ({ item }: { item: SongSummary }) => (
+    <SongRow
+      song={item}
+      saved={favSet.has(item.id)}
+      titleLines={titleLines}
+      leftPad={leftPad}
+      rightPad={rightPad}
+      wideColumn={wideColumn}
+      c={c}
+      onSelect={openSong}
+    />
+  );
+
   return (
-    <FlatList
+    <LegendList
+      renderScrollComponent={renderScroll}
       style={{ backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        styles.list,
-        {
-          paddingLeft: leftPad,
-          paddingRight: rightPad,
-          paddingBottom: 24 + (Platform.OS === "android" ? insets.bottom : 0),
-        },
-      ]}
+      contentContainerStyle={page}
       data={inIt}
       keyExtractor={(song) => song.id}
       ItemSeparatorComponent={Separator}
       ListHeaderComponent={
         <View style={styles.header}>
-          <Text style={[styles.hint, { color: c.muted }]}>
-            {songCount(source.count)} ·{" "}
-            {imported ? "Imported from a file" : siteName(url)}
-          </Text>
+          <Hint>{describeSource(source)}</Hint>
           <View style={styles.actions}>
             {!imported && (
-              <ActionTile
-                icon="refresh"
-                title="Update"
-                disabled={busy !== null}
-                working={busy === `update ${url}` && "Updating…"}
-                onPress={update}
-              />
-            )}
-            {!imported && (
-              <ActionTile
-                icon="share"
-                title="Share"
-                disabled={busy !== null}
-                onPress={() => {
-                  // Rejects only if the share sheet cannot open, and there is nothing to undo.
-                  Share.share({ message: shareLink(url) }).catch(() => {});
-                }}
-              />
+              <>
+                <ActionTile
+                  icon="refresh"
+                  title="Update"
+                  disabled={busy !== null}
+                  working={busy === `update ${url}` && "Updating…"}
+                  onPress={update}
+                />
+                <ActionTile
+                  icon="share"
+                  title="Share"
+                  disabled={busy !== null}
+                  onPress={() => {
+                    // Rejects only if the share sheet cannot open, and there is nothing to undo.
+                    Share.share({ message: shareLink(url) }).catch(() => {});
+                  }}
+                />
+              </>
             )}
             <ActionTile
               icon="file-down"
@@ -152,34 +157,85 @@ export default function LibraryScreen({
             />
             <ActionTile icon="trash" title="Remove" warn disabled={busy !== null} onPress={remove} />
           </View>
-          {notice?.at === url && <NoticeText notice={notice} />}
+          {notice && <NoticeText notice={notice} />}
         </View>
       }
-      renderItem={({ item }) => (
-        <SongRow
-          song={item}
-          saved={favorites.includes(item.id)}
-          titleLines={titleLines}
-          leftPad={leftPad}
-          rightPad={rightPad}
-          wideColumn={wideColumn}
-          c={c}
-          onSelect={openSong}
-        />
-      )}
+      renderItem={renderRow}
+      // Rows are only drawn again when their data or this changes.
+      extraData={renderRow}
+      recycleItems
+      // As on Home: near a row's height, and enough drawn ahead for a hard fling.
+      estimatedItemSize={64}
+      drawDistance={1000}
     />
   );
 }
 
+/** An icon over a word. Tiles share a row, or go two by two when the text is large. */
+function ActionTile({
+  icon,
+  title,
+  warn = false,
+  disabled,
+  working,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  warn?: boolean;
+  disabled: boolean;
+  /** Shown with a spinner while this one runs. */
+  working?: string | false;
+  onPress: () => void;
+}) {
+  const c = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const color = warn ? c.warn : c.accent;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={working || title}
+      accessibilityState={{ disabled, busy: !!working }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tile,
+        {
+          backgroundColor: c.card,
+          borderColor: c.border,
+          flexBasis: fontScale > 1.2 ? "40%" : 0,
+          opacity: !working && (pressed || disabled) ? 0.6 : 1,
+        },
+      ]}
+    >
+      <View style={styles.tileIcon}>
+        {working ? (
+          <ActivityIndicator size="small" color={color} />
+        ) : (
+          <Icon name={icon} size={20} color={color} />
+        )}
+      </View>
+      <Text style={[styles.tileText, { color: warn ? c.warn : c.text }]}>
+        {working || title}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  list: {
-    paddingTop: 12,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
-  },
   header: { gap: 14, paddingBottom: 10 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   gone: { flex: 1, padding: 16 },
-  hint: { fontSize: 14, lineHeight: 20 },
+  tile: {
+    flexGrow: 1,
+    minHeight: 68,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tileIcon: { height: 20, justifyContent: "center" },
+  tileText: { fontSize: 13, fontWeight: "600" },
 });

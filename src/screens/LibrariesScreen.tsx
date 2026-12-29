@@ -10,14 +10,15 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NoticeText, confirm, songCount, useTasks } from "../components/LibraryActions";
+import { NoticeText, confirm, useTasks } from "../components/LibraryActions";
+import { Hint, SectionTitle, usePageStyle } from "../components/Page";
 import { Row, RowGroup } from "../components/Row";
 import { Text } from "../components/Text";
 import type { Source } from "../database";
 import { SITE, siteName } from "../links";
-import { addLibrary, importLibrary, isImported, useLibraryState } from "../storage";
+import { songCount } from "../songs";
+import { addLibrary, describeSource, importLibrary, useLibraryState } from "../storage";
 import { FONTS, usePalette } from "../theme";
 
 const ADD = "add";
@@ -30,7 +31,7 @@ export default function LibrariesScreen({
 }: StaticScreenProps<{ url?: string } | undefined>) {
   const navigation = useNavigation();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
+  const page = usePageStyle();
   const { sources } = useLibraryState();
   const [address, setAddress] = useState("");
   /** The shared link being asked about. */
@@ -114,25 +115,14 @@ export default function LibrariesScreen({
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
-      contentContainerStyle={[
-        styles.page,
-        {
-          paddingLeft: Math.max(16, insets.left),
-          paddingRight: Math.max(16, insets.right),
-          paddingBottom: 24 + (Platform.OS === "android" ? insets.bottom : 0),
-        },
-      ]}
+      contentContainerStyle={[page, styles.sections]}
     >
       {/* First, so the keyboard never covers the field, however long the list below gets. */}
       {link ? (
         <View style={[styles.shared, { backgroundColor: c.card, borderColor: c.border }]}>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: c.text }]}>
-            Add songs from {siteName(link)}?
-          </Text>
-          <Text selectable style={[styles.hint, { color: c.muted }]}>
-            {link}
-          </Text>
-          <Text style={[styles.hint, { color: c.text }]}>Only add libraries you trust.</Text>
+          <SectionTitle>Add songs from {siteName(link)}?</SectionTitle>
+          <Hint selectable>{link}</Hint>
+          <Hint style={{ color: c.text }}>Only add libraries you trust.</Hint>
           {noticeAt(linkAt)}
           <View style={styles.sharedActions}>
             <Pressable
@@ -151,9 +141,7 @@ export default function LibrariesScreen({
         </View>
       ) : (
         <View style={styles.section}>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: c.text }]}>
-            Add a library
-          </Text>
+          <SectionTitle>Add a library</SectionTitle>
           <View style={[styles.field, { backgroundColor: c.well }]}>
             <TextInput
               accessibilityLabel="Library link"
@@ -194,23 +182,21 @@ export default function LibrariesScreen({
 
       {sources.length > 0 && (
         <View style={styles.section}>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: c.text }]}>
-            Your libraries
-          </Text>
+          <SectionTitle>Your libraries</SectionTitle>
           <RowGroup>
-            {sources.map(({ url, name, count }) => (
+            {sources.map((source) => (
               <Row
-                key={url}
+                key={source.url}
                 icon="list-music"
-                title={name}
-                detail={`${songCount(count)} · ${isImported(url) ? "Imported from a file" : siteName(url)}`}
-                onPress={() => navigation.navigate("Library", { url })}
+                title={source.name}
+                detail={describeSource(source)}
+                onPress={() => navigation.navigate("Library", { url: source.url })}
               />
             ))}
           </RowGroup>
-          <Text style={[styles.hint, { color: c.muted }]}>
+          <Hint>
             Libraries you add are made by other people, who are responsible for them.
-          </Text>
+          </Hint>
         </View>
       )}
     </ScrollView>
@@ -220,16 +206,8 @@ export default function LibrariesScreen({
 const minHeight = Platform.OS === "android" ? 48 : 44;
 
 const styles = StyleSheet.create({
-  page: {
-    paddingTop: 12,
-    gap: 36,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
-  },
+  sections: { gap: 36 },
   section: { gap: 12 },
-  sectionTitle: { fontSize: 19, fontWeight: "700" },
-  hint: { fontSize: 14, lineHeight: 20 },
   shared: {
     padding: 16,
     gap: 10,

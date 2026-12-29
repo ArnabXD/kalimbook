@@ -20,9 +20,7 @@ import {
   type ScrollViewProps,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from "react-native";
-import { Pressable as GesturePressable } from "react-native-gesture-handler";
 import PagerView from "react-native-pager-view";
 import Animated, {
   useEvent,
@@ -36,6 +34,8 @@ import {
   FilterTabs,
 } from "../components/FilterTabs";
 import { HeaderButton, Icon } from "../components/Icon";
+import { Separator, SongRow, useSongRowLayout } from "../components/SongRow";
+import { Text } from "../components/Text";
 import {
   FILTERS,
   type FilterKey,
@@ -45,15 +45,9 @@ import {
 } from "../songs";
 import { findSongs, useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
-import { Text } from "../components/Text";
 
 /** A page's rows: a line about the results, then the songs. */
 type Row = SongSummary | "summary";
-
-export function Separator() {
-  const c = usePalette();
-  return <View style={[styles.separator, { backgroundColor: c.border }]} />;
-}
 
 const AnimatedPager = Animated.createAnimatedComponent(PagerView);
 
@@ -62,13 +56,7 @@ const TUNED_HELPER = "Retune a few tines by a half step before playing.";
 export default function HomeScreen() {
   const navigation = useNavigation();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
-  // Two lines cut titles off at the accessibility text sizes.
-  const titleLines = fontScale > 1.4 ? undefined : 2;
-  const leftPad = Math.max(16, insets.left);
-  const rightPad = Math.max(16, insets.right);
-  const wideColumn = width - leftPad - rightPad > 640;
+  const { titleLines, leftPad, rightPad, wideColumn } = useSongRowLayout();
   const { songs, favorites, lastSongId } = useLibraryState();
   const readySongs = useMemo(() => songs.filter(FILTERS.ready), [songs]);
 
@@ -677,95 +665,6 @@ function SpotlightCard({
   );
 }
 
-export const SongRow = memo(function SongRow({
-  song,
-  saved,
-  titleLines,
-  leftPad,
-  rightPad,
-  wideColumn,
-  c,
-  onSelect,
-}: {
-  song: SongSummary;
-  saved: boolean;
-  titleLines: number | undefined;
-  leftPad: number;
-  rightPad: number;
-  wideColumn: boolean;
-  c: Palette;
-  onSelect: (id: string) => void;
-}) {
-  const sub = song.subtitle;
-  const keysText = song.keys.join(" ");
-  const stacked = titleLines === undefined;
-
-  return (
-    // Gesture Handler's, so a swipe to another tab cancels the press natively.
-    <GesturePressable
-      accessibilityRole="button"
-      accessibilityLabel={`${song.title}. ${sub ? `${sub}. ` : ""}${needs(song)}${saved ? ". Saved." : ""}`}
-      onPress={() => onSelect(song.id)}
-      android_ripple={{ color: c.well }}
-      style={({ pressed }) => [
-        styles.row,
-        stacked && styles.rowStacked,
-        wideColumn
-          ? styles.rowWide
-          : {
-              marginLeft: -leftPad,
-              marginRight: -rightPad,
-              paddingLeft: leftPad,
-              paddingRight: rightPad,
-            },
-        pressed && Platform.OS === "ios" && { backgroundColor: c.surfaceMuted },
-      ]}
-    >
-      <View style={[styles.rowBody, stacked && styles.rowBodyStacked]}>
-        <Text
-          style={[styles.title, { color: c.text }]}
-          numberOfLines={titleLines}
-        >
-          {song.title}
-        </Text>
-        {(sub || keysText) && (
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={[styles.subtitle, { color: c.muted }]}
-            numberOfLines={stacked ? undefined : 1}
-          >
-            {sub}
-            {sub && keysText ? " · " : ""}
-            {keysText ? (
-              <Text style={[styles.notesPreview, { color: c.subtle }]}>
-                {keysText}
-              </Text>
-            ) : null}
-          </Text>
-        )}
-      </View>
-
-      <View style={styles.rowTrail}>
-        {saved && (
-          <View accessibilityElementsHidden>
-            <Icon name="star" filled size={14} color={c.accent} />
-          </View>
-        )}
-        {song.tuning.length > 0 && (
-          <View style={[styles.badge, { backgroundColor: c.accentSoft }]}>
-            <Text style={[styles.badgeText, { color: c.accent }]}>
-              Tune {song.tuning.length}
-            </Text>
-          </View>
-        )}
-        <View accessibilityElementsHidden>
-          <Icon name="chevron-right" size={14} color={c.subtle} />
-        </View>
-      </View>
-    </GesturePressable>
-  );
-});
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -888,66 +787,6 @@ const styles = StyleSheet.create({
   linkAction: {
     fontSize: 13,
     fontWeight: "700",
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 56,
-    gap: 12,
-  },
-  rowWide: {
-    marginHorizontal: -12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-  },
-  rowStacked: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-    paddingVertical: 12,
-    gap: 6,
-  },
-  rowBody: {
-    flex: 1,
-    paddingVertical: 12,
-    gap: 3,
-  },
-  rowBodyStacked: {
-    flex: 0,
-    width: "100%",
-    paddingVertical: 0,
-  },
-  title: {
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: "600",
-  },
-  subtitle: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  notesPreview: {
-    fontFamily: FONTS.notes,
-    fontSize: 12.5,
-    lineHeight: 17,
-    letterSpacing: 0.2,
-  },
-  rowTrail: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
   },
   emptyCentered: {
     flexGrow: 1,
