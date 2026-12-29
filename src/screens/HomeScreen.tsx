@@ -73,6 +73,7 @@ export default function HomeScreen() {
   const readySongs = useMemo(() => songs.filter(FILTERS.ready), [songs]);
 
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const deferredQuery = useDeferredValue(query);
   const [page, setPage] = useState(0);
   const pagerRef = useRef<ComponentRef<typeof PagerView>>(null);
@@ -141,9 +142,17 @@ export default function HomeScreen() {
         autoCapitalize: "none",
         onChangeText: (e: { nativeEvent: { text: string } }) =>
           setQuery(e.nativeEvent.text),
+        // Android only.
+        onOpen: () => setSearchOpen(true),
+        onClose: () => setSearchOpen(false),
       },
       headerRight: () => (
-        <View style={styles.headerButtons}>
+        // shortcut: Android hides these while search is open, but React Native before 0.89 still
+        // sends them taps (react-native#59524). Remove searchOpen once on 0.89.
+        <View
+          style={styles.headerButtons}
+          pointerEvents={searchOpen ? "none" : "auto"}
+        >
           {/* The audio library has no microphone recorder on web. */}
           {Platform.OS !== "web" && (
             <HeaderButton
@@ -163,7 +172,7 @@ export default function HomeScreen() {
         </View>
       ),
     });
-  }, [navigation, c]);
+  }, [navigation, c, searchOpen]);
 
   const q = deferredQuery.trim().toLowerCase();
 
