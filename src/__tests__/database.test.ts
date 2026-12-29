@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { createTables, deleteSource, findPhrase, readLibrary, readSong, readSources, readSummaries, saveSource } from '../database';
+import { createTables, deleteSource, findPhrase, readLibrary, readSong, readSources, readSummaries, saveSource, songsOf } from '../database';
 import { parseLibrary } from '../library';
 import { summaryOf } from '../songs';
 import starter from '../starter.json';
@@ -96,4 +96,14 @@ test('keeps the songs of the first database version', () => {
   `);
   assert.deepEqual(readSources(db), [{ url: A, name: 'A', count: 1 }]);
   assert.deepEqual([readSummaries(db), readSong(db, song.id)], [[summaryOf(song)], song]);
+});
+
+test('a library lists only its own songs, even if another address starts with its own', () => {
+  const db = open();
+  const longer = `${A}#more`;
+  saveSource(db, A, { name: 'A', songs });
+  saveSource(db, longer, { name: 'More', songs });
+  saveSource(db, B, { name: 'B', songs });
+  const own = songsOf(readSummaries(db), readSources(db), A).map((s) => s.id).sort();
+  assert.deepEqual(own, songs.map((s) => `${A}#${s.id}`).sort());
 });

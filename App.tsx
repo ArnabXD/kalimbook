@@ -12,6 +12,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import HomeScreen from "./src/screens/HomeScreen";
 import LibrariesScreen from "./src/screens/LibrariesScreen";
+import LibraryScreen from "./src/screens/LibraryScreen";
 import LicensesScreen from "./src/screens/LicensesScreen";
 import PlayScreen from "./src/screens/PlayScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
@@ -61,6 +62,11 @@ const RootStack = createNativeStackNavigator({
       screen: LibrariesScreen,
       linking: { path: "add", parse: { url: String } },
       options: { ...PAGE, title: "Song libraries" },
+    },
+    Library: {
+      screen: LibraryScreen,
+      // The screen puts the library's name here.
+      options: { ...PAGE, title: "" },
     },
     Licenses: {
       screen: LicensesScreen,

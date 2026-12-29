@@ -50,7 +50,7 @@ import { Text } from "../components/Text";
 /** A page's rows: a line about the results, then the songs. */
 type Row = SongSummary | "summary";
 
-function Separator() {
+export function Separator() {
   const c = usePalette();
   return <View style={[styles.separator, { backgroundColor: c.border }]} />;
 }
@@ -677,7 +677,7 @@ function SpotlightCard({
   );
 }
 
-const SongRow = memo(function SongRow({
+export const SongRow = memo(function SongRow({
   song,
   saved,
   titleLines,

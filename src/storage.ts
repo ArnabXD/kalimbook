@@ -201,33 +201,70 @@ function updateLibrary(patch: Partial<Library>): void {
   listeners.forEach((fn) => fn());
 }
 
+/** For the connection and the whole download. */
+const TIMEOUT_MS = 20_000;
+
+/** The library format's own messages are also for authors, who can use "invalid JSON". */
+function readFile(text: string): LibraryFile {
+  try {
+    return parseLibrary(text);
+  } catch (e) {
+    throw new Error((e as Error).message.replace(" (invalid JSON)", ""));
+  }
+}
+
 /** Downloads a library and keeps it on the phone. Adding one again updates it. Throws an Error to show. */
-export async function addLibrary(address: string): Promise<void> {
+export async function addLibrary(address: string): Promise<Source> {
   const url = fileUrl(address);
   if (!/^https?:\/\/\S+$/i.test(url)) {
-    throw new Error("Enter an address that starts with https://");
+    throw new Error("Enter a link that starts with https://");
   }
+  // Not AbortSignal.timeout: it would still fire, and cancel a request that had finished.
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   let res: Response;
+  let text = "";
   try {
-    res = await fetch(url, { cache: "no-store" });
+    res = await fetch(url, { cache: "no-store", signal: stop.signal });
+    if (res.ok) text = await res.text();
   } catch {
-    throw new Error("Could not reach this address. Check it and your connection.");
+    throw new Error(
+      stop.signal.aborted
+        ? "This took too long. Try again."
+        : "Could not open this link. Check it and your connection.",
+    );
+  } finally {
+    clearTimeout(timer);
   }
-  if (!res.ok) throw new Error(`This address answered with error ${res.status}.`);
-  keepLibrary(url, parseLibrary(await res.text()));
+  if (!res.ok) {
+    throw new Error(
+      res.status === 404
+        ? "There is no library at this link."
+        : "This site isn't answering properly. Try again later.",
+    );
+  }
+  return keepLibrary(url, readFile(text));
 }
 
 const FILE_SOURCE = "file:";
 /** Imported libraries have no web address to update from. */
 export const isImported = (url: string) => url.startsWith(FILE_SOURCE);
 
-/** Adds a library from a file on the phone. One with the same name as an earlier import replaces it. */
-export async function importLibrary(): Promise<void> {
+/**
+ * Adds a library from a file on the phone. One with the same name as an earlier import replaces
+ * it, if `confirmReplace` agrees. Returns null if the user cancels.
+ */
+export async function importLibrary(
+  confirmReplace: (name: string) => Promise<boolean>,
+): Promise<Source | null> {
   // No type filter: phones disagree on what type a .json file is.
   const picked = await File.pickFileAsync();
-  if (picked.canceled) return;
-  const file = parseLibrary(await picked.result.text());
-  keepLibrary(FILE_SOURCE + file.name, file);
+  if (picked.canceled) return null;
+  const file = readFile(await picked.result.text());
+  const url = FILE_SOURCE + file.name;
+  const replaces = getLibrary().sources.some((s) => s.url === url);
+  if (replaces && !(await confirmReplace(file.name))) return null;
+  return keepLibrary(url, file);
 }
 
 /** Writes a library into a folder the user picks. Returns the file's name, or null if they cancel. */
@@ -252,7 +289,7 @@ export async function exportLibrary(url: string): Promise<string | null> {
   return file.name.endsWith(".json") ? file.name : name;
 }
 
-function keepLibrary(url: string, file: LibraryFile): void {
+function keepLibrary(url: string, file: LibraryFile): Source {
   saveSource(getDb(), url, file);
 
   // Songs saved when they came with the app have a bare id.
@@ -264,6 +301,7 @@ function keepLibrary(url: string, file: LibraryFile): void {
   const lastSongId = last === null ? null : adopt(last);
   if (lastSongId !== null) setLastSongId(lastSongId);
   updateLibrary({ ...readLibraries(), favorites, lastSongId });
+  return getLibrary().sources.find((s) => s.url === url)!;
 }
 
 /** Saved songs stay saved, and show again if the library is added back. */
