@@ -6,7 +6,7 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { StatusBar } from "expo-status-bar";
-import { useColorScheme } from "react-native";
+import { Linking, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -85,6 +85,8 @@ const LINKING = {
   prefixes: ["kalimbook://", SITE],
   // Keeps Songs under a page opened by a link, so Back works.
   config: { initialRouteName: "Songs" },
+  // The default gives up after 150 ms, so a slow start would open Home and lose the link.
+  getInitialURL: () => Linking.getInitialURL(),
 };
 
 type RootStackParamList = StaticParamList<typeof RootStack>;
