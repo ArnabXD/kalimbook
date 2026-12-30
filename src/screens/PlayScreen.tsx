@@ -397,6 +397,7 @@ export default function PlayScreen({
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
+        allowFontScaling={false}
         minimumFontScale={0.7}
         style={[styles.lyric, { color: c.text }]}
       >
@@ -405,6 +406,7 @@ export default function PlayScreen({
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
+        allowFontScaling={false}
         minimumFontScale={0.7}
         style={[styles.lyric, { color: c.muted }]}
       >
@@ -555,7 +557,7 @@ export default function PlayScreen({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   missing: { alignItems: "center", justifyContent: "center", padding: 24 },
-  // Always two lines high, so the notes do not jump when the lyric changes.
+  // Always two lines high, so the notes do not jump when the lyric changes. Larger text would not fit.
   words: { height: 46 },
   lyric: { fontSize: 16, lineHeight: 22, height: 23, textAlign: "center" },
   stage: { flex: 1, overflow: "hidden", borderBottomWidth: 3 },
