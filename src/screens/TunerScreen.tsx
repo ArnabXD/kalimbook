@@ -23,16 +23,18 @@ const IN_TUNE_CENTS = 5;
 
 // Further off than this, the sound is probably another tine.
 const OTHER_TINE_CENTS = 300;
+// On a chromatic kalimba, a tine this far off may belong to the next key.
+const UNSURE_CENTS = 25;
 
 // Every tine from low to high, F3 to F6. A 17-key kalimba is offered the low ones of a 21-key too.
-const tunerTines = (keyCount: KeyCount) => {
-  const pitches = pitchesOf(isChromatic(keyCount) ? keyCount : 21);
-  return Array.from({ length: 37 }, (_, i) => {
-    const freq = 440 * 2 ** ((i + 53 - 69) / 12);
-    const { name, octave } = nearestNote(freq);
-    return { name, octave, freq, label: pitches.get(i + 53 - 60) };
-  }).filter((t) => t.label !== undefined);
-};
+const tunerTines = (keyCount: KeyCount) =>
+  [...pitchesOf(isChromatic(keyCount) ? keyCount : 21)]
+    .sort(([a], [b]) => a - b)
+    .map(([pitch, label]) => {
+      const freq = 440 * 2 ** ((pitch - 9) / 12);
+      const { name, octave } = nearestNote(freq);
+      return { name, octave, freq, label };
+    });
 
 const sayNote = (name: string, octave: number) =>
   `${name.replace("♯", " sharp")} ${octave}`;
@@ -258,6 +260,10 @@ export default function TunerScreen() {
   // The bar only means something against a tine the note could belong to.
   let comparable = false;
   if (heard && shown) {
+    const below = tines.findLast((t) => t.freq < reading!.freq);
+    const above = tines.find((t) => t.freq > reading!.freq);
+    const unsure =
+      !target && isChromatic(keyCount) && Math.abs(cents) > UNSURE_CENTS && below && above;
     detail =
       cents === 0
         ? `Exactly ${shown.name}`
@@ -266,9 +272,7 @@ export default function TunerScreen() {
       verdict = `Heard ${heard.name}${heard.octave}`;
       detail = "";
       hint = `That is far from ${target.name}${target.octave}. Did you pluck another tine?`;
-    } else if (!tine) {
-      const below = tines.findLast((t) => t.freq < reading!.freq);
-      const above = tines.find((t) => t.freq > reading!.freq);
+    } else if (!tine || unsure) {
       verdict = below && above ? "Between two tines" : "Not a kalimba note";
       hint =
         below && above

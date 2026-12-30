@@ -6,7 +6,6 @@ import starter from '../starter.json';
 import { songs as fixture } from './fixture';
 
 const LOW = '\u0323';
-/** A song with made-up notes. */
 const song = (notes: string, tuning: string[]): Song =>
   parseLibrary(JSON.stringify({ name: 'L', songs: [{ id: 1, title: 'T', tuning, lines: [{ text: notes, notes: true }] }] })).songs[0];
 const played = (notes: string, tuning: string[], keyCount: KeyCount) => {
@@ -74,8 +73,11 @@ test('lowering never adds retuning on a chromatic kalimba', () => {
 });
 
 test('sharps are notes on the timeline and in the tab', () => {
-  const s: Song = { ...song('4°♯ 1 | 4♯', []), timing: { bpm: 60, cycle: [4], start: 0 } };
-  s.lines[0].ticks = [24, 24, 24];
+  const s: Song = {
+    ...song('1', []),
+    timing: { bpm: 60, cycle: [4], start: 0 },
+    lines: [{ text: '4°♯ 1 | 4♯', notes: true, ticks: [24, 24, 24] }],
+  };
   assert.deepEqual(timelineOf(s)!.notes.map((n) => n.tine), ['4°♯', '1', '4♯']);
   assert.deepEqual(noteRuns(s.lines[0].text).map((t) => t.value), ['4°♯ 1 ', '| ', '4♯']);
   assert.deepEqual(keysUsedOf(s), ['1', '4♯', '4°♯']);

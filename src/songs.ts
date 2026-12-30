@@ -69,7 +69,7 @@ export function tineLetter(label: string): string {
 /** The four extra low tines of a 21-key kalimba, with the dot below as printed on the keys. */
 const LOW_TINES = ["4\u0323", "5\u0323", "6\u0323", "7\u0323"];
 
-/** 34 and 42 are chromatic: a 17 or 21-key row, and above it a second row with the sharps. */
+/** 34 and 42 are chromatic: a 17 or 21-key row, and a second row above it with the sharps. */
 export type KeyCount = 17 | 21 | 34 | 42;
 
 export const isChromatic = (keyCount: KeyCount) => keyCount > 21;
@@ -193,7 +193,6 @@ export const semitone = (key: string) => {
   return halfSteps(tineLetter(key)) + 12 * (LOW_TINES.includes(base) ? -1 : base.length - 1);
 };
 
-/** The note lines with each note's key replaced. */
 const renameNotes = (lines: Song["lines"], rename: (key: string) => string) =>
   lines.map((line) =>
     line.notes
@@ -206,10 +205,7 @@ const renameNotes = (lines: Song["lines"], rename: (key: string) => string) =>
       : line,
   );
 
-/**
- * What a kalimba makes of a song's retuning: `moved` says which key plays a retuned tine's
- * notes without retuning, and `left` is what still has to be retuned.
- */
+/** `moved`: the key that plays a retuned tine's notes instead. `left`: what still needs retuning. */
 function retune(tuning: string[], keyCount: KeyCount) {
   const moved = new Map<string, string>();
   if (!isChromatic(keyCount) || tuning.length === 0) return { moved, left: tuning };
@@ -219,7 +215,6 @@ function retune(tuning: string[], keyCount: KeyCount) {
     const key = pitches.get(semitone(label) + semitones);
     if (key) moved.set(label, key);
   }
-  // A tine that stays retuned can't also play its own note.
   const taken = (key: string) => changes.some((t) => t.label === key && !moved.has(key));
   for (let again = true; again; ) {
     again = false;

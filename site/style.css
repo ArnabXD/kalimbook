@@ -195,7 +195,6 @@ pre code { padding: 0; background: none; font-size: 1em; overflow-wrap: normal; 
 .maker .side .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .maker .side .count { flex-shrink: 0; margin-left: auto; overflow-wrap: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
 
-/* Hundreds of files can fail at once. */
 #file-problems .notice { max-height: 60vh; overflow-y: auto; }
 /* The file input covers its label, so files can be dropped on it. */
 .pick { position: relative; }
@@ -254,7 +253,7 @@ pre code { padding: 0; background: none; font-size: 1em; overflow-wrap: normal; 
 #fitting { color: var(--muted); }
 #songs { margin: 1rem 0 0; padding: 0; list-style: none; }
 #songs:empty { margin: 0; }
-/* The buttons lie over the ends of the row. All stay in view while a long song scrolls, to stop, close or remove it from anywhere. */
+/* In view while a long song scrolls, to stop, close or remove it from anywhere. */
 #songs li:not(.gone) { display: grid; border-bottom: 1px solid var(--border); }
 #songs li > :is(details, .play, .remove) { grid-area: 1 / 1; min-width: 0; }
 #songs li > :is(.play, .remove) { position: sticky; top: calc(var(--bar) + .25rem); z-index: 2; place-self: start; justify-content: center; width: 2.75rem; margin: .25rem 0; padding: 0; }
@@ -292,7 +291,7 @@ pre code { padding: 0; background: none; font-size: 1em; overflow-wrap: normal; 
   display: block; width: 100%; height: 2.9rem; margin-top: .35rem; padding: 0 .85rem;
   background: var(--card); border: 1px solid var(--edge); border-radius: 10px; color: inherit; font: inherit; font-size: 1rem; font-weight: 400;
 }
-/* The browser's own arrow sits against the edge. An image cannot use the theme's colors, so this one is readable on both. */
+/* An image cannot use the theme's colors, so this arrow is readable on both. */
 .maker select {
   appearance: none; padding-right: 2.75rem; text-overflow: ellipsis; cursor: pointer;
   background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23918370' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .85rem center / 18px;

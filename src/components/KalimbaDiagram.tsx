@@ -76,7 +76,6 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   const corner = compact ? 3 : 6;
   const tines = tinesOf(keyCount);
   const chromatic = isChromatic(keyCount);
-  // A chromatic kalimba's main tines are longer, to show below the upper ones.
   const extra = chromatic ? (compact ? 8 : 24) : 0;
   const below = compact ? 10 : 36;
 
@@ -181,7 +180,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
               </View>
 
               {chromatic && (
-                // Wood around it, so it stands apart from the tine under it, also when dimmed.
+                // Wood around it, to stand apart from the tine under it.
                 <View style={[styles.upper, { top: -corner, height: h - below + corner, backgroundColor: c.wood }]}>
                   <View
                     style={[
@@ -196,7 +195,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                     ]}
                   >
                     {!compact && (
-                      // The number is on the tine below: a column is too narrow for both.
+                      // No number: a column is too narrow for two.
                       <Text
                         allowFontScaling={false}
                         style={[styles.tineNum, { color: c.tineText, fontWeight: sharpUsed ? "700" : "500" }]}

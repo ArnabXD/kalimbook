@@ -23,59 +23,59 @@ export default function SettingsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[page, styles.groups]}
     >
-        <RowGroup>
-          <Row
-            icon="audio-lines"
-            title="My kalimba"
-            detail={`${keyCount} keys${isChromatic(keyCount) ? ", chromatic" : ""}`}
-            onPress={() => navigation.navigate("Kalimba")}
-          />
-        </RowGroup>
-        <RowGroup>
-          <Row
-            icon="list-music"
-            title="Playlists"
-            detail={
-              sources.length === 0
-                ? "None yet"
-                : `${sources.length} ${sources.length === 1 ? "playlist" : "playlists"} · ${songCount(songs.length)}`
-            }
-            onPress={() => navigation.navigate("Libraries")}
-          />
-          <Row
-            icon="help"
-            title="How to read tabs"
-            detail="What the numbers and dots mean"
-            onPress={() => setGuideOpen(true)}
-          />
-        </RowGroup>
-        <RowGroup>
-          <Row
-            icon="telegram"
-            title="Get help"
-            detail="Ask on Telegram"
-            link
-            onPress={() => Linking.openURL("https://telegram.dog/xdbotschat")}
-          />
-          <Row
-            icon="coffee"
-            title="Buy me a coffee"
-            detail="Support work on Kalimbook"
-            link
-            onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
-          />
-        </RowGroup>
-        <RowGroup>
-          <Row
-            icon="scale"
-            title="Licenses"
-            detail="The open source work Kalimbook uses"
-            onPress={() => navigation.navigate("Licenses")}
-          />
-        </RowGroup>
-        <Text selectable style={[styles.version, { color: c.muted }]}>
-          Kalimbook {version}
-        </Text>
+      <RowGroup>
+        <Row
+          icon="audio-lines"
+          title="My kalimba"
+          detail={`${keyCount} keys${isChromatic(keyCount) ? ", chromatic" : ""}`}
+          onPress={() => navigation.navigate("Kalimba")}
+        />
+      </RowGroup>
+      <RowGroup>
+        <Row
+          icon="list-music"
+          title="Playlists"
+          detail={
+            sources.length === 0
+              ? "None yet"
+              : `${sources.length} ${sources.length === 1 ? "playlist" : "playlists"} · ${songCount(songs.length)}`
+          }
+          onPress={() => navigation.navigate("Libraries")}
+        />
+        <Row
+          icon="help"
+          title="How to read tabs"
+          detail="What the numbers and dots mean"
+          onPress={() => setGuideOpen(true)}
+        />
+      </RowGroup>
+      <RowGroup>
+        <Row
+          icon="telegram"
+          title="Get help"
+          detail="Ask on Telegram"
+          link
+          onPress={() => Linking.openURL("https://telegram.dog/xdbotschat")}
+        />
+        <Row
+          icon="coffee"
+          title="Buy me a coffee"
+          detail="Support work on Kalimbook"
+          link
+          onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
+        />
+      </RowGroup>
+      <RowGroup>
+        <Row
+          icon="scale"
+          title="Licenses"
+          detail="The open source work Kalimbook uses"
+          onPress={() => navigation.navigate("Licenses")}
+        />
+      </RowGroup>
+      <Text selectable style={[styles.version, { color: c.muted }]}>
+        Kalimbook {version}
+      </Text>
 
       <NotationGuideModal
         visible={guideOpen}

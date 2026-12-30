@@ -116,15 +116,24 @@ test("puts lyrics above their notes, a line for each line", () => {
 test("leaves out drums and finds the melody", () => {
   const midi = readMidi(file([...note(40, 96, 9)], [...meta(3, text("Bass")), ...note(48)], [...meta(3, text("Vocals")), ...note(72)]));
   assert.deepEqual(midi.parts.map((p) => p.name), ["Bass", "Vocals"]);
-  assert.equal(likelyMelody(midi), 1);
+  assert.equal(likelyMelody(midi).part, 1);
 });
 
 test("the melody is a part that fits, even if another has the right name", () => {
   const name = (n: string) => meta(0x03, text(n));
   const wide = [40, 60, 80, 100].flatMap((p) => note(p));
   const midi = readMidi(file([...name("Melody"), ...wide], [...name("Flute"), ...note(72)], [...name("Piano"), ...note(74)]));
-  assert.equal(likelyMelody(midi), 1);
-  assert.equal(likelyMelody(readMidi(file([...name("Bass"), ...wide], [...name("Melody"), ...wide]))), 1);
+  assert.equal(likelyMelody(midi).part, 1);
+  assert.equal(likelyMelody(readMidi(file([...name("Bass"), ...wide], [...name("Melody"), ...wide]))).part, 1);
+});
+
+test("gives up quickly on a part no kalimba can play", () => {
+  // Every half step of four octaves: this used to take minutes.
+  const wide = Array.from({ length: 48 }, (_, i) => note(40 + i)).flat();
+  const midi = readMidi(file(...new Array(40).fill(wide)));
+  const start = performance.now();
+  assert.equal(likelyMelody(midi).song, null);
+  assert.ok(performance.now() - start < 1000);
 });
 
 test("knows which kalimbas play a song", () => {
@@ -133,9 +142,7 @@ test("knows which kalimbas play a song", () => {
     return ([17, 21, 34, 42] as const).filter((keys) => fits(song, keys));
   };
   assert.deepEqual(sizes(60, 62, 64, 65, 67, 69, 71), [17, 21, 34, 42]);
-  // F, and F sharp an octave higher: a tine is retuned.
   assert.deepEqual(sizes(60, 62, 64, 65, 67, 69, 71, 78), [17, 21, 34, 42]);
-  // From low F to the highest E: only with the low tines.
   const wide = [53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84, 86, 88];
   assert.deepEqual(sizes(...wide), [21, 42]);
   assert.equal(songOf(file(wide.flatMap((p) => note(p))))!.lines[0].text.split(" ")[0], "4\u0323");
@@ -176,7 +183,7 @@ test("takes the title from the file name, without any MIDI extension", () => {
 test("the example of the website has words, a left hand, and needs no retuning", () => {
   const midi = readMidi(new Uint8Array(readFileSync(`${__dirname}/../example.mid`)));
   assert.deepEqual(midi.parts.map((p) => p.name), ["Melody", "Left hand"]);
-  assert.equal(likelyMelody(midi), 0);
+  assert.equal(likelyMelody(midi).part, 0);
   const song = toSong(midi, midi.parts[0])!;
   assert.deepEqual([song.tuning, song.skipped, song.timing?.bpm], [[], 0, 100]);
   assert.deepEqual(song.lines.slice(0, 2).map((l) => l.text), ["Twinkle, twinkle, little star", "5 5 2° 2° | 3° 3° 2°"]);

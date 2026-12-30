@@ -24,7 +24,6 @@ import {
   type KeyCount,
   baseOf,
   countInOf,
-  isChromatic,
   lineAt,
   lowerOf,
   parseTuning,
@@ -79,8 +78,7 @@ const Score = memo(function Score({
   // A 17-key kalimba lacks the low tines of a 21-key one.
   const missing = [...skips];
   for (const n of notes) {
-    // A sharp falls in the lane of the tine below it.
-    const lane = byTine.get(isChromatic(keyCount) ? baseOf(n.tine) : n.tine);
+    const lane = byTine.get(baseOf(n.tine));
     if (lane) lane.push(n);
     else missing.push(n.at);
   }
@@ -109,11 +107,10 @@ const Score = memo(function Score({
           <View key={tine} style={styles.lane}>
             {byTine.get(tine)!.map((n) => {
               const color = thumbColor(c, lane, tines.length);
-              // Hollow, so a sharp is told apart without its colour.
+              // Hollow, to tell a sharp apart without colour.
               const sharp = n.tine !== tine;
               const length = n.ticks * scale * 0.9;
               const height = Math.min(NOTE, length);
-              // A number and its ♯ fit the outlined note at 14.
               const digit = Math.min(sharp ? 14 : 16, Math.floor(height / 1.5));
               return (
                 <View key={n.at} style={[styles.place, { bottom: n.at * scale }]}>
@@ -344,13 +341,12 @@ export default function PlayScreen({
   const plucks = useMemo(() => {
     const tines = tinesOf(keyCount);
     return (timeline?.notes ?? []).map((n) => {
-      const base = isChromatic(keyCount) ? baseOf(n.tine) : n.tine;
+      const base = baseOf(n.tine);
       const index = tines.indexOf(base);
       return {
         from: n.at,
         // Off a little early, so the same tine twice in a row blinks.
         to: n.at + n.ticks * 0.85,
-        // The diagram counts the upper row after the main one.
         index: base === n.tine || index < 0 ? index : index + tines.length,
       };
     });

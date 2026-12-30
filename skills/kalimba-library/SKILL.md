@@ -99,7 +99,7 @@ C D E F G A B   C  D  E  F  G  A  B    C   D   E
 C4              C5                     C6
 ```
 
-Between notes you can use spaces, `|` for a bar, `…` for a hold and `(x2)` for a repeat. `°` is the degree sign, U+00B0. A 21-key kalimba has four low tines, written `4̣ 5̣ 6̣ 7̣` with a dot below; the app says when a song needs them.
+Between notes you can use spaces, `|` for a bar, `…` for a hold and `(x2)` for a repeat. `°` is the degree sign, U+00B0. A 21-key kalimba has four low tines, written `4̣ 5̣ 6̣ 7̣` with a dot below; the app says when a song needs them. There is no `♯` in the notes: retune the tine with `tuning`.
 
 To fit a song on these keys, move every note by the same number of half steps. Prefer the move that needs no retuning, then the one that sits nearest the middle. A song in another raga is playable if the tines are tuned to that raga: write each tine in `tuning`, as `"2: D → D♭"` for a tine a half step lower. Move a tine by two half steps at most, and keep the list short: every tine is work for the player. Never move single notes by an octave to make them fit.
 

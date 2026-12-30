@@ -1,6 +1,6 @@
 import { fromPiano, toTab } from "../skills/kalimba-library/scripts/convert";
 import { MAX_TICKS, type Song, TICKS_PER_BEAT, type Timing } from "../skills/kalimba-library/scripts/library";
-import { parseTuning, semitone, tokenizeNoteLine } from "../src/songs";
+import { isChromatic, type KeyCount, parseTuning, semitone, tokenizeNoteLine } from "../src/songs";
 
 type Note = { at: number; end: number; pitch: number };
 export type Part = { name: string; notes: Note[]; sung: boolean };
@@ -282,17 +282,14 @@ export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" 
   };
 }
 
-export type Keys = 17 | 21 | 34 | 42;
-
-// In half steps above middle C. Makers of chromatic kalimbas differ, so these are only the notes all should have:
-// every half step in the range of 17 or 21 keys.
+// In half steps above middle C. Makers differ, so only the notes every chromatic kalimba should have.
 const HIGHEST = 28;
-const lowestOf = (keys: Keys) => (keys === 21 || keys === 42 ? -7 : 0);
+const lowestOf = (keys: KeyCount) => (keys === 21 || keys === 42 ? -7 : 0);
 
-/** Whether this kalimba plays every note of the tab, after the retuning it asks for. A chromatic one is not retuned: it has those notes in its other rows. */
-export function fits({ tuning, skipped, lines }: Pick<Song, "tuning" | "skipped" | "lines">, keys: Keys): boolean {
+/** Whether this kalimba plays every note of the tab. A chromatic one needs no retuning for it. */
+export function fits({ tuning, skipped, lines }: Pick<Song, "tuning" | "skipped" | "lines">, keys: KeyCount): boolean {
   if (skipped) return false;
-  const moved = new Map(parseTuning(keys < 34 ? [] : tuning).map((t) => [t.label, t.semitones]));
+  const moved = new Map(parseTuning(isChromatic(keys) ? [] : tuning).map((t) => [t.label, t.semitones]));
   return lines.every((line) => !line.notes || tokenizeNoteLine(line.text).every(({ type, value }) => {
     if (type !== "note") return type !== "skip";
     const pitch = semitone(value) + (moved.get(value) ?? 0);
@@ -300,19 +297,21 @@ export function fits({ tuning, skipped, lines }: Pick<Song, "tuning" | "skipped"
   }));
 }
 
-/** The smallest chromatic kalimba that has every note of a part, in some key. */
-export function chromaticFor(midi: Midi, part: Part): Keys | undefined {
+export function chromaticFor(midi: Midi, part: Part): KeyCount | undefined {
   const pitches = melodyOf(part, midi.quarter, 1).map((n) => n.pitch);
   const range = Math.max(...pitches) - Math.min(...pitches);
   return ([34, 42] as const).find((keys) => range <= HIGHEST - lowestOf(keys));
 }
 
-/** The part that is most likely the melody: named so, or with the lyrics, or else the first that fits. */
-export function likelyMelody(midi: Midi): number {
+/** The likely melody: named so, or with the lyrics, or else the first that fits. */
+export function likelyMelody(midi: Midi): { part: number; song: ReturnType<typeof toSong> } {
   const score = (p: Part) => (/melod|vocal|voice|lead|sing/i.test(p.name) ? 2 : 0) + (p.sung ? 1 : 0);
   const best = midi.parts.map((_, i) => i).sort((a, b) => score(midi.parts[b]) - score(midi.parts[a]));
-  // Converting is slow, so it stops at the first part that fits.
-  return best.find((i) => toSong(midi, midi.parts[i])) ?? best[0];
+  for (const part of best) {
+    const song = toSong(midi, midi.parts[part]);
+    if (song) return { part, song };
+  }
+  return { part: best[0], song: null };
 }
 
 /** A song title from a file name. Downloads can hold the extension twice: "Song.mid.mid", "Song.mid (1).mid". */

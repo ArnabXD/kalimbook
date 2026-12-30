@@ -1,6 +1,6 @@
 import { type LibraryFile, parseLibrary, type Song, TICKS_PER_BEAT } from "../skills/kalimba-library/scripts/library";
-import { KALIMBA_TINES, parseTuning, semitone, songCount, tineCount, tokenizeNoteLine } from "../src/songs";
-import { chromaticFor, fits, type Keys, likelyMelody, readMidi, titleOf, toSong } from "./midi";
+import { isChromatic, KALIMBA_TINES, type KeyCount, parseTuning, semitone, songCount, tineCount, tokenizeNoteLine } from "../src/songs";
+import { chromaticFor, fits, likelyMelody, readMidi, titleOf, toSong } from "./midi";
 import { keepFile, keptFile, openFiles } from "./sources";
 import { kalimbaSound } from "./sound";
 
@@ -23,7 +23,6 @@ const importProblems = $("#import-problems");
 const saveProblems = $("#save-problems");
 const fileProblems = $("#file-problems");
 const reading = $("#reading");
-/** Where files can be added. */
 const filePlaces = [midiFiles.parentElement!, libraryFiles.parentElement!, $("#sample")];
 
 const PREFIX = "playlist:";
@@ -167,7 +166,6 @@ function discard(playlist: Playlist, done: string) {
 /** What to know about a song before opening it. */
 const briefOf = ({ tuning, skipped, lines }: Song) =>
   [
-    // Only the low tines have a dot below.
     lines.some((l) => l.notes && l.text.includes("\u0323")) && "Needs 21 keys",
     tuning.length && `Retune ${tineCount(tuning.length)}`,
     skipped && `${skipped} note${skipped === 1 ? "" : "s"} missing`,
@@ -322,6 +320,9 @@ function songItem(playlist: Playlist, song: Song) {
       showSong();
       save(playlist);
       keepSource(playlist, song, source);
+      // The row in use must not disappear, even if the song no longer fits the filter.
+      filter.value = "";
+      applyFilter();
     };
   };
 
@@ -387,10 +388,10 @@ function showCounts() {
 }
 
 function applyFilter() {
-  const keys = Number(filter.value) as Keys | 0;
+  const keys = Number(filter.value) as KeyCount | 0;
   // A chromatic kalimba never needs it.
-  $(".no-retuning").hidden = keys !== 17 && keys !== 21;
-  const untuned = noRetuning.checked && keys < 34;
+  $(".no-retuning").hidden = !keys || isChromatic(keys);
+  const untuned = noRetuning.checked && keys !== 0 && !isChromatic(keys);
   for (const item of songList.children) {
     const song = songOf.get(item);
     (item as HTMLElement).hidden = keys !== 0 && song !== undefined && (!fits(song, keys) || (untuned && song.tuning.length > 0));
@@ -416,7 +417,7 @@ function showList() {
         clearMessages();
         current = p;
         show();
-        // The list stays in view, so this can be far down the songs of another playlist.
+        // The page may be scrolled far down another playlist.
         const editor = $(".editor");
         if (editor.getBoundingClientRect().top < 0) editor.scrollIntoView();
       };
@@ -454,7 +455,6 @@ function take(input: HTMLInputElement) {
   return files;
 }
 
-/** Reads each file, shows how far it is, and says next to the button which ones fail. */
 async function readFiles(files: File[], place: HTMLElement, read: (file: File) => Promise<void>) {
   clearMessages();
   const failed: string[] = [];
@@ -463,7 +463,6 @@ async function readFiles(files: File[], place: HTMLElement, read: (file: File) =
   for (const place of filePlaces) place.inert = true;
   const start = performance.now();
   for (const [i, file] of files.entries()) {
-    // A few files are done before anyone could read this.
     if (performance.now() - start > 300) {
       reading.hidden = false;
       $("span", reading).textContent = `Reading file ${(i + 1).toLocaleString("en")} of ${files.length.toLocaleString("en")}…`;
@@ -512,8 +511,7 @@ async function addMidi(files: File[]) {
     if (/\.json$/i.test(file.name)) throw new Error('This looks like a playlist. Use "Import" at the top of the page.');
     const bytes = new Uint8Array(await file.arrayBuffer());
     const midi = readMidi(bytes);
-    const part = likelyMelody(midi);
-    const converted = toSong(midi, midi.parts[part]);
+    const { part, song: converted } = likelyMelody(midi);
     if (!converted) {
       const keys = chromaticFor(midi, midi.parts[part]);
       throw new Error(
@@ -547,7 +545,7 @@ async function addMidi(files: File[]) {
   $(".gone", songList)?.remove();
   for (const item of items) item.classList.add("new");
   songList.append(...items);
-  // The new songs must be seen, also the ones that do not fit.
+  // Show the new songs, even those that do not fit.
   filter.value = "";
   applyFilter();
   const showFirst = () => {

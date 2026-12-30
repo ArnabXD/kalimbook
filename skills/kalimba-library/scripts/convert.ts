@@ -48,10 +48,12 @@ type Fit = { skipped: number; retuned: number; tines: (number | null)[] };
 
 /** A tine for each pitch (ascending), moved at most a semitone and used for one pitch. Null for a pitch given up: as few notes as possible, then as few moved tines. */
 function assign(pitches: number[], times: number[], maxRetuned: number, first: number): Fit {
-  const known = new Map<string, Fit>();
+  const known = new Map<number, Fit>();
   const from = (i: number, tine: number, moves: number): Fit => {
     if (i === pitches.length) return { skipped: 0, retuned: 0, tines: [] };
-    const key = `${i} ${tine} ${moves}`;
+    // Tines too low for this pitch are too low for the rest: skip them, so the memo is shared.
+    while (TINES[tine] < pitches[i] - 1) tine++;
+    const key = (i * 100 + tine) * 100 + moves;
     const old = known.get(key);
     if (old) return old;
     const rest = from(i + 1, tine, moves);
@@ -84,10 +86,14 @@ const marksMissing = (lines: string[]) => {
 };
 
 /** The key that gives up fewest notes, then retunes fewest tines, then is the most centred. */
-function fit(used: number[], times: number[], maxRetuned: number, first: number) {
+function fit(used: number[], times: number[], maxRetuned: number, maxSkipped: number, first: number) {
   const [low, high] = [used[0], used[used.length - 1]];
+  const [bottom, top] = [TINES[first] - 1, TINES[TINES.length - 1] + 1];
   let best: (Fit & { shift: number; off: number }) | null = null;
-  for (let shift = TINES[first] - 1 - high; shift <= 89 - low; shift++) {
+  for (let shift = bottom - high; shift <= top - low; shift++) {
+    // Solving is slow: skip keys that lose too many notes.
+    const outside = times.reduce((sum, n, i) => (used[i] + shift < bottom || used[i] + shift > top ? sum + n : sum), 0);
+    if (outside > (best?.skipped ?? maxSkipped)) continue;
     const now = assign(used.map((x) => x + shift), times, maxRetuned, first);
     const off = Math.abs((low + high) / 2 + shift - (TINES[first] + 88) / 2);
     if (!best || (now.skipped - best.skipped || now.retuned - best.retuned || off - best.off) < 0)
@@ -102,7 +108,7 @@ export function toTab(lines: string[], maxRetuned = MAX_RETUNED, maxSkipped = MA
   const count = new Map<number, number>();
   for (const p of all) count.set(p, (count.get(p) ?? 0) + 1);
   const used = [...count.keys()].sort((a, b) => a - b);
-  const best = fit(used, used.map((p) => count.get(p)!), maxRetuned, keys === 21 ? 0 : LOW_TINES);
+  const best = fit(used, used.map((p) => count.get(p)!), maxRetuned, maxSkipped * all.length, keys === 21 ? 0 : LOW_TINES);
   if (!best || best.skipped > maxSkipped * all.length) return null;
   const { shift, tines, skipped } = best;
   const tab = new Map(used.flatMap((p, i) => (tines[i] === null ? [] : [[p, label(tines[i])] as const])));

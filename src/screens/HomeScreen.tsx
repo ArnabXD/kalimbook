@@ -1,5 +1,5 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
   type ComponentRef,
   memo,
@@ -60,10 +60,11 @@ export default function HomeScreen() {
   const c = usePalette();
   const { titleLines, leftPad, rightPad, wideColumn } = useSongRowLayout();
   const { songs: stored, favorites, lastSongId, keyCount } = useLibraryState();
-  // As the chosen kalimba plays them. Deferred, or the hidden lists hold up a tap on My kalimba.
-  const kalimba = useDeferredValue(keyCount);
+  // Follows keyCount only while Home is in view, or redrawing the lists holds up taps on My kalimba.
+  const [kalimba, setKalimba] = useState(keyCount);
+  useFocusEffect(useCallback(() => setKalimba(keyCount), [keyCount]));
   const songs = useMemo(
-    // The same list on 17 and 21 keys, so changing between them draws nothing again.
+    // The same list on 17 and 21 keys, so nothing redraws.
     () => (isChromatic(kalimba) ? stored.map((s) => summaryFor(s, kalimba)) : stored),
     [stored, kalimba],
   );
@@ -175,6 +176,9 @@ export default function HomeScreen() {
 
   const matches = useMemo(() => (q ? searchSongs(songs, q, findSongs) : songs), [songs, q]);
 
+  // Hidden pages are drawn after the one in view.
+  const laterMatches = useDeferredValue(matches);
+
   const lastSong = useMemo(
     () => songs.find((s) => s.id === lastSongId),
     [songs, lastSongId],
@@ -248,7 +252,7 @@ export default function HomeScreen() {
               setList={setList}
               setOffset={setOffset}
               active={i === page}
-              matches={matches}
+              matches={i === page ? matches : laterMatches}
               q={q}
               query={query}
               songCount={songs.length}
