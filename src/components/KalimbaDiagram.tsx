@@ -22,6 +22,8 @@ type Props = {
   compact?: boolean;
   /** Shorter tines, for a screen that is not tall. */
   short?: boolean;
+  /** The same height for every kalimba, where the choice can change. */
+  steady?: boolean;
   /** Index of the tine to light up, or -1. Changes without a React render. */
   lit?: SharedValue<number>;
 };
@@ -66,6 +68,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   used,
   compact = false,
   short = false,
+  steady = false,
   lit,
 }: Props) {
   const tuningByLabel = new Map(tuning.map((t) => [t.label, t]));
@@ -76,7 +79,8 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   const corner = compact ? 3 : 6;
   const tines = tinesOf(keyCount);
   const chromatic = isChromatic(keyCount);
-  const extra = chromatic ? (compact ? 8 : 24) : 0;
+  const upperRow = compact ? 8 : 24;
+  const extra = chromatic ? upperRow : 0;
   const below = compact ? 10 : 36;
 
   return (
@@ -106,7 +110,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
       <View
         style={[
           styles.tinesRow,
-          { height: maxHeight + extra + (compact ? 4 : 18) },
+          { height: maxHeight + (steady ? upperRow : extra) + (compact ? 4 : 18) },
         ]}
       >
         {tines.map((label, idx) => {

@@ -33,7 +33,7 @@ export default function KalimbaScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[page, styles.content]}
     >
-      <KalimbaDiagram c={c} keyCount={keyCount} />
+      <KalimbaDiagram c={c} keyCount={keyCount} steady />
       <View accessibilityRole="radiogroup" accessibilityLabel="My kalimba">
         <RowGroup>
           {CHOICES.map(({ keys, name, detail }) => {
