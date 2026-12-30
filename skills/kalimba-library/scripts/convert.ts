@@ -5,8 +5,10 @@ import type { Tab } from './library';
 
 // Sargam text -> 17-key C kalimba tab. Pitches are semitones; tines are MIDI numbers.
 const SEMITONE: Record<string, number> = { S: 0, s: 0, r: 1, R: 2, g: 3, G: 4, M: 5, P: 7, p: 7, d: 8, D: 9, n: 10, N: 11 };
-const TINES = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84, 86, 88];
-const LETTERS = 'CDEFGAB';
+// The first four are the low tines of a 21-key kalimba.
+const TINES = [53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84, 86, 88];
+const LOW_TINES = 4;
+const LETTERS = 'FGABCDE'; // from the lowest tine up
 const MAX_RETUNED = 2;
 const MAX_SKIPPED = 0.02; // share of notes that may be unplayable
 
@@ -45,7 +47,7 @@ export function problem(lines: string[]): string | null {
 type Fit = { skipped: number; retuned: number; tines: (number | null)[] };
 
 /** A tine for each pitch (ascending), moved at most a semitone and used for one pitch. Null for a pitch given up: as few notes as possible, then as few moved tines. */
-function assign(pitches: number[], times: number[], maxRetuned: number): Fit {
+function assign(pitches: number[], times: number[], maxRetuned: number, first: number): Fit {
   const known = new Map<string, Fit>();
   const from = (i: number, tine: number, moves: number): Fit => {
     if (i === pitches.length) return { skipped: 0, retuned: 0, tines: [] };
@@ -65,10 +67,11 @@ function assign(pitches: number[], times: number[], maxRetuned: number): Fit {
     known.set(key, best);
     return best;
   };
-  return from(0, 0, maxRetuned);
+  return from(0, first, maxRetuned);
 }
 
-const label = (t: number) => `${(t % 7) + 1}${'°'.repeat(Math.floor(t / 7))}`;
+const label = (t: number) =>
+  t < LOW_TINES ? `${t + 4}\u0323` : `${((t - LOW_TINES) % 7) + 1}${'°'.repeat(Math.floor((t - LOW_TINES) / 7))}`;
 
 // A leap over an octave usually means the source dropped an octave mark.
 const leaps = (line: string) => pitches(line).some((x, i, p) => i > 0 && Math.abs(x - p[i - 1]) > 12);
@@ -81,25 +84,25 @@ const marksMissing = (lines: string[]) => {
 };
 
 /** The key that gives up fewest notes, then retunes fewest tines, then is the most centred. */
-function fit(used: number[], times: number[], maxRetuned: number) {
+function fit(used: number[], times: number[], maxRetuned: number, first: number) {
   const [low, high] = [used[0], used[used.length - 1]];
   let best: (Fit & { shift: number; off: number }) | null = null;
-  for (let shift = 59 - high; shift <= 89 - low; shift++) {
-    const now = assign(used.map((x) => x + shift), times, maxRetuned);
-    const off = Math.abs((low + high) / 2 + shift - 74);
+  for (let shift = TINES[first] - 1 - high; shift <= 89 - low; shift++) {
+    const now = assign(used.map((x) => x + shift), times, maxRetuned, first);
+    const off = Math.abs((low + high) / 2 + shift - (TINES[first] + 88) / 2);
     if (!best || (now.skipped - best.skipped || now.retuned - best.retuned || off - best.off) < 0)
       best = { ...now, shift, off };
   }
   return best;
 }
 
-/** Fits the song on 17 keys, giving up pitches (shown as ×) only if it must. */
-export function toTab(lines: string[], maxRetuned = MAX_RETUNED, maxSkipped = MAX_SKIPPED): Tab | null {
+/** Fits the song on 17 keys, or 21, giving up pitches (shown as ×) only if it must. */
+export function toTab(lines: string[], maxRetuned = MAX_RETUNED, maxSkipped = MAX_SKIPPED, keys: 17 | 21 = 17): Tab | null {
   const all = lines.filter(isNotes).flatMap(pitches);
   const count = new Map<number, number>();
   for (const p of all) count.set(p, (count.get(p) ?? 0) + 1);
   const used = [...count.keys()].sort((a, b) => a - b);
-  const best = fit(used, used.map((p) => count.get(p)!), maxRetuned);
+  const best = fit(used, used.map((p) => count.get(p)!), maxRetuned, keys === 21 ? 0 : LOW_TINES);
   if (!best || best.skipped > maxSkipped * all.length) return null;
   const { shift, tines, skipped } = best;
   const tab = new Map(used.flatMap((p, i) => (tines[i] === null ? [] : [[p, label(tines[i])] as const])));

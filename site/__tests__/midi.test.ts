@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseLibrary } from "../../skills/kalimba-library/scripts/library";
-import { likelyMelody, readMidi, titleOf, toSong } from "../midi";
+import { chromaticFor, fits, likelyMelody, readMidi, titleOf, toSong } from "../midi";
 
 const text = (s: string) => [...new TextEncoder().encode(s)];
 const vlq = (n: number): number[] => (n < 128 ? [n] : [128 + (n >> 7), n % 128]);
@@ -119,7 +119,39 @@ test("leaves out drums and finds the melody", () => {
   assert.equal(likelyMelody(midi), 1);
 });
 
-test("a tune too wide for 17 keys gives null", () => {
+test("the melody is a part that fits, even if another has the right name", () => {
+  const name = (n: string) => meta(0x03, text(n));
+  const wide = [40, 60, 80, 100].flatMap((p) => note(p));
+  const midi = readMidi(file([...name("Melody"), ...wide], [...name("Flute"), ...note(72)], [...name("Piano"), ...note(74)]));
+  assert.equal(likelyMelody(midi), 1);
+  assert.equal(likelyMelody(readMidi(file([...name("Bass"), ...wide], [...name("Melody"), ...wide]))), 1);
+});
+
+test("knows which kalimbas play a song", () => {
+  const sizes = (...pitches: number[]) => {
+    const song = songOf(file(pitches.flatMap((p) => note(p))))!;
+    return ([17, 21, 34, 42] as const).filter((keys) => fits(song, keys));
+  };
+  assert.deepEqual(sizes(60, 62, 64, 65, 67, 69, 71), [17, 21, 34, 42]);
+  // F, and F sharp an octave higher: a tine is retuned.
+  assert.deepEqual(sizes(60, 62, 64, 65, 67, 69, 71, 78), [17, 21, 34, 42]);
+  // From low F to the highest E: only with the low tines.
+  const wide = [53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84, 86, 88];
+  assert.deepEqual(sizes(...wide), [21, 42]);
+  assert.equal(songOf(file(wide.flatMap((p) => note(p))))!.lines[0].text.split(" ")[0], "4\u0323");
+  assert.equal(fits({ tuning: [], skipped: 0, lines: [{ text: "1 × 2", notes: true }] }, 42), false);
+});
+
+test("names the chromatic kalimba for a tune that gets no tab", () => {
+  const size = (from: number, to: number) => {
+    const midi = readMidi(file(Array.from({ length: to - from + 1 }, (_, i) => note(from + i)).flat()));
+    assert.equal(toSong(midi, midi.parts[0]), null);
+    return chromaticFor(midi, midi.parts[0]);
+  };
+  assert.deepEqual([size(60, 88), size(53, 88), size(50, 88)], [34, 42, undefined]);
+});
+
+test("a tune too wide for 21 keys gives null", () => {
   assert.equal(songOf(file([40, 60, 80, 100].flatMap((p) => note(p)))), null);
 });
 
