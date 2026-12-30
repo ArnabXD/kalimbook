@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 
+import { isChromatic } from "../songs";
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette } from "../theme";
 import { KalimbaDiagram } from "./KalimbaDiagram";
@@ -18,7 +19,7 @@ const SYMBOLS: SymbolRow[] = [
   {
     token: "4\u0323 – 7\u0323",
     title: "Low tines",
-    detail: "A dot below means one octave down. Only 21-key kalimbas have these.",
+    detail: "A dot below means one octave down. Only 21 and 42-key kalimbas have these.",
   },
   {
     token: "1 – 7",
@@ -56,13 +57,21 @@ const SYMBOLS: SymbolRow[] = [
   },
 ];
 
+const SHARP_ROW: SymbolRow = {
+  token: "4♯",
+  title: "Upper row",
+  detail: "The key in the upper row, above the number.",
+};
+
 export function NotationGuideModal({ visible, onClose, c }: Props) {
   const { keyCount } = useLibraryState();
   return (
     <Sheet title="How to read tabs" visible={visible} onClose={onClose} c={c}>
       <Text style={[styles.lead, { color: c.muted }]}>
-        Songs are written for a standard C kalimba. Some need a few tines
-        retuned first.
+        Songs are written for a standard C kalimba.{" "}
+        {isChromatic(keyCount)
+          ? "Your upper row plays most notes that others retune for."
+          : "Some need a few tines retuned first."}
       </Text>
 
       <KalimbaDiagram c={c} keyCount={keyCount} />
@@ -77,7 +86,7 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
           { backgroundColor: c.card, borderColor: c.border },
         ]}
       >
-        {SYMBOLS.map((item, idx) => {
+        {(isChromatic(keyCount) ? [SHARP_ROW, ...SYMBOLS] : SYMBOLS).map((item, idx) => {
           const badgeBg =
             item.tone === "warn"
               ? c.warnSoft

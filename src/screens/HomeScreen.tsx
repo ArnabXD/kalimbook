@@ -40,8 +40,10 @@ import {
   FILTERS,
   type FilterKey,
   type SongSummary,
+  isChromatic,
   needs,
   searchSongs,
+  summaryFor,
 } from "../songs";
 import { findSongs, useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
@@ -57,7 +59,14 @@ export default function HomeScreen() {
   const navigation = useNavigation();
   const c = usePalette();
   const { titleLines, leftPad, rightPad, wideColumn } = useSongRowLayout();
-  const { songs, favorites, lastSongId } = useLibraryState();
+  const { songs: stored, favorites, lastSongId, keyCount } = useLibraryState();
+  // As the chosen kalimba plays them. Deferred, or the hidden lists hold up a tap on My kalimba.
+  const kalimba = useDeferredValue(keyCount);
+  const songs = useMemo(
+    // The same list on 17 and 21 keys, so changing between them draws nothing again.
+    () => (isChromatic(kalimba) ? stored.map((s) => summaryFor(s, kalimba)) : stored),
+    [stored, kalimba],
+  );
   const readySongs = useMemo(() => songs.filter(FILTERS.ready), [songs]);
 
   const [query, setQuery] = useState("");

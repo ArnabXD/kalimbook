@@ -167,4 +167,5 @@ for weight, style in STYLES.items():
 for weight in (500, 700):
     notes = face(anek, "Kalimba Notes", weight, [*range(0x20, 0x7F), 0xA0, 0xB0, 0xB7, 0xD7, 0x323, 0x2013, 0x2014, 0x2026], 1.18, 0.3, wdth=100)
     add_notes(notes, weight)
+    add_accidentals(notes, weight)
     notes.save(f"{OUT}/KalimbaNotes-{STYLES[weight]}.ttf")

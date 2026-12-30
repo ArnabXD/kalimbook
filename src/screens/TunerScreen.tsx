@@ -1,5 +1,5 @@
 import { useKeepAwake } from "expo-keep-awake";
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AccessibilityInfo,
   AppState,
@@ -14,7 +14,8 @@ import { AudioManager, AudioRecorder } from "react-native-audio-api";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { detectPitch, loudness, nearestNote, trackNote } from "../pitch";
-import { tineFor } from "../songs";
+import { type KeyCount, baseOf, isChromatic, pitchesOf } from "../songs";
+import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
 
@@ -23,20 +24,24 @@ const IN_TUNE_CENTS = 5;
 // Further off than this, the sound is probably another tine.
 const OTHER_TINE_CENTS = 300;
 
-// Every tine from low to high, F3 to E6.
-const TINES = Array.from({ length: 36 }, (_, i) => {
-  const freq = 440 * 2 ** ((i + 53 - 69) / 12);
-  const { name, octave } = nearestNote(freq);
-  return { name, octave, freq, label: tineFor(name, octave) };
-}).filter((t) => t.label !== undefined);
+// Every tine from low to high, F3 to F6. A 17-key kalimba is offered the low ones of a 21-key too.
+const tunerTines = (keyCount: KeyCount) => {
+  const pitches = pitchesOf(isChromatic(keyCount) ? keyCount : 21);
+  return Array.from({ length: 37 }, (_, i) => {
+    const freq = 440 * 2 ** ((i + 53 - 69) / 12);
+    const { name, octave } = nearestNote(freq);
+    return { name, octave, freq, label: pitches.get(i + 53 - 60) };
+  }).filter((t) => t.label !== undefined);
+};
 
 const sayNote = (name: string, octave: number) =>
   `${name.replace("♯", " sharp")} ${octave}`;
 
-const sayTine = (label: string) =>
-  label.includes("\u0323")
-    ? `low ${label[0]}`
-    : `${label[0]}${" dot".repeat(label.length - 1)}`;
+const sayTine = (label: string) => {
+  const base = baseOf(label);
+  const tine = base.includes("\u0323") ? `low ${base[0]}` : `${base[0]}${" dot".repeat(base.length - 1)}`;
+  return base === label ? tine : `${tine} sharp`;
+};
 
 type Reading = { freq: number; live: boolean };
 type Problem = "denied" | "failed";
@@ -116,10 +121,12 @@ function listen(
 /** Separate from the screen so a reading, about 8 a second, does not redraw every tine. */
 const TinePicker = memo(function TinePicker({
   c,
+  tines,
   picked,
   onPick,
 }: {
   c: Palette;
+  tines: ReturnType<typeof tunerTines>;
   picked: string | null;
   onPick: (label: string | null) => void;
 }) {
@@ -151,7 +158,7 @@ const TinePicker = memo(function TinePicker({
           },
         ]}
       >
-        {[null, ...TINES].map((t) => {
+        {[null, ...tines].map((t) => {
           const label = t?.label ?? null;
           const on = label === picked;
           const color = on ? c.onAccent : c.text;
@@ -207,6 +214,8 @@ export default function TunerScreen() {
   const [reading, setReading] = useState<Reading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const { keyCount } = useLibraryState();
+  const tines = useMemo(() => tunerTines(keyCount), [keyCount]);
   // The tine being tuned; null follows whatever note is nearest.
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -230,10 +239,10 @@ export default function TunerScreen() {
     setReading(null);
   }, []);
 
-  const target = TINES.find((t) => t.label === picked);
+  const target = tines.find((t) => t.label === picked);
   const heard = reading ? nearestNote(reading.freq) : null;
   const shown = target ?? heard;
-  const tine = shown ? tineFor(shown.name, shown.octave) : undefined;
+  const tine = shown && tines.find((t) => t.name === shown.name && t.octave === shown.octave)?.label;
   const cents =
     reading && target
       ? Math.round(1200 * Math.log2(reading.freq / target.freq))
@@ -258,8 +267,8 @@ export default function TunerScreen() {
       detail = "";
       hint = `That is far from ${target.name}${target.octave}. Did you pluck another tine?`;
     } else if (!tine) {
-      const below = TINES.findLast((t) => t.freq < reading!.freq);
-      const above = TINES.find((t) => t.freq > reading!.freq);
+      const below = tines.findLast((t) => t.freq < reading!.freq);
+      const above = tines.find((t) => t.freq > reading!.freq);
       verdict = below && above ? "Between two tines" : "Not a kalimba note";
       hint =
         below && above
@@ -438,7 +447,7 @@ export default function TunerScreen() {
             {detail || " "}
           </Text>
           <Text style={[styles.hint, { color: c.text }]}>
-            {hint.split(/([1-7](?:°+|\u0323))/).map((part, i) =>
+            {hint.split(/([1-7](?:(?:°+|\u0323)♯?|♯))/).map((part, i) =>
               i % 2 ? (
                 <Text key={i} style={styles.hintNote}>
                   {part}
@@ -450,7 +459,7 @@ export default function TunerScreen() {
           </Text>
         </View>
       </ScrollView>
-      <TinePicker c={c} picked={picked} onPick={pick} />
+      <TinePicker c={c} tines={tines} picked={picked} onPick={pick} />
     </View>
   );
 }

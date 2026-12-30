@@ -173,6 +173,11 @@ type Library = {
   songs: SongSummary[];
 };
 
+const readKeyCount = (): KeyCount => {
+  const stored = Number(readSync(KEYS.keyCount));
+  return stored === 17 || stored === 34 || stored === 42 ? stored : 21;
+};
+
 // Kept in memory so an update skips the disk reads and unchanged fields keep their identity.
 let library: Library | null = null;
 const getLibrary = (): Library => {
@@ -187,7 +192,7 @@ const getLibrary = (): Library => {
     library = {
       favorites: getFavorites(),
       lastSongId: getLastSongId(),
-      keyCount: readSync(KEYS.keyCount) === "17" ? 17 : 21,
+      keyCount: readKeyCount(),
       ...libraries,
     };
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
 import { detectPitch, nearestNote, trackNote } from '../pitch';
-import { KALIMBA_TINES, tineFor } from '../songs';
+import { KALIMBA_TINES, pitchesOf } from '../songs';
 
 const RATE = 16000;
 const SIZE = 2048;
@@ -56,13 +56,8 @@ test('names the nearest note', () => {
 });
 
 test('maps notes to tines', () => {
-  // F3 to E6 is every tine once, in pitch order; sharps and notes outside that have none.
-  const tines = [];
-  for (let midi = 40; midi <= 100; midi++) {
-    const { name, octave } = nearestNote(440 * 2 ** ((midi - 69) / 12));
-    const tine = tineFor(name, octave);
-    if (tine) tines.push(tine);
-  }
+  // F3 to E6 is every tine of a 21-key kalimba once, in pitch order; sharps have none.
+  const tines = [...pitchesOf(21)].sort(([a], [b]) => a - b).map(([, tine]) => tine);
   assert.equal(tines.join(' '), '4\u0323 5\u0323 6\u0323 7\u0323 1 2 3 4 5 6 7 1° 2° 3° 4° 5° 6° 7° 1°° 2°° 3°°');
   assert.equal(tines.length, KALIMBA_TINES.length + 4);
 });

@@ -15,6 +15,8 @@ order: 3
 | **In tune** | Leave it. It is so close that you are unlikely to hear a difference. |
 | **Between two tines** | Choose the tine you plucked in the row at the bottom. |
 
+With a chromatic kalimba chosen under **Settings → My kalimba**, the tuner knows the sharps of the upper row too.
+
 ## Choose a tine
 
 The tuner follows the nearest note. If a tine is far off, choose it in the row at the bottom, so the tuner compares it with the right note.

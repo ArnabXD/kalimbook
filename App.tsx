@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import HomeScreen from "./src/screens/HomeScreen";
+import KalimbaScreen from "./src/screens/KalimbaScreen";
 import LibrariesScreen from "./src/screens/LibrariesScreen";
 import LibraryScreen from "./src/screens/LibraryScreen";
 import LicensesScreen from "./src/screens/LicensesScreen";
@@ -58,6 +59,10 @@ const RootStack = createNativeStackNavigator({
     Settings: {
       screen: SettingsScreen,
       options: { ...PAGE, title: "Settings" },
+    },
+    Kalimba: {
+      screen: KalimbaScreen,
+      options: { ...PAGE, title: "My kalimba" },
     },
     Libraries: {
       screen: LibrariesScreen,
