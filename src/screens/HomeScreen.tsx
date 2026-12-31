@@ -17,6 +17,7 @@ import {
   Animated as NativeAnimated,
   Platform,
   Pressable,
+  ScrollView,
   type ScrollViewProps,
   StyleSheet,
   View,
@@ -34,8 +35,9 @@ import {
   FilterTabs,
 } from "../components/FilterTabs";
 import { HeaderButton, Icon } from "../components/Icon";
-import { Separator, SongRow, useSongRowLayout } from "../components/SongRow";
+import { Separator, SongRow, useTitleLines } from "../components/SongRow";
 import { Text } from "../components/Text";
+import { SIDE_PANE, useLayout } from "../layout";
 import {
   FILTERS,
   type FilterKey,
@@ -58,7 +60,8 @@ const TUNED_HELPER = "Retune the listed tines before playing.";
 export default function HomeScreen() {
   const navigation = useNavigation();
   const c = usePalette();
-  const { titleLines, leftPad, rightPad, wideColumn } = useSongRowLayout();
+  const { wide, insets, root } = useLayout();
+  const titleLines = useTitleLines();
   const { songs: stored, favorites, lastSongId, keyCount } = useLibraryState();
   // Follows keyCount only while Home is in view, or redrawing the lists holds up taps on My kalimba.
   const [kalimba, setKalimba] = useState(keyCount);
@@ -89,6 +92,16 @@ export default function HomeScreen() {
   // until only the tabs are left.
   const [scrollY] = useState(() => new NativeAnimated.Value(0));
   const [cardHeight, setCardHeight] = useState(0);
+  // The same nodes for good: with new ones the header keeps its old place until the next scroll.
+  const [{ shownCard, headerY }] = useState(() => {
+    const shownCard = new NativeAnimated.Value(1);
+    const hidden = NativeAnimated.divide(scrollY, shownCard).interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, -1],
+      extrapolate: "clamp",
+    });
+    return { shownCard, headerY: NativeAnimated.multiply(hidden, shownCard) };
+  });
   const [stripHeight, setStripHeight] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
   const pageRef = useRef(0);
@@ -97,9 +110,25 @@ export default function HomeScreen() {
   const setList = useCallback((i: number, list: LegendListRef | null) => {
     lists.current[i] = list;
   }, []);
-  const setOffset = useCallback((i: number, y: number) => {
+  const setOffset = useCallback((i: number, y: number, atEnd: boolean) => {
+    // After a turn the list can be too short to reach its place: keep it for turning back.
+    if (atEnd && y < (offsets.current[i] ?? 0)) return;
     offsets.current[i] = y;
   }, []);
+  // The lists start below the card, so a scrolled one moves with its height to keep its songs in place.
+  const lastCardHeight = useRef(0);
+  useLayoutEffect(() => {
+    const by = cardHeight - lastCardHeight.current;
+    lastCardHeight.current = cardHeight;
+    lists.current.forEach((list, i) => {
+      const y = offsets.current[i] ?? 0;
+      if (!by || y <= 0) return;
+      const offset = Math.max(0, y + by);
+      // Now, not on the scroll event: the height can change again before that comes.
+      offsets.current[i] = offset;
+      list?.scrollToOffset({ offset, animated: false });
+    });
+  }, [cardHeight]);
   /** Scrolls the other pages so that each agrees with the header as it is now. */
   const syncPages = useCallback(() => {
     const from = pageRef.current;
@@ -225,91 +254,92 @@ export default function HomeScreen() {
 
   return (
     <View
-      style={[styles.root, styles.clip, { backgroundColor: c.bg }]}
-      onLayout={(e) => setPagerHeight(e.nativeEvent.layout.height)}
+      style={[root, { backgroundColor: c.bg }]}
     >
-      <AnimatedPager
-        ref={pagerRef}
-        style={styles.root}
-        // Typed for a JavaScript handler; Reanimated passes it a worklet.
-        onPageScroll={onPageScroll as never}
-        onPageSelected={(e) => showPage(e.nativeEvent.position)}
-        onPageScrollStateChanged={(e) => {
-          if (e.nativeEvent.pageScrollState === "dragging") syncPages();
-        }}
-        keyboardDismissMode="on-drag"
-        // All tabs stay built: building one during a swipe stutters.
-        offscreenPageLimit={FILTER_ORDER.length - 1}
-      >
-        {FILTER_ORDER.map((f, i) => (
-          <View key={f} collapsable={false}>
-            <SongPage
-              filter={f}
-              index={i}
-              scrollY={scrollY}
-              headerHeight={cardHeight + stripHeight}
-              minHeight={pagerHeight + cardHeight}
-              setList={setList}
-              setOffset={setOffset}
-              active={i === page}
-              matches={i === page ? matches : laterMatches}
-              q={q}
-              query={query}
-              songCount={songs.length}
-              favorites={favorites}
-              titleLines={titleLines}
-              leftPad={leftPad}
-              rightPad={rightPad}
-              wideColumn={wideColumn}
-              c={c}
-              onSelect={openSong}
-              onChangeFilter={changeFilter}
-            />
-          </View>
-        ))}
-      </AnimatedPager>
-      <NativeAnimated.View
-        style={[
-          styles.header,
-          {
-            backgroundColor: c.bg,
-            transform: [
-              {
-                translateY: scrollY.interpolate({
-                  inputRange: [0, cardHeight || 1],
-                  outputRange: [0, -cardHeight],
-                  extrapolate: "clamp",
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        <View
-          style={[styles.column, { paddingLeft: leftPad, paddingRight: rightPad }]}
-          onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}
+      {wide && spotlight && (
+        <ScrollView
+          style={SIDE_PANE}
+          contentContainerStyle={[styles.sideContent, { paddingBottom: Math.max(insets.bottom, 12) }]}
         >
-          {spotlight && <View style={styles.cardTop}>{spotlight}</View>}
-        </View>
-        <View
-          style={[styles.tabStripWrap, { borderBottomColor: c.border }]}
-          onLayout={(e) => setStripHeight(e.nativeEvent.layout.height)}
+          {spotlight}
+        </ScrollView>
+      )}
+      <View
+        style={[styles.root, styles.clip]}
+        onLayout={(e) => setPagerHeight(e.nativeEvent.layout.height)}
+      >
+        <AnimatedPager
+          ref={pagerRef}
+          style={styles.root}
+          // Typed for a JavaScript handler; Reanimated passes it a worklet.
+          onPageScroll={onPageScroll as never}
+          onPageSelected={(e) => showPage(e.nativeEvent.position)}
+          onPageScrollStateChanged={(e) => {
+            if (e.nativeEvent.pageScrollState === "dragging") syncPages();
+          }}
+          keyboardDismissMode="on-drag"
+          // All tabs stay built: building one during a swipe stutters.
+          offscreenPageLimit={FILTER_ORDER.length - 1}
         >
-          <View style={styles.column}>
-            <FilterTabs
-              filter={FILTER_ORDER[page]}
-              position={position}
-              onChange={changeFilter}
-              contentStyle={
-                wideColumn
-                  ? styles.tabsWide
-                  : { paddingLeft: leftPad, paddingRight: rightPad }
-              }
-              c={c}
-            />
+          {FILTER_ORDER.map((f, i) => (
+            <View key={f} collapsable={false}>
+              <SongPage
+                filter={f}
+                index={i}
+                scrollY={scrollY}
+                headerHeight={cardHeight + stripHeight}
+                minHeight={pagerHeight + cardHeight}
+                setList={setList}
+                setOffset={setOffset}
+                active={i === page}
+                matches={i === page ? matches : laterMatches}
+                q={q}
+                query={query}
+                songCount={songs.length}
+                favorites={favorites}
+                titleLines={titleLines}
+                c={c}
+                onSelect={openSong}
+                onChangeFilter={changeFilter}
+              />
+            </View>
+          ))}
+        </AnimatedPager>
+        <NativeAnimated.View
+          style={[
+            styles.header,
+            {
+              backgroundColor: c.bg,
+              transform: [{ translateY: headerY }],
+            },
+          ]}
+        >
+          <View
+            style={[styles.column, styles.columnPad, styles.cardTop]}
+            onLayout={(e) => {
+              const { height } = e.nativeEvent.layout;
+              setCardHeight(height);
+              shownCard.setValue(height);
+            }}
+          >
+            {!wide && spotlight}
           </View>
-        </View>
-      </NativeAnimated.View>
+          <View
+            style={[styles.tabStripWrap, { borderBottomColor: c.border }]}
+            onLayout={(e) => setStripHeight(e.nativeEvent.layout.height)}
+          >
+            <View style={styles.column}>
+              <FilterTabs
+                filter={FILTER_ORDER[page]}
+                position={position}
+                onChange={changeFilter}
+                contentStyle={styles.columnPad}
+                c={c}
+              />
+            </View>
+          </View>
+        </NativeAnimated.View>
+      </View>
     </View>
   );
 }
@@ -329,9 +359,6 @@ const SongPage = memo(function SongPage({
   songCount,
   favorites,
   titleLines,
-  leftPad,
-  rightPad,
-  wideColumn,
   c,
   onSelect,
   onChangeFilter,
@@ -342,7 +369,7 @@ const SongPage = memo(function SongPage({
   headerHeight: number;
   minHeight: number;
   setList: (i: number, list: LegendListRef | null) => void;
-  setOffset: (i: number, y: number) => void;
+  setOffset: (i: number, y: number, atEnd: boolean) => void;
   active: boolean;
   matches: SongSummary[];
   q: string;
@@ -350,9 +377,6 @@ const SongPage = memo(function SongPage({
   songCount: number;
   favorites: string[];
   titleLines: number | undefined;
-  leftPad: number;
-  rightPad: number;
-  wideColumn: boolean;
   c: Palette;
   onSelect: (id: string) => void;
   onChangeFilter: (f: FilterKey) => void;
@@ -360,6 +384,8 @@ const SongPage = memo(function SongPage({
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const listRef = useRef<LegendListRef>(null);
+  /** Held from a turn until the next drag. */
+  const turn = useRef({ height: 0, held: false });
   useLayoutEffect(() => {
     setList(index, listRef.current);
     return () => setList(index, null);
@@ -437,9 +463,6 @@ const SongPage = memo(function SongPage({
         song={item}
         saved={favSet.has(item.id)}
         titleLines={titleLines}
-        leftPad={leftPad}
-        rightPad={rightPad}
-        wideColumn={wideColumn}
         c={c}
         onSelect={onSelect}
       />
@@ -450,7 +473,17 @@ const SongPage = memo(function SongPage({
       ref={listRef}
       style={styles.root}
       renderScrollComponent={renderScroll}
-      onScroll={(e) => setOffset(index, e.nativeEvent.contentOffset.y)}
+      onScrollBeginDrag={() => {
+        turn.current.held = false;
+      }}
+      onScroll={({ nativeEvent: e }) => {
+        const { height } = e.layoutMeasurement;
+        const { y } = e.contentOffset;
+        const t = turn.current;
+        if (t.height && t.height !== height) t.held = true;
+        t.height = height;
+        setOffset(index, y, t.held && y >= e.contentSize.height - height);
+      }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -465,8 +498,6 @@ const SongPage = memo(function SongPage({
           // Tall enough for any tab to keep the card scrolled away.
           minHeight,
           paddingTop: headerHeight + styles.list.paddingTop,
-          paddingLeft: leftPad,
-          paddingRight: rightPad,
           paddingBottom:
             Platform.OS === "ios"
               ? Math.max(88, insets.bottom + 72)
@@ -685,6 +716,7 @@ const styles = StyleSheet.create({
   list: {
     paddingTop: 8,
     paddingBottom: 36,
+    paddingHorizontal: 16,
     maxWidth: 640,
     width: "100%",
     alignSelf: "center",
@@ -774,6 +806,7 @@ const styles = StyleSheet.create({
   },
   clip: { overflow: "hidden" },
   header: { position: "absolute", top: 0, left: 0, right: 0 },
+  // Kept without a card too, because headerY divides by this height.
   cardTop: { paddingTop: 8 },
   column: {
     maxWidth: 640,
@@ -781,9 +814,8 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   listEmpty: { flexGrow: 1 },
-  tabsWide: {
-    paddingHorizontal: 0,
-  },
+  columnPad: { paddingHorizontal: 16 },
+  sideContent: { paddingLeft: 16, paddingTop: 8 },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,12 +1,12 @@
-import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   type LayoutRectangle,
   Platform,
   Pressable,
   StyleSheet,
+  View,
   type ViewStyle,
 } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
 import Animated, {
   Extrapolation,
   type SharedValue,
@@ -31,6 +31,7 @@ const TAB_INDEXES = FILTER_ORDER.map((_, i) => i);
 const TAB_PAD = 4;
 // The underline is this wide and scaled to fit each tab, because scaling is cheaper to animate than width.
 const INDICATOR_WIDTH = 100;
+const INDICATOR_HEIGHT = 2.5;
 
 export function FilterTabs({
   filter,
@@ -45,22 +46,16 @@ export function FilterTabs({
   contentStyle: ViewStyle;
   c: Palette;
 }) {
-  const stripRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [layouts, setLayouts] = useState<
     Partial<Record<FilterKey, LayoutRectangle>>
   >({});
-  // A swipe can select a tab that large text has pushed off screen.
-  const selectedX = layouts[filter]?.x;
-  useEffect(() => {
-    if (selectedX === undefined) return;
-    stripRef.current?.scrollTo({ x: Math.max(0, selectedX - 48) });
-  }, [selectedX]);
 
   // Kept between renders, or the animated style is set up again on each one.
-  const { lefts, scales } = useMemo(() => {
+  const { lefts, tops, scales } = useMemo(() => {
     const measured = FILTER_ORDER.flatMap((f) => layouts[f] ?? []);
     return {
       lefts: measured.map((l) => l.x + TAB_PAD),
+      tops: measured.map((l) => l.y + l.height - INDICATOR_HEIGHT),
       scales: measured.map((l) => (l.width - 2 * TAB_PAD) / INDICATOR_WIDTH),
     };
   }, [layouts]);
@@ -68,16 +63,19 @@ export function FilterTabs({
     if (lefts.length !== FILTER_ORDER.length) return {};
     const at = (values: number[]) =>
       interpolate(position.get(), TAB_INDEXES, values, Extrapolation.CLAMP);
-    return { transform: [{ translateX: at(lefts) }, { scaleX: at(scales) }] };
+    return {
+      transform: [
+        { translateX: at(lefts) },
+        { translateY: at(tops) },
+        { scaleX: at(scales) },
+      ],
+    };
   });
 
+  // Large text wraps instead of scrolling: iOS 26 can leave a blur over a scroll view under the
+  // header after the phone is turned.
   return (
-    <ScrollView
-      ref={stripRef}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[styles.tabs, contentStyle]}
-    >
+    <View style={[styles.tabs, contentStyle]}>
       {FILTER_ORDER.map((f) => {
         const on = f === filter;
         return (
@@ -119,14 +117,15 @@ export function FilterTabs({
           ]}
         />
       )}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   tabs: {
     flexDirection: "row",
-    gap: 16,
+    flexWrap: "wrap",
+    columnGap: 16,
   },
   tab: {
     minHeight: Platform.OS === "android" ? 48 : 44,
@@ -142,9 +141,9 @@ const styles = StyleSheet.create({
   tabIndicator: {
     position: "absolute",
     left: 0,
-    bottom: 0,
+    top: 0,
     width: INDICATOR_WIDTH,
-    height: 2.5,
+    height: INDICATOR_HEIGHT,
     transformOrigin: "left",
   },
 });

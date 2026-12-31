@@ -1,7 +1,6 @@
 import { memo } from "react";
 import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Pressable as GesturePressable } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type SongSummary, needs } from "../songs";
 import { FONTS, type Palette, usePalette } from "../theme";
@@ -14,37 +13,21 @@ export const Separator = memo(function Separator() {
   return <View style={[styles.separator, { backgroundColor: c.border }]} />;
 });
 
-/** What a list passes to its rows. Pass each value on its own, so `memo` still works. */
-export function useSongRowLayout() {
-  const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
-  const leftPad = Math.max(16, insets.left);
-  const rightPad = Math.max(16, insets.right);
-  return {
-    // Two lines cut titles off at the accessibility text sizes.
-    titleLines: fontScale > 1.4 ? undefined : 2,
-    leftPad,
-    rightPad,
-    wideColumn: width - leftPad - rightPad > 640,
-  };
+/** How many lines a song's title may take. Two cut titles off at the accessibility text sizes. */
+export function useTitleLines() {
+  return useWindowDimensions().fontScale > 1.4 ? undefined : 2;
 }
 
 export const SongRow = memo(function SongRow({
   song,
   saved,
   titleLines,
-  leftPad,
-  rightPad,
-  wideColumn,
   c,
   onSelect,
 }: {
   song: SongSummary;
   saved: boolean;
   titleLines: number | undefined;
-  leftPad: number;
-  rightPad: number;
-  wideColumn: boolean;
   c: Palette;
   onSelect: (id: string) => void;
 }) {
@@ -64,14 +47,6 @@ export const SongRow = memo(function SongRow({
       style={({ pressed }) => [
         styles.row,
         stacked && styles.rowStacked,
-        wideColumn
-          ? styles.rowWide
-          : {
-              marginLeft: -leftPad,
-              marginRight: -rightPad,
-              paddingLeft: leftPad,
-              paddingRight: rightPad,
-            },
         pressed && Platform.OS === "ios" && { backgroundColor: c.surfaceMuted },
       ]}
     >
@@ -136,8 +111,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 56,
     gap: 12,
-  },
-  rowWide: {
     marginHorizontal: -12,
     paddingHorizontal: 12,
     borderRadius: 12,

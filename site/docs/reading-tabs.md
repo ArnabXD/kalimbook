@@ -25,7 +25,7 @@ Songs are written for a standard C kalimba. The same guide is in the app: tap **
 
 ## Before you play
 
-The card under the title tells you how to set up your kalimba.
+The card under the title tells you how to set up your kalimba. On a phone turned sideways or a wide tablet, the title and this card sit beside the tabs.
 
 - **Standard C tuning:** play it as it is.
 - **Retune:** tune the listed tines to the notes the song asks for first. The [tuner](/docs/tuner/) helps.

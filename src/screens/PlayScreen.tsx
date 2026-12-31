@@ -1,7 +1,7 @@
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useKeepAwake } from "expo-keep-awake";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AppState, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
 import { type AudioBuffer, AudioContext, AudioManager } from "react-native-audio-api";
 import Animated, {
   Easing,
@@ -12,13 +12,13 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DockButton, DockLabel } from "../components/DockButton";
 import { Icon } from "../components/Icon";
 import { KalimbaDiagram, TINE_ROW, thumbColor } from "../components/KalimbaDiagram";
 import { Slider } from "../components/Slider";
 import { Text } from "../components/Text";
+import { useLayout } from "../layout";
 import { TICKS_PER_BEAT } from "../library";
 import {
   type KeyCount,
@@ -152,9 +152,7 @@ export default function PlayScreen({
 }: StaticScreenProps<{ id: string; lower: boolean }>) {
   useKeepAwake();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const wide = width > height;
+  const { wide, short, insets } = useLayout();
   const { keyCount } = useLibraryState();
   const { id, lower } = route.params;
   const song = useMemo(() => {
@@ -472,7 +470,7 @@ export default function PlayScreen({
             )}
           </View>
         </View>
-        <KalimbaDiagram c={c} keyCount={keyCount} tuning={tuning} lit={lit} short={wide} />
+        <KalimbaDiagram c={c} keyCount={keyCount} tuning={tuning} lit={lit} short={short} />
       </View>
       <View style={wide && styles.side}>
         {wide && words}

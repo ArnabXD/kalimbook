@@ -8,11 +8,11 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { AudioManager, AudioRecorder } from "react-native-audio-api";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useLayout } from "../layout";
 import { detectPitch, loudness, nearestNote, trackNote } from "../pitch";
 import { type KeyCount, baseOf, isChromatic, pitchesOf } from "../songs";
 import { useLibraryState } from "../storage";
@@ -210,9 +210,7 @@ const TinePicker = memo(function TinePicker({
 export default function TunerScreen() {
   useKeepAwake();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const wide = width > height;
+  const { wide, short, insets } = useLayout();
   const [reading, setReading] = useState<Reading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -381,13 +379,13 @@ export default function TunerScreen() {
             allowFontScaling={false}
             style={[
               styles.note,
-              wide && styles.noteWide,
+              short && styles.noteShort,
               { color: reading?.live ? c.text : c.muted },
             ]}
           >
             {shown ? shown.name : "–"}
             {shown && (
-              <Text style={wide ? styles.octaveWide : styles.octave}>
+              <Text style={short ? styles.octaveShort : styles.octave}>
                 {shown.octave}
               </Text>
             )}
@@ -500,14 +498,14 @@ const styles = StyleSheet.create({
     lineHeight: 132,
     fontWeight: "700",
   },
-  noteWide: {
+  noteShort: {
     fontSize: 64,
     lineHeight: 76,
   },
   octave: {
     fontSize: 40,
   },
-  octaveWide: {
+  octaveShort: {
     fontSize: 24,
   },
   tine: {
