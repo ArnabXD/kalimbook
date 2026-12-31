@@ -48,6 +48,13 @@
       "source": "software-mansion/argent",
       "sourceType": "github"
     },
+    "brag-slim": {
+      "commit": "51a7c5adb8d8dbd766882b12aa35dd167dfa358f",
+      "computedHash": "b6f0c560a66fc73b19197784d00f39b108ca8372ae60d45a324ed6b4566e4826",
+      "skillPath": "skills/brag-slim/SKILL.md",
+      "source": "latent-spaces/brag",
+      "sourceType": "github"
+    },
     "react-native-best-practices": {
       "commit": "c957b4e0874ec9b907911478a0d44508e12e6787",
       "computedHash": "23e2193a08aa5d63240e92dd2a4028d93354a92b785f5325b5442e0a6f542571",
