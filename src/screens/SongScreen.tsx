@@ -161,7 +161,9 @@ export default function SongScreen({
       "worklet";
       const max = contentHeight.get() - layoutHeight.get();
       if (max <= 0) return;
-      const from = autoY.get() < 0 ? offset.get() : autoY.get();
+      // Far apart when the screen turned or the text changed size: go on from the real place.
+      const moved = Math.abs(offset.get() - autoY.get()) > 24;
+      const from = autoY.get() < 0 || moved ? offset.get() : autoY.get();
       const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, 0.1);
       const next = Math.min(max, from + pxPerSec * dt);
       autoY.set(next);
