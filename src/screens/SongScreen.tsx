@@ -15,6 +15,7 @@ import {
 import {
   Linking,
   Modal,
+  PixelRatio,
   Platform,
   Pressable,
   ScrollView,
@@ -67,6 +68,7 @@ const SCROLL_SPEEDS = [
   { label: "Medium", pxPerSec: 30 },
   { label: "Fast", pxPerSec: 48 },
 ] as const;
+const SCROLL_PIXELS_PER_POINT = PixelRatio.get();
 
 function Warning({ c, mark, children }: { c: Palette; mark?: string; children: ReactNode }) {
   return (
@@ -107,9 +109,8 @@ export default function SongScreen({
   const [speedIdx, setSpeedIdx] = useState(1);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollOffset(scrollRef);
-  // Where auto-scroll is, or -1 before its first frame. The real offset is rounded to
-  // pixels, which would stall the slow speed.
-  const autoY = useSharedValue(-1);
+  // Carry subpixel movement across frames while following the native scroll position.
+  const scrollRemainder = useSharedValue(0);
   const contentHeight = useSharedValue(0);
   const layoutHeight = useSharedValue(0);
 
@@ -161,23 +162,23 @@ export default function SongScreen({
       "worklet";
       const max = contentHeight.get() - layoutHeight.get();
       if (max <= 0) return;
-      // Far apart when the screen turned or the text changed size: go on from the real place.
-      const moved = Math.abs(offset.get() - autoY.get()) > 24;
-      const from = autoY.get() < 0 || moved ? offset.get() : autoY.get();
       const dt = Math.min((timeSincePreviousFrame ?? 0) / 1000, 0.1);
-      const next = Math.min(max, from + pxPerSec * dt);
-      autoY.set(next);
-      if (from < max) scrollTo(scrollRef, 0, next, false);
+      const pixels = scrollRemainder.get() + pxPerSec * dt * SCROLL_PIXELS_PER_POINT;
+      const wholePixels = Math.floor(pixels);
+      scrollRemainder.set(pixels - wholePixels);
+      const from = offset.get();
+      const next = Math.min(max, from + wholePixels / SCROLL_PIXELS_PER_POINT);
+      if (next > from) scrollTo(scrollRef, 0, next, false);
       if (next >= max) scheduleOnRN(setScrolling, false);
     },
-    [pxPerSec, autoY, offset, contentHeight, layoutHeight, scrollRef],
+    [pxPerSec, scrollRemainder, offset, contentHeight, layoutHeight, scrollRef],
   );
   const autoScroll = useFrameCallback(step, false);
 
   useEffect(() => {
-    autoY.set(-1);
+    scrollRemainder.set(0);
     autoScroll.setActive(scrolling);
-  }, [scrolling, autoScroll, autoY]);
+  }, [scrolling, autoScroll, scrollRemainder]);
 
   const handleScrollBeginDrag = () => {
     if (scrolling) setScrolling(false);
