@@ -19,7 +19,7 @@ import { Separator, SongRow, useSongRowLayout } from "../components/SongRow";
 import { Text } from "../components/Text";
 import { songsOf } from "../database";
 import { shareLink } from "../links";
-import { type SongSummary, songCount } from "../songs";
+import { type SongSummary, songCount, summaryFor } from "../songs";
 import {
   addLibrary,
   describeSource,
@@ -43,7 +43,7 @@ export default function LibraryScreen({
   const c = usePalette();
   const page = usePageStyle();
   const { titleLines, leftPad, rightPad, wideColumn } = useSongRowLayout();
-  const { sources, songs, favorites } = useLibraryState();
+  const { sources, songs, favorites, keyCount } = useLibraryState();
   const { busy, notice, say, run } = useTasks();
   const source = sources.find((s) => s.url === url);
   const name = source?.name;
@@ -52,7 +52,10 @@ export default function LibraryScreen({
     if (name) navigation.setOptions({ title: name });
   }, [navigation, name]);
 
-  const inIt = useMemo(() => songsOf(songs, sources, url), [songs, sources, url]);
+  const inIt = useMemo(
+    () => songsOf(songs, sources, url).map((s) => summaryFor(s, keyCount)),
+    [songs, sources, url, keyCount],
+  );
   const openSong = useCallback(
     (id: string) => navigation.navigate("Song", { id }),
     [navigation],

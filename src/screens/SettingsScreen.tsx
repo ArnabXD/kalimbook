@@ -1,22 +1,14 @@
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
-import {
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Linking, ScrollView, StyleSheet } from "react-native";
 
 import { version } from "../../package.json";
-import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
-import { SectionTitle, usePageStyle } from "../components/Page";
+import { usePageStyle } from "../components/Page";
 import { Row, RowGroup } from "../components/Row";
 import { Text } from "../components/Text";
-import { songCount } from "../songs";
-import { setKeyCount, useLibraryState } from "../storage";
+import { isChromatic, songCount } from "../songs";
+import { useLibraryState } from "../storage";
 import { usePalette } from "../theme";
 
 export default function SettingsScreen() {
@@ -29,87 +21,61 @@ export default function SettingsScreen() {
     <ScrollView
       style={{ backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[page, styles.sections]}
+      contentContainerStyle={[page, styles.groups]}
     >
-      <View style={styles.section}>
-        <SectionTitle>My kalimba</SectionTitle>
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel="My kalimba"
-          style={[styles.choice, { backgroundColor: c.well }]}
-        >
-          {([17, 21] as const).map((n) => (
-            <Pressable
-              key={n}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: keyCount === n }}
-              onPress={() => setKeyCount(n)}
-              style={[
-                styles.option,
-                keyCount === n && { backgroundColor: c.accent },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.optionText,
-                  { color: keyCount === n ? c.onAccent : c.text },
-                ]}
-              >
-                {n} keys
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <KalimbaDiagram c={c} keyCount={keyCount} />
-      </View>
-
-      <View style={styles.groups}>
-        <RowGroup>
-          <Row
-            icon="list-music"
-            title="Playlists"
-            detail={
-              sources.length === 0
-                ? "None yet"
-                : `${sources.length} ${sources.length === 1 ? "playlist" : "playlists"} · ${songCount(songs.length)}`
-            }
-            onPress={() => navigation.navigate("Libraries")}
-          />
-          <Row
-            icon="help"
-            title="How to read tabs"
-            detail="What the numbers and dots mean"
-            onPress={() => setGuideOpen(true)}
-          />
-        </RowGroup>
-        <RowGroup>
-          <Row
-            icon="telegram"
-            title="Get help"
-            detail="Ask on Telegram"
-            link
-            onPress={() => Linking.openURL("https://telegram.dog/xdbotschat")}
-          />
-          <Row
-            icon="coffee"
-            title="Buy me a coffee"
-            detail="Support work on Kalimbook"
-            link
-            onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
-          />
-        </RowGroup>
-        <RowGroup>
-          <Row
-            icon="scale"
-            title="Licenses"
-            detail="The open source work Kalimbook uses"
-            onPress={() => navigation.navigate("Licenses")}
-          />
-        </RowGroup>
-        <Text selectable style={[styles.version, { color: c.muted }]}>
-          Kalimbook {version}
-        </Text>
-      </View>
+      <RowGroup>
+        <Row
+          icon="audio-lines"
+          title="My kalimba"
+          detail={`${keyCount} keys${isChromatic(keyCount) ? ", chromatic" : ""}`}
+          onPress={() => navigation.navigate("Kalimba")}
+        />
+      </RowGroup>
+      <RowGroup>
+        <Row
+          icon="list-music"
+          title="Playlists"
+          detail={
+            sources.length === 0
+              ? "None yet"
+              : `${sources.length} ${sources.length === 1 ? "playlist" : "playlists"} · ${songCount(songs.length)}`
+          }
+          onPress={() => navigation.navigate("Libraries")}
+        />
+        <Row
+          icon="help"
+          title="How to read tabs"
+          detail="What the numbers and dots mean"
+          onPress={() => setGuideOpen(true)}
+        />
+      </RowGroup>
+      <RowGroup>
+        <Row
+          icon="telegram"
+          title="Get help"
+          detail="Ask on Telegram"
+          link
+          onPress={() => Linking.openURL("https://telegram.dog/xdbotschat")}
+        />
+        <Row
+          icon="coffee"
+          title="Buy me a coffee"
+          detail="Support work on Kalimbook"
+          link
+          onPress={() => Linking.openURL("https://buymeacoffee.com/arnabxd")}
+        />
+      </RowGroup>
+      <RowGroup>
+        <Row
+          icon="scale"
+          title="Licenses"
+          detail="The open source work Kalimbook uses"
+          onPress={() => navigation.navigate("Licenses")}
+        />
+      </RowGroup>
+      <Text selectable style={[styles.version, { color: c.muted }]}>
+        Kalimbook {version}
+      </Text>
 
       <NotationGuideModal
         visible={guideOpen}
@@ -121,17 +87,6 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  sections: { gap: 36 },
-  section: { gap: 12 },
-  choice: { flexDirection: "row", padding: 4, borderRadius: 28 },
-  option: {
-    flex: 1,
-    minHeight: Platform.OS === "android" ? 48 : 44,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  optionText: { fontSize: 15, fontWeight: "700" },
   version: { fontSize: 14, textAlign: "center" },
   groups: { gap: 16 },
 });

@@ -16,7 +16,8 @@ Songs are written for a standard C kalimba. The same guide is in the app: tap **
 |---|---|
 | <span class="n">1 – 7</span> | The lower octave. 1 is middle C, the longest tine, with 2, 4, 6 to its left and 3, 5, 7 to its right. |
 | <span class="n">1° – 7°</span> | A dot above: one octave up. Two dots: two octaves up. |
-| <span class="n">4̣ – 7̣</span> | A dot below: one octave down. Only 21-key kalimbas have these. |
+| <span class="n">4̣ – 7̣</span> | A dot below: one octave down. Only 21 and 42-key kalimbas have these. |
+| <span class="n">4♯</span> | The key in the upper row, above the number. Only shown for 34 and 42-key chromatic kalimbas. |
 | <span class="n">… ~</span> | Let the tine ring, or glide into the next note. |
 | <span class="n">\|</span> | The end of a phrase. |
 | <span class="n">(x2)</span> | Play the phrase that many times. |
@@ -34,11 +35,16 @@ The card under the title tells you how to set up your kalimba.
 
 On the home screen, **Ready in C** lists the songs that need no retuning.
 
+## Chromatic kalimbas
+
+Choose your kalimba under **Settings → My kalimba**. A 34 or 42-key chromatic kalimba has a second row with the sharps, so most songs that need retuning on 17 or 21 keys need none. Kalimbook shows the common layout; yours may differ.
+
 ## Play along
 
 Songs with a known rhythm have a **Play along** button. The app counts you in, then the notes fall onto the tines. Pluck a tine when its note reaches the line.
 
 - Notes for the left thumb and the right thumb have their own colors. A tail means the note is held.
+- A hollow note with **♯** is played in the upper row.
 - A faint **×** is a note your kalimba does not have. Hum it, or skip it.
 - The brighter lines are the first beat of each cycle.
 - Letters in copper below the tines are the ones to retune first.

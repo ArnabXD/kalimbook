@@ -16,13 +16,15 @@ Use the [playlist maker](/playlists/), on a phone or a computer:
 
 Your playlists and their MIDI files stay in that browser, so you can add songs later and export again. Keep the name, and the app replaces the old songs. **Import** opens an exported file, or any playlist file, in another browser.
 
+To see only the songs your kalimba can play, pick 17, 21, 34 or 42 keys above the songs. Some need a few tines retuned first: tick **No retuning** to hide those. Exporting still includes every song. Tabs are written for 17 keys, or for 21 if a song needs the low tines. On a chromatic kalimba (34 or 42 keys), play a retuned note on its sharp or flat key. Songs that only a chromatic kalimba can play cannot be added yet.
+
 Play every song to check it. Chords keep only their top note, and a song keeps the tempo it starts with. A recording of someone playing freely gives an untidy rhythm.
 
 The other two ways need a computer's command line. If you get stuck, ask in the [Telegram group](https://telegram.dog/xdbotschat).
 
 ### Edit a MIDI file
 
-If a song has wrong notes, or too many for 17 keys, change them in the MIDI file. [signal](https://signalmidi.app/edit) is a free editor that works in the browser, without an account:
+If a song has wrong notes, or needs too many different ones, change them in the MIDI file. [signal](https://signalmidi.app/edit) is a free editor that works in the browser, without an account:
 
 1. In the **File** menu (**☰** on a phone), tap **Open** and pick your file.
 2. Change the notes, then **Save** under the same file name.

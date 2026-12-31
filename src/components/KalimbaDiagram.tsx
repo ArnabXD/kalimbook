@@ -6,6 +6,7 @@ import {
   GUIDE_TINES,
   type KeyCount,
   type TuningChange,
+  isChromatic,
   tineHeight,
   tineLetter,
   tinesOf,
@@ -21,6 +22,8 @@ type Props = {
   compact?: boolean;
   /** Shorter tines, for a screen that is not tall. */
   short?: boolean;
+  /** The same height for every kalimba, where the choice can change. */
+  steady?: boolean;
   /** Index of the tine to light up, or -1. Changes without a React render. */
   lit?: SharedValue<number>;
 };
@@ -29,8 +32,8 @@ type Props = {
 export const TINE_ROW = { paddingHorizontal: 10, gap: 2 };
 
 /** Tines on the left are for the left thumb. The two thumbs have their own color. */
-export const thumbColor = (c: Palette, index: number, keyCount: KeyCount) =>
-  index < Math.floor(keyCount / 2) ? c.accent : c.info;
+export const thumbColor = (c: Palette, index: number, count: number) =>
+  index < Math.floor(count / 2) ? c.accent : c.info;
 
 function LitTine({ c, color, label, index, lit }: {
   c: Palette;
@@ -54,7 +57,8 @@ function LitTine({ c, color, label, index, lit }: {
 }
 
 /**
- * Physical 17- or 21-key C kalimba tine bridge diagram drawn with pure View geometry.
+ * Physical C kalimba tine bridge diagram drawn with pure View geometry. A chromatic one has a
+ * second row of shorter tines over the main ones, which `lit` counts after them.
  * Highlights retuned tines in accent copper/amber and marks tines used in a song.
  */
 export const KalimbaDiagram = memo(function KalimbaDiagram({
@@ -64,6 +68,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   used,
   compact = false,
   short = false,
+  steady = false,
   lit,
 }: Props) {
   const tuningByLabel = new Map(tuning.map((t) => [t.label, t]));
@@ -72,14 +77,19 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   // iOS masks a view whose corners differ, and redraws it too slowly for smooth notes. So all
   // four are round, and the row hides the top ones.
   const corner = compact ? 3 : 6;
+  const tines = tinesOf(keyCount);
+  const chromatic = isChromatic(keyCount);
+  const upperRow = compact ? 8 : 24;
+  const extra = chromatic ? upperRow : 0;
+  const below = compact ? 10 : 36;
 
   return (
     <View
       accessibilityRole="image"
       accessibilityLabel={
         tuning.length
-          ? `${keyCount}-key kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${t.from} to ${t.to}`).join(", ")}.`
-          : `${keyCount}-key standard C kalimba diagram.`
+          ? `${keyCount}-key ${chromatic ? "chromatic " : ""}kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${t.from} to ${t.to}`).join(", ")}.`
+          : `${keyCount}-key ${chromatic ? "chromatic" : "standard C"} kalimba diagram.`
       }
       style={[
         styles.board,
@@ -100,18 +110,20 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
       <View
         style={[
           styles.tinesRow,
-          { height: maxHeight + (compact ? 4 : 18) },
+          { height: maxHeight + (steady ? upperRow : extra) + (compact ? 4 : 18) },
         ]}
       >
-        {tinesOf(keyCount).map((label, idx) => {
+        {tines.map((label, idx) => {
           const change = tuningByLabel.get(label);
           const showTuningFill = change && !lit;
           const ink = showTuningFill ? c.onAccent : c.tineText;
           const isUsed = used ? used.has(label) : true;
-          const isGuide = keyCount === 17 && GUIDE_TINES.has(label);
-          const h = Math.round(
-            minHeight + (maxHeight - minHeight) * tineHeight(idx, keyCount),
-          );
+          const isGuide = tines.length === 17 && GUIDE_TINES.has(label);
+          const h =
+            extra +
+            Math.round(minHeight + (maxHeight - minHeight) * tineHeight(idx, tines.length));
+          const sharp = `${label}♯`;
+          const sharpUsed = used ? used.has(sharp) : true;
 
           const bg = showTuningFill
             ? c.accent
@@ -167,9 +179,46 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                   </Text>
                 )}
                 {lit && (
-                  <LitTine c={c} color={thumbColor(c, idx, keyCount)} label={label} index={idx} lit={lit} />
+                  <LitTine c={c} color={thumbColor(c, idx, tines.length)} label={label} index={idx} lit={lit} />
                 )}
               </View>
+
+              {chromatic && (
+                // Wood around it, to stand apart from the tine under it.
+                <View style={[styles.upper, { top: -corner, height: h - below + corner, backgroundColor: c.wood }]}>
+                  <View
+                    style={[
+                      styles.tine,
+                      {
+                        flex: 1,
+                        paddingTop: corner,
+                        borderRadius: corner,
+                        backgroundColor: sharpUsed ? c.tineUsed : c.tineBase,
+                        opacity: sharpUsed ? 1 : 0.42,
+                      },
+                    ]}
+                  >
+                    {!compact && (
+                      // No number: a column is too narrow for two.
+                      <Text
+                        allowFontScaling={false}
+                        style={[styles.tineNum, { color: c.tineText, fontWeight: sharpUsed ? "700" : "500" }]}
+                      >
+                        ♯
+                      </Text>
+                    )}
+                    {lit && (
+                      <LitTine
+                        c={c}
+                        color={thumbColor(c, idx, tines.length)}
+                        label="♯"
+                        index={idx + tines.length}
+                        lit={lit}
+                      />
+                    )}
+                  </View>
+                </View>
+              )}
 
               {!compact && (
                 <Text
@@ -237,6 +286,15 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingBottom: 3,
     gap: 1,
+  },
+  upper: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    paddingHorizontal: 1,
+    paddingBottom: 2,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
   },
   litTine: {
     ...StyleSheet.absoluteFill,

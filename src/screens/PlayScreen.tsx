@@ -20,7 +20,18 @@ import { KalimbaDiagram, TINE_ROW, thumbColor } from "../components/KalimbaDiagr
 import { Slider } from "../components/Slider";
 import { Text } from "../components/Text";
 import { TICKS_PER_BEAT } from "../library";
-import { type KeyCount, countInOf, lineAt, lowerOf, parseTuning, timelineOf, tineCount, tinesOf } from "../songs";
+import {
+  type KeyCount,
+  baseOf,
+  countInOf,
+  lineAt,
+  lowerOf,
+  parseTuning,
+  songFor,
+  timelineOf,
+  tineCount,
+  tinesOf,
+} from "../songs";
 import { click, play, pluckOf } from "../sound";
 import { SPEED_STEP, clampSpeed, placeOf, scaleOf, speedAt, ticksPerSecond } from "../speed";
 import { getSong, useLibraryState } from "../storage";
@@ -67,7 +78,7 @@ const Score = memo(function Score({
   // A 17-key kalimba lacks the low tines of a 21-key one.
   const missing = [...skips];
   for (const n of notes) {
-    const lane = byTine.get(n.tine);
+    const lane = byTine.get(baseOf(n.tine));
     if (lane) lane.push(n);
     else missing.push(n.at);
   }
@@ -95,24 +106,34 @@ const Score = memo(function Score({
         {tines.map((tine, lane) => (
           <View key={tine} style={styles.lane}>
             {byTine.get(tine)!.map((n) => {
-              const color = thumbColor(c, lane, keyCount);
+              const color = thumbColor(c, lane, tines.length);
+              // Hollow, to tell a sharp apart without colour.
+              const sharp = n.tine !== tine;
               const length = n.ticks * scale * 0.9;
               const height = Math.min(NOTE, length);
-              const digit = Math.min(16, Math.floor(height / 1.5));
+              const digit = Math.min(sharp ? 14 : 16, Math.floor(height / 1.5));
               return (
                 <View key={n.at} style={[styles.place, { bottom: n.at * scale }]}>
                   {length > NOTE && (
                     <View style={[styles.tail, { height: length, backgroundColor: color }]} />
                   )}
                   <View
-                    style={[styles.note, { height, backgroundColor: color }]}
+                    style={[
+                      styles.note,
+                      { height, backgroundColor: color },
+                      sharp && [styles.sharpNote, { backgroundColor: c.bg, borderColor: color }],
+                    ]}
                   >
                     {digit >= 8 && (
                       <Text
                         allowFontScaling={false}
-                        style={[styles.noteText, { color: c.onAccent, fontSize: digit, lineHeight: digit * 1.5 }]}
+                        numberOfLines={1}
+                        style={[
+                          styles.noteText,
+                          { color: sharp ? c.text : c.onAccent, fontSize: digit, lineHeight: digit * 1.5 },
+                        ]}
                       >
-                        {tine}
+                        {n.tine}
                       </Text>
                     )}
                   </View>
@@ -138,7 +159,8 @@ export default function PlayScreen({
   const { id, lower } = route.params;
   const song = useMemo(() => {
     const original = getSong(id);
-    return (lower && original && lowerOf(original, keyCount)?.song) || original;
+    const chosen = (lower && original && lowerOf(original, keyCount)?.song) || original;
+    return chosen && songFor(chosen, keyCount);
   }, [id, lower, keyCount]);
   const timeline = useMemo(() => song && timelineOf(song), [song]);
   const tuning = useMemo(() => parseTuning(song?.tuning ?? []), [song]);
@@ -318,12 +340,16 @@ export default function PlayScreen({
 
   const plucks = useMemo(() => {
     const tines = tinesOf(keyCount);
-    return (timeline?.notes ?? []).map((n) => ({
-      from: n.at,
-      // Off a little early, so the same tine twice in a row blinks.
-      to: n.at + n.ticks * 0.85,
-      index: tines.indexOf(n.tine),
-    }));
+    return (timeline?.notes ?? []).map((n) => {
+      const base = baseOf(n.tine);
+      const index = tines.indexOf(base);
+      return {
+        from: n.at,
+        // Off a little early, so the same tine twice in a row blinks.
+        to: n.at + n.ticks * 0.85,
+        index: base === n.tine || index < 0 ? index : index + tines.length,
+      };
+    });
   }, [timeline, keyCount]);
   const lit = useDerivedValue(() => {
     const t = tick.get();
@@ -371,6 +397,7 @@ export default function PlayScreen({
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
+        allowFontScaling={false}
         minimumFontScale={0.7}
         style={[styles.lyric, { color: c.text }]}
       >
@@ -379,6 +406,7 @@ export default function PlayScreen({
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
+        allowFontScaling={false}
         minimumFontScale={0.7}
         style={[styles.lyric, { color: c.muted }]}
       >
@@ -529,7 +557,7 @@ export default function PlayScreen({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   missing: { alignItems: "center", justifyContent: "center", padding: 24 },
-  // Always two lines high, so the notes do not jump when the lyric changes.
+  // Always two lines high, so the notes do not jump when the lyric changes. Larger text would not fit.
   words: { height: 46 },
   lyric: { fontSize: 16, lineHeight: 22, height: 23, textAlign: "center" },
   stage: { flex: 1, overflow: "hidden", borderBottomWidth: 3 },
@@ -546,6 +574,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-end",
   },
+  sharpNote: { borderWidth: 2.5, borderTopLeftRadius: 13, borderTopRightRadius: 13 },
   tail: { position: "absolute", bottom: 0, width: 4, borderRadius: 2, opacity: 0.4 },
   noteText: { fontFamily: FONTS.notes, fontWeight: "800" },
   count: {

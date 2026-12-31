@@ -8,10 +8,11 @@ import { FONTS, type Palette, usePalette } from "../theme";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
 
-export function Separator() {
+// Memoized: the list redraws them all when it moves a row.
+export const Separator = memo(function Separator() {
   const c = usePalette();
   return <View style={[styles.separator, { backgroundColor: c.border }]} />;
-}
+});
 
 /** What a list passes to its rows. Pass each value on its own, so `memo` still works. */
 export function useSongRowLayout() {

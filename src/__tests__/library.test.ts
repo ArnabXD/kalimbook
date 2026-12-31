@@ -45,6 +45,8 @@ test('says what is wrong with a file', () => {
   assert.throws(() => read({ lines: [{ text: '1 4°° 2', notes: true }] }), /line 1: 4°° is not on/);
   assert.throws(() => read({ lines: [{ text: 'S R G', notes: true }] }), /no notes 1 to 7/);
   assert.throws(() => read({ lines: [{ text: '1 3̣ 2', notes: true }] }), /3̣ is not a tine/);
+  // Only the app writes these, for chromatic kalimbas.
+  assert.throws(() => read({ lines: [{ text: '1 4°♯', notes: true }] }), /write 4°♯ without the ♯/);
 });
 
 test('keeps the mark of a guessed tempo', () => {

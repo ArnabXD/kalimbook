@@ -84,6 +84,8 @@ export function parseLibrary(json: string): LibraryFile {
       if (off) fail(`line ${n + 1}: ${off[0]} is not on a 17-key kalimba.`);
       const low = l.text.match(/[1-3]\u0323/);
       if (low) fail(`line ${n + 1}: ${low[0]} is not a tine. The low tines are 4\u0323 to 7\u0323.`);
+      const sharp = l.text.match(/[1-7][°\u0323]*♯/);
+      if (sharp) fail(`line ${n + 1}: write ${sharp[0]} without the ♯, and retune the tine in "tuning".`);
       if (timing) {
         if (REPEAT.test(l.text)) fail(`line ${n + 1}: write repeats out in a song with "timing".`);
         const count = l.text.match(/[1-7×]/g)!.length;

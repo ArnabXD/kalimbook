@@ -216,7 +216,7 @@ async function start() {
   let next = 0;
   let time = 0;
   let last;
-  let sound = true;
+  let sound = false;
   let playing = false;
   let visible = true;
   const audible = () => sound && audio.state === "running";
@@ -285,10 +285,6 @@ async function start() {
   ({ audio, ring } = kalimbaSound());
   audio.onstatechange = showSound;
   showSound();
-  // Most browsers keep a page silent until the visitor does something on it.
-  for (const type of ["pointerup", "keydown"]) {
-    document.addEventListener(type, (event) => { if (!event.target.closest(".player")) audio.resume(); });
-  }
 
   await renderer.compileAsync(scene, camera);
   new ResizeObserver(() => {

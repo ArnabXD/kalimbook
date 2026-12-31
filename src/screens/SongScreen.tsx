@@ -38,10 +38,12 @@ import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import { NoteLine } from "../components/NoteLine";
 import {
+  baseOf,
   keysUsedOf,
   lowerOf,
   parseSongBlocks,
   parseTuning,
+  songFor,
   tineCount,
   tinesOf,
   usedTines,
@@ -87,7 +89,8 @@ export default function SongScreen({
     [original, keyCount],
   );
   const [playLower, setPlayLower] = useState(false);
-  const song = playLower && lower ? lower.song : original;
+  const chosen = playLower && lower ? lower.song : original;
+  const song = useMemo(() => chosen && songFor(chosen, keyCount), [chosen, keyCount]);
 
   const [sizeIdx, setSizeIdx] = useState(() =>
     getNoteSizeIdx(2, NOTE_SIZES.length - 1),
@@ -223,8 +226,8 @@ export default function SongScreen({
   const noteSize = NOTE_SIZES[sizeIdx];
   const needsRetune = tuningChanges.length > 0;
   const hasSkipped = song.skipped > 0;
-  // The low tines only a 21-key kalimba has.
-  const needsWide = keysUsedOf(song).some((k) => !tinesOf(keyCount).includes(k));
+  // The low tines only a 21 or 42-key kalimba has.
+  const needsWide = keysUsedOf(song).some((k) => !tinesOf(keyCount).includes(baseOf(k)));
   const dockBottomPad = Math.max(insets.bottom, 12);
   const leftPad = Math.max(16, insets.left);
   const rightPad = Math.max(16, insets.right);
@@ -379,8 +382,8 @@ export default function SongScreen({
 
           {needsWide && (
             <Warning c={c}>
-              This song goes below the range of a 17-key kalimba. It needs a
-              21-key one.
+              This song goes below the range of a {keyCount}-key kalimba. It
+              needs a 21 or 42-key one.
             </Warning>
           )}
 

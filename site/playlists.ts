@@ -1,6 +1,6 @@
 import { type LibraryFile, parseLibrary, type Song, TICKS_PER_BEAT } from "../skills/kalimba-library/scripts/library";
-import { KALIMBA_TINES, parseTuning, semitone, songCount, tineCount, tokenizeNoteLine } from "../src/songs";
-import { likelyMelody, type Midi, readMidi, titleOf, toSong } from "./midi";
+import { isChromatic, KALIMBA_TINES, type KeyCount, parseTuning, semitone, songCount, tineCount, tokenizeNoteLine } from "../src/songs";
+import { chromaticFor, fits, likelyMelody, readMidi, titleOf, toSong } from "./midi";
 import { keepFile, keptFile, openFiles } from "./sources";
 import { kalimbaSound } from "./sound";
 
@@ -14,18 +14,23 @@ const libraryFiles = $<HTMLInputElement>("#import");
 const copy = $<HTMLButtonElement>("#copy");
 const exportButton = $<HTMLButtonElement>("#export");
 const songList = $("#songs");
+const filter = $<HTMLSelectElement>("#filter");
+const noRetuning = $<HTMLInputElement>("#no-retuning");
+const songOf = new WeakMap<Element, Song>();
 const next = $("#next");
 const status = $("#status");
 const importProblems = $("#import-problems");
 const saveProblems = $("#save-problems");
 const fileProblems = $("#file-problems");
+const reading = $("#reading");
+const filePlaces = [midiFiles.parentElement!, libraryFiles.parentElement!, $("#sample")];
 
 const PREFIX = "playlist:";
 const LAST_OPEN = "last-playlist";
 let playlists: Playlist[] = [];
 let current: Playlist | undefined;
 /** The MIDI file of a song, to pick another part. */
-type Source = { midi: Midi; bytes: Uint8Array; part: number };
+type Source = { bytes: Uint8Array; part: number };
 const sources = new WeakMap<Song, Source>();
 const sourceKey = (playlist: { key: string }, song: Song) => `${playlist.key}/${song.id}`;
 
@@ -49,7 +54,7 @@ const keepSource = (playlist: Playlist, song: Song, { bytes, part }: Source) =>
 async function sourceOf(playlist: Playlist, song: Song) {
   if (!sources.has(song)) {
     const kept = await keptFile(sourceKey(playlist, song));
-    if (kept) sources.set(song, { ...kept, midi: readMidi(kept.bytes) });
+    if (kept) sources.set(song, kept);
   }
   return sources.get(song);
 }
@@ -159,8 +164,9 @@ function discard(playlist: Playlist, done: string) {
 }
 
 /** What to know about a song before opening it. */
-const briefOf = ({ tuning, skipped }: Song) =>
+const briefOf = ({ tuning, skipped, lines }: Song) =>
   [
+    lines.some((l) => l.notes && l.text.includes("\u0323")) && "Needs 21 keys",
     tuning.length && `Retune ${tineCount(tuning.length)}`,
     skipped && `${skipped} note${skipped === 1 ? "" : "s"} missing`,
   ].filter(Boolean).join(", ");
@@ -187,7 +193,7 @@ function keepInView(mark: HTMLElement) {
   if (!follow || !mark.closest("details")!.open) return;
   const { top, bottom } = mark.getBoundingClientRect();
   // Once for each row of notes, or fast notes would keep restarting the scroll.
-  if (mark.offsetTop === followed || (top > 120 && bottom < innerHeight - 40)) return;
+  if (mark.offsetTop === followed || (top > 180 && bottom < innerHeight - 40)) return;
   followed = mark.offsetTop;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   mark.scrollIntoView({ block: "center", behavior: calm ? "instant" : "smooth" });
@@ -229,6 +235,7 @@ function play(song: Song, notes: Heard[], button: HTMLElement) {
 
 function songItem(playlist: Playlist, song: Song) {
   const item = $<HTMLTemplateElement>("#song").content.firstElementChild!.cloneNode(true) as HTMLElement;
+  songOf.set(item, song);
   const details = $<HTMLDetailsElement>("details", item);
   const title = $<HTMLInputElement>(".title", item);
   const part = $<HTMLSelectElement>(".part", item);
@@ -239,6 +246,7 @@ function songItem(playlist: Playlist, song: Song) {
   const showRow = () => {
     $(".song-title", item).textContent = song.title;
     listen.ariaLabel = `Listen to ${song.title}`;
+    $(".remove", item).ariaLabel = `Remove ${song.title}`;
     $(".brief", item).textContent = briefOf(song);
   };
   const showSong = () => {
@@ -291,12 +299,13 @@ function songItem(playlist: Playlist, song: Song) {
     const source = await sourceOf(playlist, song);
     if (!source) return;
     $(".edit", item).hidden = false;
-    if (source.midi.parts.length < 2 || part.options.length) return;
-    const { midi } = source;
+    if (part.options.length) return;
+    const midi = readMidi(source.bytes);
+    if (midi.parts.length < 2) return;
     const converted = midi.parts.map((p) => toSong(midi, p));
     part.append(
       ...midi.parts.map((p, i) => {
-        const option = new Option(`${p.name} (${p.notes.length} notes${converted[i] ? "" : ", too many for 17 keys"})`, String(i));
+        const option = new Option(`${p.name} (${p.notes.length} notes${converted[i] ? "" : ", does not fit 21 keys"})`, String(i));
         option.disabled = !converted[i];
         return option;
       }),
@@ -311,6 +320,9 @@ function songItem(playlist: Playlist, song: Song) {
       showSong();
       save(playlist);
       keepSource(playlist, song, source);
+      // The row in use must not disappear, even if the song no longer fits the filter.
+      filter.value = "";
+      applyFilter();
     };
   };
 
@@ -370,7 +382,29 @@ function showCounts() {
   $("#sample").hidden = count > 0;
   $("#share").hidden = count === 0;
   $(".drop").classList.toggle("slim", count > 0);
+  $(".filter").hidden = count === 0;
+  const fitting = songList.querySelectorAll("li:not([hidden], .gone)").length;
+  $("#fitting").textContent = filter.value ? `${fitting} of ${songCount(count)}` : "";
 }
+
+function applyFilter() {
+  const keys = Number(filter.value) as KeyCount | 0;
+  // A chromatic kalimba never needs it.
+  $(".no-retuning").hidden = !keys || isChromatic(keys);
+  const untuned = noRetuning.checked && keys !== 0 && !isChromatic(keys);
+  for (const item of songList.children) {
+    const song = songOf.get(item);
+    (item as HTMLElement).hidden = keys !== 0 && song !== undefined && (!fits(song, keys) || (untuned && song.tuning.length > 0));
+  }
+  // Moving a song past hidden ones would look like nothing happened.
+  songList.classList.toggle("filtered", keys !== 0);
+  showCounts();
+}
+filter.onchange = noRetuning.onchange = () => {
+  stopPlaying();
+  $(".gone", songList)?.remove();
+  applyFilter();
+};
 
 function showList() {
   const wasFocused = list.contains(document.activeElement);
@@ -383,6 +417,9 @@ function showList() {
         clearMessages();
         current = p;
         show();
+        // The page may be scrolled far down another playlist.
+        const editor = $(".editor");
+        if (editor.getBoundingClientRect().top < 0) editor.scrollIntoView();
       };
       return button;
     }),
@@ -391,13 +428,15 @@ function showList() {
   if (wasFocused) chosen?.focus();
   // On a phone the playlists are a row that scrolls sideways.
   if (chosen) list.scrollLeft = chosen.offsetLeft - list.offsetLeft - 16;
+  // On a wide screen the list is sticky, so offsets count from it.
+  if (chosen) list.scrollTop = chosen.offsetTop - 16;
   $(".intro b").hidden = playlists.length > 0;
 }
 
 function show() {
   stopPlaying();
   showList();
-  $("#heading").hidden = $(".editor-top").hidden = $(".editor-end").hidden = !current;
+  $("#heading").hidden = $(".editor-top").hidden = !current;
   if (current) {
     nameInput.value = $("#heading").textContent = current.name;
     try {
@@ -406,7 +445,7 @@ function show() {
   }
   const playlist = current;
   songList.replaceChildren(...(playlist ? playlist.songs.map((song) => songItem(playlist, song)) : []));
-  showCounts();
+  applyFilter();
 }
 
 function take(input: HTMLInputElement) {
@@ -416,17 +455,29 @@ function take(input: HTMLInputElement) {
   return files;
 }
 
-/** Reads each file, and says next to the button which ones fail. */
 async function readFiles(files: File[], place: HTMLElement, read: (file: File) => Promise<void>) {
   clearMessages();
   const failed: string[] = [];
-  for (const file of files) {
+  const focused = document.activeElement as HTMLElement | null;
+  // One batch at a time. Not `disabled`: a file dropped on a disabled input would replace the page.
+  for (const place of filePlaces) place.inert = true;
+  const start = performance.now();
+  for (const [i, file] of files.entries()) {
+    if (performance.now() - start > 300) {
+      reading.hidden = false;
+      $("span", reading).textContent = `Reading file ${(i + 1).toLocaleString("en")} of ${files.length.toLocaleString("en")}…`;
+      $<HTMLProgressElement>("progress", reading).value = i / files.length;
+    }
     try {
+      // Waiting for the file also lets the browser draw.
       await read(file);
     } catch (e) {
       failed.push(`${file.name}: ${(e as Error).message}`);
     }
   }
+  reading.hidden = true;
+  for (const place of filePlaces) place.inert = false;
+  if (document.activeElement === document.body) focused?.focus({ preventScroll: true });
   if (failed.length) complain(place, `${failed.length} file${failed.length === 1 ? " was" : "s were"} not added`, failed);
   return failed.length;
 }
@@ -460,10 +511,16 @@ async function addMidi(files: File[]) {
     if (/\.json$/i.test(file.name)) throw new Error('This looks like a playlist. Use "Import" at the top of the page.');
     const bytes = new Uint8Array(await file.arrayBuffer());
     const midi = readMidi(bytes);
-    const part = likelyMelody(midi);
-    const converted = toSong(midi, midi.parts[part]);
-    if (!converted) throw new Error("This song needs more notes than a 17-key kalimba has. Try a simpler version of it.");
-    read.push({ name: titleOf(file.name), source: { midi, bytes, part }, converted });
+    const { part, song: converted } = likelyMelody(midi);
+    if (!converted) {
+      const keys = chromaticFor(midi, midi.parts[part]);
+      throw new Error(
+        keys
+          ? `This song needs a chromatic kalimba with ${keys} keys, and Kalimbook has no tabs for those yet.`
+          : "This song needs more notes than even a 42-key kalimba has. Try a simpler version of it.",
+      );
+    }
+    read.push({ name: titleOf(file.name), source: { bytes, part }, converted });
   });
   if (!read.length) return;
   // Only now: while the files were read, the playlist could be changed or deleted, here or in another tab.
@@ -488,7 +545,9 @@ async function addMidi(files: File[]) {
   $(".gone", songList)?.remove();
   for (const item of items) item.classList.add("new");
   songList.append(...items);
-  showCounts();
+  // Show the new songs, even those that do not fit.
+  filter.value = "";
+  applyFilter();
   const showFirst = () => {
     items[0].scrollIntoView({ block: "start" });
     $("summary", items[0]).focus({ preventScroll: true });
@@ -580,9 +639,11 @@ copy.onclick = async () => {
     await navigator.clipboard.writeText(fileText(current));
   } catch {
     complain(saveProblems, "Your browser did not allow copying", ["Export the file, and copy the text in it."]);
+    saveProblems.scrollIntoView({ block: "nearest" });
     return;
   }
   tell(next, "Copied", html(`<p>This is the playlist as text, not a link. Paste it on a site like GitHub Gist to get a link you can share: see ${guide}.</p>`));
+  next.scrollIntoView({ block: "nearest" });
 };
 
 exportButton.onclick = () => {
@@ -600,6 +661,7 @@ exportButton.onclick = () => {
     <li>Tap <b>Import from file</b> and pick the file. <span class="for-touch">It is in your phone's downloads.</span> The app asks before it replaces a playlist with the same name.</li>
   </ol>
   <p>No app yet? <a href="/">Get Kalimbook</a>.</p>`));
+  next.scrollIntoView({ block: "nearest" });
 };
 
 // Another tab changed the playlists: take its version, or this tab would write over it.

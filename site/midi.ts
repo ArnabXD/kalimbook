@@ -1,5 +1,6 @@
 import { fromPiano, toTab } from "../skills/kalimba-library/scripts/convert";
 import { MAX_TICKS, type Song, TICKS_PER_BEAT, type Timing } from "../skills/kalimba-library/scripts/library";
+import { isChromatic, type KeyCount, parseTuning, semitone, tokenizeNoteLine } from "../src/songs";
 
 type Note = { at: number; end: number; pitch: number };
 export type Part = { name: string; notes: Note[]; sung: boolean };
@@ -221,7 +222,7 @@ function lyricsAt(midi: Midi, tune: Note[], scale: number) {
 const LETTERS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const letter = (pitch: number) => `${LETTERS[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
 
-/** One part as a song without title and id, or null if it does not fit 17 keys. */
+/** One part as a song without title and id, or null if it fits neither 17 nor 21 keys. */
 export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" | "timing" | "lines"> | null {
   const meter = meterOf(midi, part.notes);
   // A MIDI file plays at 120 until it sets a tempo.
@@ -250,7 +251,9 @@ export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" 
   );
   const sargam = notes.map(fromPiano);
   // Only pitches far below hearing have no octave digit.
-  const tab = sargam.includes(null) ? null : toTab(sargam as string[], MAX_RETUNED, MAX_SKIPPED);
+  const tab = sargam.includes(null)
+    ? null
+    : (toTab(sargam as string[], MAX_RETUNED, MAX_SKIPPED) ?? toTab(sargam as string[], MAX_RETUNED, MAX_SKIPPED, 21));
   if (!tab) return null;
 
   const timing: Timing | undefined = meter.changes
@@ -279,12 +282,36 @@ export function toSong(midi: Midi, part: Part): Pick<Song, "tuning" | "skipped" 
   };
 }
 
-/** The part that is most likely the melody: named so, or with the lyrics, or else the first that fits. */
-export function likelyMelody(midi: Midi): number {
-  const score = (p: Part) =>
-    (toSong(midi, p) ? 4 : 0) + (/melod|vocal|voice|lead|sing/i.test(p.name) ? 2 : 0) + (p.sung ? 1 : 0);
-  const scores = midi.parts.map(score);
-  return scores.indexOf(Math.max(...scores));
+// In half steps above middle C. Makers differ, so only the notes every chromatic kalimba should have.
+const HIGHEST = 28;
+const lowestOf = (keys: KeyCount) => (keys === 21 || keys === 42 ? -7 : 0);
+
+/** Whether this kalimba plays every note of the tab. A chromatic one needs no retuning for it. */
+export function fits({ tuning, skipped, lines }: Pick<Song, "tuning" | "skipped" | "lines">, keys: KeyCount): boolean {
+  if (skipped) return false;
+  const moved = new Map(parseTuning(isChromatic(keys) ? [] : tuning).map((t) => [t.label, t.semitones]));
+  return lines.every((line) => !line.notes || tokenizeNoteLine(line.text).every(({ type, value }) => {
+    if (type !== "note") return type !== "skip";
+    const pitch = semitone(value) + (moved.get(value) ?? 0);
+    return pitch >= lowestOf(keys) && pitch <= HIGHEST;
+  }));
+}
+
+export function chromaticFor(midi: Midi, part: Part): KeyCount | undefined {
+  const pitches = melodyOf(part, midi.quarter, 1).map((n) => n.pitch);
+  const range = Math.max(...pitches) - Math.min(...pitches);
+  return ([34, 42] as const).find((keys) => range <= HIGHEST - lowestOf(keys));
+}
+
+/** The likely melody: named so, or with the lyrics, or else the first that fits. */
+export function likelyMelody(midi: Midi): { part: number; song: ReturnType<typeof toSong> } {
+  const score = (p: Part) => (/melod|vocal|voice|lead|sing/i.test(p.name) ? 2 : 0) + (p.sung ? 1 : 0);
+  const best = midi.parts.map((_, i) => i).sort((a, b) => score(midi.parts[b]) - score(midi.parts[a]));
+  for (const part of best) {
+    const song = toSong(midi, midi.parts[part]);
+    if (song) return { part, song };
+  }
+  return { part: best[0], song: null };
 }
 
 /** A song title from a file name. Downloads can hold the extension twice: "Song.mid.mid", "Song.mid (1).mid". */
