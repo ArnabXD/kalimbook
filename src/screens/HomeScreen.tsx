@@ -110,10 +110,10 @@ export default function HomeScreen() {
   const setList = useCallback((i: number, list: LegendListRef | null) => {
     lists.current[i] = list;
   }, []);
-  const setOffset = useCallback((i: number, y: number, max: number) => {
-    // Held at the end because the list no longer reaches further: keep the place for turning back.
-    if (y >= max && (offsets.current[i] ?? 0) > max) return;
-    offsets.current[i] = Math.min(y, max);
+  const setOffset = useCallback((i: number, y: number, atEnd: boolean) => {
+    // After a turn the list can be too short to reach its place: keep it for turning back.
+    if (atEnd && y < (offsets.current[i] ?? 0)) return;
+    offsets.current[i] = y;
   }, []);
   // The lists start below the card, so a scrolled one moves with its height to keep its songs in place.
   const lastCardHeight = useRef(0);
@@ -366,7 +366,7 @@ const SongPage = memo(function SongPage({
   headerHeight: number;
   minHeight: number;
   setList: (i: number, list: LegendListRef | null) => void;
-  setOffset: (i: number, y: number, max: number) => void;
+  setOffset: (i: number, y: number, atEnd: boolean) => void;
   active: boolean;
   matches: SongSummary[];
   q: string;
@@ -381,6 +381,8 @@ const SongPage = memo(function SongPage({
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const listRef = useRef<LegendListRef>(null);
+  /** Held from a turn until the next drag. */
+  const turn = useRef({ height: 0, held: false });
   useLayoutEffect(() => {
     setList(index, listRef.current);
     return () => setList(index, null);
@@ -468,13 +470,17 @@ const SongPage = memo(function SongPage({
       ref={listRef}
       style={styles.root}
       renderScrollComponent={renderScroll}
-      onScroll={({ nativeEvent: e }) =>
-        setOffset(
-          index,
-          e.contentOffset.y,
-          Math.max(0, e.contentSize.height - e.layoutMeasurement.height),
-        )
-      }
+      onScrollBeginDrag={() => {
+        turn.current.held = false;
+      }}
+      onScroll={({ nativeEvent: e }) => {
+        const { height } = e.layoutMeasurement;
+        const { y } = e.contentOffset;
+        const t = turn.current;
+        if (t.height && t.height !== height) t.held = true;
+        t.height = height;
+        setOffset(index, y, t.held && y >= e.contentSize.height - height);
+      }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
