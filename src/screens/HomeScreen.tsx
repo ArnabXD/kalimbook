@@ -60,7 +60,7 @@ const TUNED_HELPER = "Retune the listed tines before playing.";
 export default function HomeScreen() {
   const navigation = useNavigation();
   const c = usePalette();
-  const { wide, root } = useLayout();
+  const { wide, insets, root } = useLayout();
   const titleLines = useTitleLines();
   const { songs: stored, favorites, lastSongId, keyCount } = useLibraryState();
   // Follows keyCount only while Home is in view, or redrawing the lists holds up taps on My kalimba.
@@ -257,7 +257,10 @@ export default function HomeScreen() {
       style={[root, { backgroundColor: c.bg }]}
     >
       {wide && spotlight && (
-        <ScrollView style={SIDE_PANE} contentContainerStyle={styles.sideContent}>
+        <ScrollView
+          style={SIDE_PANE}
+          contentContainerStyle={[styles.sideContent, { paddingBottom: Math.max(insets.bottom, 12) }]}
+        >
           {spotlight}
         </ScrollView>
       )}
