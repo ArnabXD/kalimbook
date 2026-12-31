@@ -110,8 +110,10 @@ export default function HomeScreen() {
   const setList = useCallback((i: number, list: LegendListRef | null) => {
     lists.current[i] = list;
   }, []);
-  const setOffset = useCallback((i: number, y: number) => {
-    offsets.current[i] = y;
+  const setOffset = useCallback((i: number, y: number, max: number) => {
+    // Held at the end because the list no longer reaches further: keep the place for turning back.
+    if (y >= max && (offsets.current[i] ?? 0) > max) return;
+    offsets.current[i] = Math.min(y, max);
   }, []);
   // The lists start below the card, so a scrolled one moves with its height to keep its songs in place.
   const lastCardHeight = useRef(0);
@@ -364,7 +366,7 @@ const SongPage = memo(function SongPage({
   headerHeight: number;
   minHeight: number;
   setList: (i: number, list: LegendListRef | null) => void;
-  setOffset: (i: number, y: number) => void;
+  setOffset: (i: number, y: number, max: number) => void;
   active: boolean;
   matches: SongSummary[];
   q: string;
@@ -466,7 +468,13 @@ const SongPage = memo(function SongPage({
       ref={listRef}
       style={styles.root}
       renderScrollComponent={renderScroll}
-      onScroll={(e) => setOffset(index, e.nativeEvent.contentOffset.y)}
+      onScroll={({ nativeEvent: e }) =>
+        setOffset(
+          index,
+          e.contentOffset.y,
+          Math.max(0, e.contentSize.height - e.layoutMeasurement.height),
+        )
+      }
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
