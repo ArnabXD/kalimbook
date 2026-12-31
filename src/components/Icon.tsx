@@ -1,4 +1,5 @@
 import { Platform, Pressable, StyleSheet } from "react-native";
+import { Pressable as GesturePressable } from "react-native-gesture-handler";
 import Svg, { Path } from "react-native-svg";
 
 import type { Palette } from "../theme";
@@ -78,6 +79,9 @@ export function Icon({
   );
 }
 
+// iOS 27 scrolls the page to the top on a tap in the header, unless it lands on a native control.
+const HeaderPressable = Platform.OS === "ios" ? GesturePressable : Pressable;
+
 /** Platform-appropriate navigation bar action button with a >=44pt hit area. */
 export function HeaderButton({
   icon,
@@ -121,7 +125,7 @@ export function HeaderButton({
   }
 
   return (
-    <Pressable
+    <HeaderPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={active ? { selected: true } : undefined}
@@ -139,7 +143,7 @@ export function HeaderButton({
         size={isIos ? 20 : 22}
         color={active || isIos ? c.accent : c.text}
       />
-    </Pressable>
+    </HeaderPressable>
   );
 }
 
