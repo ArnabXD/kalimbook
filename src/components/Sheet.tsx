@@ -24,6 +24,7 @@ export function Sheet({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      supportedOrientations={["portrait", "landscape"]}
       onRequestClose={onClose}
     >
       <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>

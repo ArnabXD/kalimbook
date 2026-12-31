@@ -9,6 +9,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -16,6 +17,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   View,
@@ -29,7 +31,6 @@ import Animated, {
   useScrollOffset,
   useSharedValue,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { DockButton, DockLabel } from "../components/DockButton";
@@ -37,6 +38,7 @@ import { HeaderButton, Icon } from "../components/Icon";
 import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { NotationGuideModal } from "../components/NotationGuideModal";
 import { NoteLine } from "../components/NoteLine";
+import { SIDE_PANE, useLayout } from "../layout";
 import {
   baseOf,
   keysUsedOf,
@@ -81,7 +83,7 @@ export default function SongScreen({
   useKeepAwake();
   const navigation = useNavigation();
   const c = usePalette();
-  const insets = useSafeAreaInsets();
+  const { wide, insets, root } = useLayout();
   const { isFavorite, toggleFavorite, keyCount } = useLibraryState();
   const original = useMemo(() => getSong(route.params.id), [route.params.id]);
   const lower = useMemo(
@@ -110,6 +112,14 @@ export default function SongScreen({
   const autoY = useSharedValue(-1);
   const contentHeight = useSharedValue(0);
   const layoutHeight = useSharedValue(0);
+
+  // Still at the title when the screen turns wide: the notes, now beside it, start at the top.
+  const infoHeight = useRef(0);
+  useLayoutEffect(() => {
+    if (wide && offset.get() < infoHeight.current) {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [wide, offset, scrollRef]);
 
   const saved = song ? isFavorite(song.id) : false;
   const defaultShowTines = Boolean(song && song.tuning.length > 0);
@@ -229,240 +239,258 @@ export default function SongScreen({
   // The low tines only a 21 or 42-key kalimba has.
   const needsWide = keysUsedOf(song).some((k) => !tinesOf(keyCount).includes(baseOf(k)));
   const dockBottomPad = Math.max(insets.bottom, 12);
-  const leftPad = Math.max(16, insets.left);
-  const rightPad = Math.max(16, insets.right);
 
-  return (
-    <View style={[styles.root, { backgroundColor: c.bg }]}>
-      <Animated.ScrollView
-        ref={scrollRef}
-        style={{ backgroundColor: c.bg }}
-        contentInsetAdjustmentBehavior="automatic"
-        onScrollBeginDrag={handleScrollBeginDrag}
-        onLayout={(e) => {
-          layoutHeight.set(e.nativeEvent.layout.height);
-        }}
-        onContentSizeChange={(_w, h) => {
-          contentHeight.set(h);
-        }}
-        contentContainerStyle={[
-          styles.page,
+  const info = (
+    <View
+      style={styles.info}
+      onLayout={(e) => {
+        infoHeight.current = e.nativeEvent.layout.height;
+      }}
+    >
+      {/* Editorial Title & Credits */}
+      <View style={styles.titleBlock}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, { color: c.text }]}
+        >
+          {song.title}
+        </Text>
+
+        {credits.length > 0 && (
+          <View style={styles.creditsWrap}>
+            {credits.map(([k, v]) => (
+              <View
+                key={`${k}:${v}`}
+                style={[
+                  styles.creditChip,
+                  { backgroundColor: c.well, borderColor: c.border },
+                ]}
+              >
+                <Text style={[styles.creditKey, { color: c.subtle }]}>
+                  {k}
+                </Text>
+                <Text
+                  style={[styles.creditVal, { color: c.text }]}
+                  numberOfLines={1}
+                >
+                  {v}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
+      {song.timing && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setScrolling(false);
+            navigation.navigate("Play", { id: song.id, lower: playLower });
+          }}
+          style={({ pressed }) => [
+            styles.playAlong,
+            { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 },
+          ]}
+        >
+          <Icon name="play" filled size={18} color={c.onAccent} />
+          <Text style={[styles.playAlongText, { color: c.onAccent }]}>
+            Play along
+          </Text>
+        </Pressable>
+      )}
+
+      {/* Tuning & Diagram Card */}
+      <View
+        style={[
+          styles.tuningCard,
           {
-            paddingLeft: leftPad,
-            paddingRight: rightPad,
-            paddingBottom: 120 + dockBottomPad,
+            backgroundColor: c.card,
+            borderColor: needsRetune ? c.accent : c.border,
           },
         ]}
       >
-        {/* Editorial Title & Credits */}
-        <View style={styles.titleBlock}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, { color: c.text }]}
-          >
-            {song.title}
-          </Text>
-
-          {credits.length > 0 && (
-            <View style={styles.creditsWrap}>
-              {credits.map(([k, v]) => (
-                <View
-                  key={`${k}:${v}`}
-                  style={[
-                    styles.creditChip,
-                    { backgroundColor: c.well, borderColor: c.border },
-                  ]}
-                >
-                  <Text style={[styles.creditKey, { color: c.subtle }]}>
-                    {k}
-                  </Text>
-                  <Text
-                    style={[styles.creditVal, { color: c.text }]}
-                    numberOfLines={1}
-                  >
-                    {v}
-                  </Text>
-                </View>
-              ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showTines }}
+          onPress={toggleTines}
+          style={styles.tuningHeader}
+        >
+          <View style={styles.tuningHeaderLeft}>
+            <View
+              style={[
+                styles.tuningPill,
+                {
+                  backgroundColor: needsRetune ? c.accentSoft : c.okSoft,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.tuningDot,
+                  { backgroundColor: needsRetune ? c.accent : c.ok },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.tuningPillText,
+                  { color: needsRetune ? c.accent : c.ok },
+                ]}
+              >
+                {needsRetune
+                  ? `Retune ${tineCount(tuningChanges.length)}`
+                  : "Standard C tuning"}
+              </Text>
             </View>
-          )}
-        </View>
 
-        {song.timing && (
+            {needsRetune && (
+              <View style={styles.changeRow}>
+                {tuningChanges.map((t) => (
+                  <View
+                    key={t.raw}
+                    style={[
+                      styles.changeChip,
+                      { backgroundColor: c.well, borderColor: c.border },
+                    ]}
+                  >
+                    <Text style={[styles.changeTine, { color: c.accent }]}>
+                      {t.label}
+                    </Text>
+                    <Text style={[styles.changeNotes, { color: c.text }]}>
+                      {t.from} → {t.to}
+                    </Text>
+                    <Text style={[styles.changeDir, { color: c.muted }]}>
+                      {t.direction === "sharp" ? "↑" : "↓"}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+
+          <Text style={[styles.expandLabel, { color: c.accent }]}>
+            {showTines ? "Hide keys" : "Show keys"}
+          </Text>
+        </Pressable>
+
+        {needsWide && (
+          <Warning c={c}>
+            This song goes below the range of a {keyCount}-key kalimba. It
+            needs a 21 or 42-key one.
+          </Warning>
+        )}
+
+        {hasSkipped && (
+          <Warning c={c} mark="×">
+            No tine for {song.skipped} note{song.skipped > 1 ? "s" : ""}. Skip
+            or hum where marked.
+          </Warning>
+        )}
+
+        {song.timing?.bpmUnsure && (
+          <Warning c={c}>
+            The tempo is a guess. The source gives none, so change the speed
+            in Play along if it feels wrong.
+          </Warning>
+        )}
+
+        {song.octavesUnsure && (
+          <Warning c={c}>
+            Check octaves by ear. The source left out octave marks, so some
+            notes may be an octave too high or low.
+          </Warning>
+        )}
+
+        {lower && (
           <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setScrolling(false);
-              navigation.navigate("Play", { id: song.id, lower: playLower });
-            }}
+            accessibilityRole="switch"
+            accessibilityLabel={
+              lower.octave ? "Play an octave lower" : "Play in a lower key"
+            }
+            accessibilityState={{ checked: playLower }}
+            onPress={() => setPlayLower((v) => !v)}
             style={({ pressed }) => [
-              styles.playAlong,
-              { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 },
+              styles.lowerRow,
+              { borderTopColor: c.border, opacity: pressed ? 0.7 : 1 },
             ]}
           >
-            <Icon name="play" filled size={18} color={c.onAccent} />
-            <Text style={[styles.playAlongText, { color: c.onAccent }]}>
-              Play along
+            <Text style={[styles.lowerHint, { color: c.muted }]}>
+              {lower.octave
+                ? "Same tune, one octave down"
+                : "Same tune in a lower key"}
             </Text>
+            <View
+              style={[
+                styles.lowerPill,
+                { backgroundColor: playLower ? c.accent : c.accentSoft },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.tuningPillText,
+                  { color: playLower ? c.onAccent : c.accent },
+                ]}
+              >
+                Lower
+              </Text>
+            </View>
           </Pressable>
         )}
 
-        {/* Tuning & Diagram Card */}
-        <View
-          style={[
-            styles.tuningCard,
-            {
-              backgroundColor: c.card,
-              borderColor: needsRetune ? c.accent : c.border,
-            },
+        {showTines && (
+          <View style={styles.diagramWrap}>
+            <KalimbaDiagram
+              c={c}
+              keyCount={keyCount}
+              tuning={tuningChanges}
+              used={activeTines}
+            />
+            <Text style={[styles.diagramHint, { color: c.subtle }]}>
+              {needsRetune
+                ? "Highlighted copper tines need retuning. Brighter silver tines are used in this song."
+                : "Brighter tines are used in this song; dimmed tines stay unplucked."}
+            </Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <View
+      style={[root, { backgroundColor: c.bg }]}
+    >
+      {wide && (
+        <ScrollView
+          style={SIDE_PANE}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={[styles.sideContent, { paddingBottom: dockBottomPad }]}
+        >
+          {info}
+        </ScrollView>
+      )}
+      <View style={styles.root}>
+        <Animated.ScrollView
+          ref={scrollRef}
+          style={{ backgroundColor: c.bg }}
+          contentInsetAdjustmentBehavior="automatic"
+          // Keeps the line being read in place when the screen turns or the text changes size.
+          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 0 }}
+          onScrollBeginDrag={handleScrollBeginDrag}
+          onLayout={(e) => {
+            layoutHeight.set(e.nativeEvent.layout.height);
+          }}
+          onContentSizeChange={(_w, h) => {
+            contentHeight.set(h);
+          }}
+          contentContainerStyle={[
+            styles.page,
+            { paddingBottom: 120 + dockBottomPad },
           ]}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showTines }}
-            onPress={toggleTines}
-            style={styles.tuningHeader}
-          >
-            <View style={styles.tuningHeaderLeft}>
-              <View
-                style={[
-                  styles.tuningPill,
-                  {
-                    backgroundColor: needsRetune ? c.accentSoft : c.okSoft,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.tuningDot,
-                    { backgroundColor: needsRetune ? c.accent : c.ok },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.tuningPillText,
-                    { color: needsRetune ? c.accent : c.ok },
-                  ]}
-                >
-                  {needsRetune
-                    ? `Retune ${tineCount(tuningChanges.length)}`
-                    : "Standard C tuning"}
-                </Text>
-              </View>
+          {!wide && info}
 
-              {needsRetune && (
-                <View style={styles.changeRow}>
-                  {tuningChanges.map((t) => (
-                    <View
-                      key={t.raw}
-                      style={[
-                        styles.changeChip,
-                        { backgroundColor: c.well, borderColor: c.border },
-                      ]}
-                    >
-                      <Text style={[styles.changeTine, { color: c.accent }]}>
-                        {t.label}
-                      </Text>
-                      <Text style={[styles.changeNotes, { color: c.text }]}>
-                        {t.from} → {t.to}
-                      </Text>
-                      <Text style={[styles.changeDir, { color: c.muted }]}>
-                        {t.direction === "sharp" ? "↑" : "↓"}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            <Text style={[styles.expandLabel, { color: c.accent }]}>
-              {showTines ? "Hide keys" : "Show keys"}
-            </Text>
-          </Pressable>
-
-          {needsWide && (
-            <Warning c={c}>
-              This song goes below the range of a {keyCount}-key kalimba. It
-              needs a 21 or 42-key one.
-            </Warning>
-          )}
-
-          {hasSkipped && (
-            <Warning c={c} mark="×">
-              No tine for {song.skipped} note{song.skipped > 1 ? "s" : ""}. Skip
-              or hum where marked.
-            </Warning>
-          )}
-
-          {song.timing?.bpmUnsure && (
-            <Warning c={c}>
-              The tempo is a guess. The source gives none, so change the speed
-              in Play along if it feels wrong.
-            </Warning>
-          )}
-
-          {song.octavesUnsure && (
-            <Warning c={c}>
-              Check octaves by ear. The source left out octave marks, so some
-              notes may be an octave too high or low.
-            </Warning>
-          )}
-
-          {lower && (
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityLabel={
-                lower.octave ? "Play an octave lower" : "Play in a lower key"
-              }
-              accessibilityState={{ checked: playLower }}
-              onPress={() => setPlayLower((v) => !v)}
-              style={({ pressed }) => [
-                styles.lowerRow,
-                { borderTopColor: c.border, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <Text style={[styles.lowerHint, { color: c.muted }]}>
-                {lower.octave
-                  ? "Same tune, one octave down"
-                  : "Same tune in a lower key"}
-              </Text>
-              <View
-                style={[
-                  styles.lowerPill,
-                  { backgroundColor: playLower ? c.accent : c.accentSoft },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tuningPillText,
-                    { color: playLower ? c.onAccent : c.accent },
-                  ]}
-                >
-                  Lower
-                </Text>
-              </View>
-            </Pressable>
-          )}
-
-          {showTines && (
-            <View style={styles.diagramWrap}>
-              <KalimbaDiagram
-                c={c}
-                keyCount={keyCount}
-                tuning={tuningChanges}
-                used={activeTines}
-              />
-              <Text style={[styles.diagramHint, { color: c.subtle }]}>
-                {needsRetune
-                  ? "Highlighted copper tines need retuning. Brighter silver tines are used in this song."
-                  : "Brighter tines are used in this song; dimmed tines stay unplucked."}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* Song Sections & Phrase Cards */}
-        <View style={styles.sheet}>
+          {/* Song Sections & Phrase Cards */}
           {blocks.slice(0, blockCount).map((block, i) => {
             if (block.type === "heading") {
               return (
@@ -532,73 +560,71 @@ export default function SongScreen({
               </View>
             );
           })}
-        </View>
 
-        {/* Source Attribution Link */}
-        {song.url && <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="View source"
-          onPress={() => Linking.openURL(song.url!)}
-          style={({ pressed }) => [
-            styles.sourceBtn,
-            {
-              backgroundColor: c.well,
-              borderColor: c.border,
-              opacity: pressed ? 0.7 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.sourceText, { color: c.accent }]}>
-            View source
-          </Text>
-          <Icon name="arrow-up-right" size={14} color={c.accent} />
-        </Pressable>}
-      </Animated.ScrollView>
+          {/* Source Attribution Link */}
+          {song.url && <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="View source"
+            onPress={() => Linking.openURL(song.url!)}
+            style={({ pressed }) => [
+              styles.sourceBtn,
+              {
+                backgroundColor: c.well,
+                borderColor: c.border,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.sourceText, { color: c.accent }]}>
+              View source
+            </Text>
+            <Icon name="arrow-up-right" size={14} color={c.accent} />
+          </Pressable>}
+        </Animated.ScrollView>
 
-      {/* Bottom Musician Control Dock */}
-      <View
-        style={[
-          styles.dockWrap,
-          {
-            paddingBottom: dockBottomPad,
-            left: Math.max(12, insets.left),
-            right: Math.max(12, insets.right),
-          },
-        ]}
-        pointerEvents="box-none"
-      >
+        {/* Bottom Musician Control Dock */}
         <View
           style={[
-            styles.dock,
+            styles.dockWrap,
             {
-              backgroundColor: c.card,
-              borderColor: c.borderStrong,
-              shadowColor: c.shadow,
+              paddingBottom: dockBottomPad,
             },
           ]}
+          pointerEvents="box-none"
         >
-          <DockButton
-            hint={scrolling ? "Pause auto-scroll" : "Start auto-scroll"}
-            background={c.accentSoft}
-            onPress={() => setScrolling((v) => !v)}
+          <View
+            style={[
+              styles.dock,
+              {
+                backgroundColor: c.card,
+                borderColor: c.borderStrong,
+                shadowColor: c.shadow,
+              },
+            ]}
           >
-            <Icon
-              name={scrolling ? "pause" : "play"}
-              filled
-              size={20}
-              color={c.accent}
-            />
-            <DockLabel color={c.accent}>
-              {scrolling ? "Pause" : "Scroll"}
-            </DockLabel>
-          </DockButton>
-          <DockButton
-            hint={`Scroll speed ${SCROLL_SPEEDS[speedIdx].label}. Tap to change.`}
-            onPress={cycleSpeed}
-          >
-            <Icon name="gauge" size={18} color={c.muted} />
-            <DockLabel color={c.text}>{SCROLL_SPEEDS[speedIdx].label}</DockLabel>
-          </DockButton>
+            <DockButton
+              hint={scrolling ? "Pause auto-scroll" : "Start auto-scroll"}
+              background={c.accentSoft}
+              onPress={() => setScrolling((v) => !v)}
+            >
+              <Icon
+                name={scrolling ? "pause" : "play"}
+                filled
+                size={20}
+                color={c.accent}
+              />
+              <DockLabel color={c.accent}>
+                {scrolling ? "Pause" : "Scroll"}
+              </DockLabel>
+            </DockButton>
+            <DockButton
+              hint={`Scroll speed ${SCROLL_SPEEDS[speedIdx].label}. Tap to change.`}
+              onPress={cycleSpeed}
+            >
+              <Icon name="gauge" size={18} color={c.muted} />
+              <DockLabel color={c.text}>{SCROLL_SPEEDS[speedIdx].label}</DockLabel>
+            </DockButton>
+          </View>
         </View>
       </View>
 
@@ -696,11 +722,14 @@ const styles = StyleSheet.create({
   },
   page: {
     paddingTop: 8,
-    gap: 12,
+    paddingHorizontal: 16,
+    gap: 8,
     maxWidth: 640,
     width: "100%",
     alignSelf: "center",
   },
+  info: { gap: 12, marginBottom: 12 },
+  sideContent: { paddingLeft: 16, paddingTop: 8 },
   titleBlock: {
     gap: 10,
   },
@@ -859,10 +888,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     textAlign: "center",
   },
-  sheet: {
-    marginTop: 8,
-    gap: 8,
-  },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -932,6 +957,8 @@ const styles = StyleSheet.create({
   },
   dockWrap: {
     position: "absolute",
+    left: 12,
+    right: 12,
     bottom: 0,
     alignItems: "center",
   },

@@ -1,7 +1,7 @@
 /** What the pages opened from Settings share. */
 import type { ReactNode } from "react";
 import { Platform, StyleSheet, type TextProps } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePalette } from "../theme";
 import { Text } from "./Text";
@@ -9,11 +9,14 @@ import { Text } from "./Text";
 /** For a scroll view's content: a centered column, clear of the notch and the system bar. */
 export function usePageStyle() {
   const insets = useSafeAreaInsets();
+  const { width } = useSafeAreaFrame();
+  // The space beside the column clears the notch first, so turning the phone rarely changes the padding.
+  const beside = Math.max(0, (width - styles.page.maxWidth) / 2);
   return [
     styles.page,
     {
-      paddingLeft: Math.max(16, insets.left),
-      paddingRight: Math.max(16, insets.right),
+      paddingLeft: Math.max(16, insets.left - beside),
+      paddingRight: Math.max(16, insets.right - beside),
       paddingBottom: 24 + (Platform.OS === "android" ? insets.bottom : 0),
     },
   ];

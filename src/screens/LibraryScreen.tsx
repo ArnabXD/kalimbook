@@ -15,7 +15,7 @@ import { ScrollView } from "react-native-gesture-handler";
 import { Icon, type IconName } from "../components/Icon";
 import { NoticeText, confirm, useTasks } from "../components/LibraryActions";
 import { Hint, usePageStyle } from "../components/Page";
-import { Separator, SongRow, useSongRowLayout } from "../components/SongRow";
+import { Separator, SongRow, useTitleLines } from "../components/SongRow";
 import { Text } from "../components/Text";
 import { songsOf } from "../database";
 import { shareLink } from "../links";
@@ -42,7 +42,7 @@ export default function LibraryScreen({
   const navigation = useNavigation();
   const c = usePalette();
   const page = usePageStyle();
-  const { titleLines, leftPad, rightPad, wideColumn } = useSongRowLayout();
+  const titleLines = useTitleLines();
   const { sources, songs, favorites, keyCount } = useLibraryState();
   const { busy, notice, say, run } = useTasks();
   const source = sources.find((s) => s.url === url);
@@ -110,9 +110,6 @@ export default function LibraryScreen({
       song={item}
       saved={favSet.has(item.id)}
       titleLines={titleLines}
-      leftPad={leftPad}
-      rightPad={rightPad}
-      wideColumn={wideColumn}
       c={c}
       onSelect={openSong}
     />
