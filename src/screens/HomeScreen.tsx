@@ -62,13 +62,16 @@ export default function HomeScreen() {
   const c = usePalette();
   const { wide, insets, root } = useLayout();
   const titleLines = useTitleLines();
-  const { songs: stored, favorites, lastSongId, keyCount } = useLibraryState();
-  // Follows keyCount only while Home is in view, or redrawing the lists holds up taps on My kalimba.
-  const [kalimba, setKalimba] = useState(keyCount);
-  useFocusEffect(useCallback(() => setKalimba(keyCount), [keyCount]));
+  const { songs: stored, favorites, lastSongId, kalimba: chosen } = useLibraryState();
+  // Follows the kalimba only while Home is in view, or redrawing the lists holds up taps on My kalimba.
+  const [kalimba, setKalimba] = useState(chosen);
+  useFocusEffect(useCallback(() => setKalimba(chosen), [chosen]));
   const songs = useMemo(
-    // The same list on 17 and 21 keys, so nothing redraws.
-    () => (isChromatic(kalimba) ? stored.map((s) => summaryFor(s, kalimba)) : stored),
+    // The same list on 17 and 21 keys in C, so nothing redraws.
+    () =>
+      isChromatic(kalimba.keyCount) || kalimba.tineOne !== 0
+        ? stored.map((s) => summaryFor(s, kalimba))
+        : stored,
     [stored, kalimba],
   );
   const readySongs = useMemo(() => songs.filter(FILTERS.ready), [songs]);
@@ -559,7 +562,7 @@ const SongPage = memo(function SongPage({
                   >
                     {q
                       ? `Show all ${matches.length} matches`
-                      : "Browse Ready in C"}
+                      : "Browse ready songs"}
                   </Text>
                 </Pressable>
               )}
@@ -601,7 +604,7 @@ function SpotlightCard({
   const keysText = keys.join(" ");
   const statusLabel = [
     isResume ? "Continue" : "Picked for you",
-    song.tuning.length > 0 ? `Tune ${song.tuning.length}` : "Standard C",
+    song.tuning.length > 0 ? `Tune ${song.tuning.length}` : "Standard tuning",
     keys.length > 0 ? `${keys.length} keys` : "",
   ]
     .filter(Boolean)

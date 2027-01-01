@@ -21,7 +21,7 @@ import { Text } from "./Text";
 export const FILTER_ORDER: FilterKey[] = ["ready", "all", "saved", "tuned"];
 
 export const FILTER_LABEL: Record<FilterKey, string> = {
-  ready: "Ready in C",
+  ready: "Ready",
   all: "All",
   saved: "Saved",
   tuned: "Needs tuning",

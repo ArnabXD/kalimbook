@@ -2,21 +2,23 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 
+import { noteName, saySigns } from "../pitch";
 import {
   GUIDE_TINES,
-  type KeyCount,
+  type Kalimba,
   type TuningChange,
   isChromatic,
   tineHeight,
-  tineLetter,
+  semitone,
   tinesOf,
+  usesFlats,
 } from "../songs";
 import { FONTS, type Palette } from "../theme";
 import { Text } from "./Text";
 
 type Props = {
   c: Palette;
-  keyCount: KeyCount;
+  kalimba: Kalimba;
   tuning?: TuningChange[];
   used?: Set<string>;
   compact?: boolean;
@@ -57,13 +59,13 @@ function LitTine({ c, color, label, index, lit }: {
 }
 
 /**
- * Physical C kalimba tine bridge diagram drawn with pure View geometry. A chromatic one has a
+ * Physical kalimba tine bridge diagram drawn with pure View geometry. A chromatic one has a
  * second row of shorter tines over the main ones, which `lit` counts after them.
  * Highlights retuned tines in accent copper/amber and marks tines used in a song.
  */
 export const KalimbaDiagram = memo(function KalimbaDiagram({
   c,
-  keyCount,
+  kalimba,
   tuning = [],
   used,
   compact = false,
@@ -71,13 +73,15 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   steady = false,
   lit,
 }: Props) {
+  const { keyCount, longest, tineOne } = kalimba;
+  const flats = usesFlats(tineOne);
   const tuningByLabel = new Map(tuning.map((t) => [t.label, t]));
   const maxHeight = compact ? 52 : short ? 64 : 96;
   const minHeight = compact ? 22 : short ? 34 : 44;
   // iOS masks a view whose corners differ, and redraws it too slowly for smooth notes. So all
   // four are round, and the row hides the top ones.
   const corner = compact ? 3 : 6;
-  const tines = tinesOf(keyCount);
+  const tines = tinesOf(kalimba);
   const chromatic = isChromatic(keyCount);
   const upperRow = compact ? 8 : 24;
   const extra = chromatic ? upperRow : 0;
@@ -88,8 +92,8 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
       accessibilityRole="image"
       accessibilityLabel={
         tuning.length
-          ? `${keyCount}-key ${chromatic ? "chromatic " : ""}kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${t.from} to ${t.to}`).join(", ")}.`
-          : `${keyCount}-key ${chromatic ? "chromatic" : "standard C"} kalimba diagram.`
+          ? `${keyCount}-key ${chromatic ? "chromatic " : ""}kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${saySigns(t.from)} to ${saySigns(t.to)}`).join(", ")}.`
+          : `${keyCount}-key ${chromatic ? "chromatic" : "standard"} kalimba diagram. Tine 1 is ${saySigns(noteName(tineOne, flats))}.`
       }
       style={[
         styles.board,
@@ -118,7 +122,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
           const showTuningFill = change && !lit;
           const ink = showTuningFill ? c.onAccent : c.tineText;
           const isUsed = used ? used.has(label) : true;
-          const isGuide = tines.length === 17 && GUIDE_TINES.has(label);
+          const isGuide = tines.length === 17 && longest === "1" && GUIDE_TINES.has(label);
           const h =
             extra +
             Math.round(minHeight + (maxHeight - minHeight) * tineHeight(idx, tines.length));
@@ -231,7 +235,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                     },
                   ]}
                 >
-                  {change ? change.to : tineLetter(label)}
+                  {change ? change.to : noteName(semitone(label) + tineOne, flats)}
                 </Text>
               )}
             </View>

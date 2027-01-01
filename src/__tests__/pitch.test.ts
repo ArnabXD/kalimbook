@@ -1,7 +1,8 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { detectPitch, nearestNote, trackNote } from '../pitch';
+import { detectPitch, nearestNote, noteName, sayNote, trackNote } from '../pitch';
 import { KALIMBA_TINES, pitchesOf } from '../songs';
+import { kalimba } from './fixture';
 
 const RATE = 16000;
 const SIZE = 2048;
@@ -39,11 +40,25 @@ test('reads plucked notes within 3 cents', () => {
   }
 });
 
+test('hears the lowest and highest tines of a kalimba in another key', () => {
+  // G♯2: low 3 is the longest tine, and tine 1 is E3. G7: 7°°♯, and tine 1 is G4.
+  for (const midi of [44, 103]) {
+    const tine = 440 * 2 ** ((midi - 69) / 12);
+    for (const detune of [-40, 0, 40]) {
+      const freq = tine * 2 ** (detune / 1200);
+      const found = detectPitch(pluck(freq, 5.8, 0.08), RATE, tine, tine);
+      assert.ok(found && Math.abs(1200 * Math.log2(found / freq)) < 3, `${freq} Hz read as ${found} Hz`);
+    }
+  }
+});
+
 test('ignores silence and noise', () => {
   // Silence and noise are not notes.
   assert.equal(detectPitch(new Float32Array(SIZE), RATE), null);
   for (let i = 0; i < 100; i++) {
-    assert.equal(detectPitch(new Float32Array(SIZE).map(noise), RATE), null);
+    for (const tine of [104, 440, 3136]) {
+      assert.equal(detectPitch(new Float32Array(SIZE).map(noise), RATE, tine, tine), null);
+    }
   }
 });
 
@@ -53,11 +68,15 @@ test('names the nearest note', () => {
   // Either side of the midpoint between A4 and A#4.
   assert.deepEqual(nearestNote(440 * 2 ** (0.49 / 12)), { name: 'A', octave: 4, cents: 49 });
   assert.deepEqual(nearestNote(440 * 2 ** (0.51 / 12)), { name: 'A♯', octave: 4, cents: -49 });
+  assert.equal(noteName(-2), 'A♯');
+  assert.equal(noteName(-2, true), 'B♭');
+  assert.equal(nearestNote(466.164, true).name, 'B♭');
+  assert.equal(sayNote('A♯ or B♭', 3), 'A sharp or B flat 3');
 });
 
 test('maps notes to tines', () => {
   // F3 to E6 is every tine of a 21-key kalimba once, in pitch order; sharps have none.
-  const tines = [...pitchesOf(21)].sort(([a], [b]) => a - b).map(([, tine]) => tine);
+  const tines = [...pitchesOf(kalimba(21))].sort(([a], [b]) => a - b).map(([, tine]) => tine);
   assert.equal(tines.join(' '), '4\u0323 5\u0323 6\u0323 7\u0323 1 2 3 4 5 6 7 1° 2° 3° 4° 5° 6° 7° 1°° 2°° 3°°');
   assert.equal(tines.length, KALIMBA_TINES.length + 4);
 });

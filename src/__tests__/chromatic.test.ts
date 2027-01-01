@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import { parseLibrary } from '../library';
 import { type KeyCount, type Song, keysUsedOf, lowerOf, noteRuns, parseTuning, semitone, songFor, summaryFor, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
 import starter from '../starter.json';
-import { songs as fixture } from './fixture';
+import { kalimba, songs as fixture } from './fixture';
 
 const LOW = '\u0323';
 const song = (notes: string, tuning: string[]): Song =>
   parseLibrary(JSON.stringify({ name: 'L', songs: [{ id: 1, title: 'T', tuning, lines: [{ text: notes, notes: true }] }] })).songs[0];
 const played = (notes: string, tuning: string[], keyCount: KeyCount) => {
-  const s = songFor(song(notes, tuning), keyCount);
+  const s = songFor(song(notes, tuning), kalimba(keyCount));
   return [s.lines[0].text, s.tuning];
 };
 const pitches = (s: Song) => {
@@ -43,18 +43,18 @@ test('a pitch the kalimba lacks stays as retuning', () => {
 
 test('17 and 21 keys, and songs in C, keep the same song', () => {
   const tuned = song('4', ['4: F → F♯']);
-  assert.equal(songFor(tuned, 17), tuned);
-  assert.equal(songFor(tuned, 21), tuned);
+  assert.equal(songFor(tuned, kalimba(17)), tuned);
+  assert.equal(songFor(tuned, kalimba(21)), tuned);
   const plain = song('4', []);
-  assert.equal(songFor(plain, 42), plain);
+  assert.equal(songFor(plain, kalimba(42)), plain);
 });
 
 test('no song sounds different on a chromatic kalimba', () => {
   for (const s of [...fixture, ...parseLibrary(JSON.stringify(starter)).songs]) {
     for (const keyCount of [34, 42] as const) {
-      const on = songFor(s, keyCount);
+      const on = songFor(s, kalimba(keyCount));
       assert.deepEqual(pitches(on), pitches(s), s.title);
-      const summary = summaryFor(summaryOf(s), keyCount);
+      const summary = summaryFor(summaryOf(s), kalimba(keyCount));
       assert.deepEqual([summary.tuning, summary.keys], [on.tuning, keysUsedOf(on)], s.title);
     }
   }
@@ -62,14 +62,14 @@ test('no song sounds different on a chromatic kalimba', () => {
 
 test('lowering comes first, so it never makes sharps out of naturals', () => {
   const s = song('1° 3° 5°', []);
-  assert.equal(songFor(lowerOf(s, 34)!.song, 34).lines[0].text, '1 3 5');
+  assert.equal(songFor(lowerOf(s, kalimba(34))!.song, kalimba(34)).lines[0].text, '1 3 5');
 });
 
 test('lowering never adds retuning on a chromatic kalimba', () => {
   // Down an octave, 1° to B would be 1 to B, which 34 keys lack.
   const s = song('1° 2°', ['1°: C → B']);
-  assert.equal(lowerOf(s, 34), null);
-  assert.ok(lowerOf(s, 17));
+  assert.equal(lowerOf(s, kalimba(34)), null);
+  assert.ok(lowerOf(s, kalimba(17)));
 });
 
 test('sharps are notes on the timeline and in the tab', () => {
@@ -81,6 +81,6 @@ test('sharps are notes on the timeline and in the tab', () => {
   assert.deepEqual(timelineOf(s)!.notes.map((n) => n.tine), ['4°♯', '1', '4♯']);
   assert.deepEqual(noteRuns(s.lines[0].text).map((t) => t.value), ['4°♯ 1 ', '| ', '4♯']);
   assert.deepEqual(keysUsedOf(s), ['1', '4♯', '4°♯']);
-  assert.equal(tinesOf(34), tinesOf(17));
-  assert.deepEqual(tinesOf(42), tinesOf(21));
+  assert.deepEqual(tinesOf(kalimba(34)), tinesOf(kalimba(17)));
+  assert.deepEqual(tinesOf(kalimba(42)), tinesOf(kalimba(21)));
 });

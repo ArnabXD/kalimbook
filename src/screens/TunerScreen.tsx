@@ -13,8 +13,8 @@ import { AudioManager, AudioRecorder } from "react-native-audio-api";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLayout } from "../layout";
-import { detectPitch, loudness, nearestNote, trackNote } from "../pitch";
-import { type KeyCount, baseOf, isChromatic, pitchesOf } from "../songs";
+import { detectPitch, loudness, nearestNote, sayNote, saySigns, trackNote } from "../pitch";
+import { type Kalimba, isChromatic, pitchesOf, sayTine, standardLongest, usesFlats } from "../songs";
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
@@ -26,24 +26,19 @@ const OTHER_TINE_CENTS = 300;
 // On a chromatic kalimba, a tine this far off may belong to the next key.
 const UNSURE_CENTS = 25;
 
-// Every tine from low to high, F3 to F6. A 17-key kalimba is offered the low ones of a 21-key too.
-const tunerTines = (keyCount: KeyCount) =>
-  [...pitchesOf(isChromatic(keyCount) ? keyCount : 21)]
+// Every tine from low to high. A standard 17-key kalimba is offered the low ones of a 21-key too.
+const tunerTines = (kalimba: Kalimba) =>
+  [...pitchesOf(
+    kalimba.keyCount === 17 && kalimba.longest === standardLongest(17)
+      ? { ...kalimba, keyCount: 21, longest: standardLongest(21) }
+      : kalimba,
+  )]
     .sort(([a], [b]) => a - b)
     .map(([pitch, label]) => {
-      const freq = 440 * 2 ** ((pitch - 9) / 12);
-      const { name, octave } = nearestNote(freq);
+      const freq = 440 * 2 ** ((pitch + kalimba.tineOne - 9) / 12);
+      const { name, octave } = nearestNote(freq, usesFlats(kalimba.tineOne));
       return { name, octave, freq, label };
     });
-
-const sayNote = (name: string, octave: number) =>
-  `${name.replace("♯", " sharp")} ${octave}`;
-
-const sayTine = (label: string) => {
-  const base = baseOf(label);
-  const tine = base.includes("\u0323") ? `low ${base[0]}` : `${base[0]}${" dot".repeat(base.length - 1)}`;
-  return base === label ? tine : `${tine} sharp`;
-};
 
 type Reading = { freq: number; live: boolean };
 type Problem = "denied" | "failed";
@@ -52,6 +47,7 @@ type Problem = "denied" | "failed";
 let queue: Promise<void> = Promise.resolve();
 
 function listen(
+  tines: ReturnType<typeof tunerTines>,
   onPitch: (freq: number | null, level: number) => void,
   onProblem: (problem: Problem | null) => void,
 ) {
@@ -78,7 +74,7 @@ function listen(
       { sampleRate: 16000, bufferLength: 2048, channelCount: 1 },
       ({ buffer }) => {
         const samples = buffer.getChannelData(0);
-        onPitch(detectPitch(samples, buffer.sampleRate), loudness(samples));
+        onPitch(detectPitch(samples, buffer.sampleRate, tines[0].freq, tines[tines.length - 1].freq), loudness(samples));
       },
     );
     if (ready.status === "error") throw new Error(ready.message);
@@ -214,14 +210,14 @@ export default function TunerScreen() {
   const [reading, setReading] = useState<Reading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const { keyCount } = useLibraryState();
-  const tines = useMemo(() => tunerTines(keyCount), [keyCount]);
+  const { kalimba } = useLibraryState();
+  const tines = useMemo(() => tunerTines(kalimba), [kalimba]);
   // The tine being tuned; null follows whatever note is nearest.
   const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
     const track = trackNote();
-    return listen((freq, level) => {
+    return listen(tines, (freq, level) => {
       const settled = track(freq, level);
       // Keep the last note on screen, marked as such, once the tine fades.
       setReading((last) =>
@@ -232,7 +228,7 @@ export default function TunerScreen() {
             : last,
       );
     }, setProblem);
-  }, [attempt]);
+  }, [attempt, tines]);
 
   const pick = useCallback((label: string | null) => {
     setPicked(label);
@@ -240,7 +236,7 @@ export default function TunerScreen() {
   }, []);
 
   const target = tines.find((t) => t.label === picked);
-  const heard = reading ? nearestNote(reading.freq) : null;
+  const heard = reading ? nearestNote(reading.freq, usesFlats(kalimba.tineOne)) : null;
   const shown = target ?? heard;
   const tine = shown && tines.find((t) => t.name === shown.name && t.octave === shown.octave)?.label;
   const cents =
@@ -261,7 +257,7 @@ export default function TunerScreen() {
     const below = tines.findLast((t) => t.freq < reading!.freq);
     const above = tines.find((t) => t.freq > reading!.freq);
     const unsure =
-      !target && isChromatic(keyCount) && Math.abs(cents) > UNSURE_CENTS && below && above;
+      !target && isChromatic(kalimba.keyCount) && Math.abs(cents) > UNSURE_CENTS && below && above;
     detail =
       cents === 0
         ? `Exactly ${shown.name}`
@@ -275,7 +271,7 @@ export default function TunerScreen() {
       hint =
         below && above
           ? `Between ${below.label} (${below.name}) and ${above.label} (${above.name}). Choose the tine you plucked below, unless a song asks for ${shown.name}.`
-          : "This is outside the range of a C kalimba.";
+          : "This is outside your kalimba's range. Is it set up right under Settings → My kalimba?";
     } else if (Math.abs(cents) <= IN_TUNE_CENTS) {
       verdict = "In tune";
       hint = "Leave this tine as it is.";
@@ -305,7 +301,7 @@ export default function TunerScreen() {
   const spokenNote = shown
     ? `${sayNote(shown.name, shown.octave)}${tine ? `, tab ${sayTine(tine)}` : ""}`
     : "No note yet";
-  const spoken = reading?.live ? `${spokenNote}, ${verdict}${tap}` : "";
+  const spoken = reading?.live ? `${spokenNote}, ${saySigns(verdict)}${tap}` : "";
 
   // Speaks only when the note or its state changes, not on every reading.
   useEffect(() => {
@@ -430,10 +426,9 @@ export default function TunerScreen() {
 
         <View
           accessible
-          accessibilityLabel={[verdict, detail, hint.replace(/^[↑↓] /, "")]
-            .filter(Boolean)
-            .join(". ")
-            .replaceAll("♯", " sharp")}
+          accessibilityLabel={saySigns(
+            [verdict, detail, hint.replace(/^[↑↓] /, "")].filter(Boolean).join(". "),
+          )}
           style={[styles.advice, wide && styles.column]}
         >
           <Text

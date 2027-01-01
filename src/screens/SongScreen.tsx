@@ -86,15 +86,15 @@ export default function SongScreen({
   const navigation = useNavigation();
   const c = usePalette();
   const { wide, insets, root } = useLayout();
-  const { isFavorite, toggleFavorite, keyCount } = useLibraryState();
+  const { isFavorite, toggleFavorite, kalimba } = useLibraryState();
   const original = useMemo(() => getSong(route.params.id), [route.params.id]);
   const lower = useMemo(
-    () => (original ? lowerOf(original, keyCount) : null),
-    [original, keyCount],
+    () => (original ? lowerOf(original, kalimba) : null),
+    [original, kalimba],
   );
   const [playLower, setPlayLower] = useState(false);
   const chosen = playLower && lower ? lower.song : original;
-  const song = useMemo(() => chosen && songFor(chosen, keyCount), [chosen, keyCount]);
+  const song = useMemo(() => chosen && songFor(chosen, kalimba), [chosen, kalimba]);
 
   const [sizeIdx, setSizeIdx] = useState(() =>
     getNoteSizeIdx(2, NOTE_SIZES.length - 1),
@@ -239,8 +239,8 @@ export default function SongScreen({
   const noteSize = NOTE_SIZES[sizeIdx];
   const needsRetune = tuningChanges.length > 0;
   const hasSkipped = song.skipped > 0;
-  // The low tines only a 21 or 42-key kalimba has.
-  const needsWide = keysUsedOf(song).some((k) => !tinesOf(keyCount).includes(baseOf(k)));
+  const tines = tinesOf(kalimba);
+  const missing = keysUsedOf(song).filter((k) => !tines.includes(baseOf(k)));
   const dockBottomPad = Math.max(insets.bottom, 12);
 
   const info = (
@@ -342,7 +342,7 @@ export default function SongScreen({
               >
                 {needsRetune
                   ? `Retune ${tineCount(tuningChanges.length)}`
-                  : "Standard C tuning"}
+                  : "Standard tuning"}
               </Text>
             </View>
 
@@ -376,10 +376,14 @@ export default function SongScreen({
           </Text>
         </Pressable>
 
-        {needsWide && (
+        {missing.length > 0 && (
           <Warning c={c}>
-            This song goes below the range of a {keyCount}-key kalimba. It
-            needs a 21 or 42-key one.
+            Your kalimba has no{" "}
+            <Text style={{ fontFamily: FONTS.notes }}>{missing.join(" ")}</Text>.{" "}
+            {/* A lowered song only uses tines this kalimba has. */}
+            {lower
+              ? "Tap Lower below to play the song on the tines you have."
+              : `Skip or hum ${missing.length > 1 ? "these notes" : "this note"}.`}
           </Warning>
         )}
 
@@ -444,7 +448,7 @@ export default function SongScreen({
           <View style={styles.diagramWrap}>
             <KalimbaDiagram
               c={c}
-              keyCount={keyCount}
+              kalimba={kalimba}
               tuning={tuningChanges}
               used={activeTines}
             />

@@ -1,4 +1,5 @@
 import { type Song, parseLibrary } from '../library';
+import { type Kalimba, type KeyCount, standardLongest } from '../songs';
 
 const notes = (text: string) => ({ text, notes: true });
 
@@ -18,3 +19,6 @@ export const FILE = {
 };
 
 export const songs: Song[] = parseLibrary(JSON.stringify(FILE)).songs;
+
+export const kalimba = (keyCount: KeyCount, change: Partial<Kalimba> = {}): Kalimba =>
+  ({ keyCount, longest: standardLongest(keyCount), tineOne: 0, ...change });
