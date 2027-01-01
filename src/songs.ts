@@ -305,7 +305,7 @@ export function searchSongs(
 
 /** One-line "what you must do before playing this" (used for accessibility & summaries). */
 export const needs = (s: SongSummary) =>
-  s.tuning.length ? `Tune ${s.tuning.join(", ")}` : "Standard C tuning";
+  s.tuning.length ? `Tune ${s.tuning.join(", ")}` : "Standard tuning";
 
 const CREDIT = /^(singers?|lyrics|music|movie|film|album|source)\s*:?$/i;
 const HEADING = /^[A-Z][A-Z0-9 ]*:$/;

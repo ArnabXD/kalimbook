@@ -559,7 +559,7 @@ const SongPage = memo(function SongPage({
                   >
                     {q
                       ? `Show all ${matches.length} matches`
-                      : "Browse Ready in C"}
+                      : "Browse ready songs"}
                   </Text>
                 </Pressable>
               )}
@@ -601,7 +601,7 @@ function SpotlightCard({
   const keysText = keys.join(" ");
   const statusLabel = [
     isResume ? "Continue" : "Picked for you",
-    song.tuning.length > 0 ? `Tune ${song.tuning.length}` : "Standard C",
+    song.tuning.length > 0 ? `Tune ${song.tuning.length}` : "Standard tuning",
     keys.length > 0 ? `${keys.length} keys` : "",
   ]
     .filter(Boolean)

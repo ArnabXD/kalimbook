@@ -342,7 +342,7 @@ export default function SongScreen({
               >
                 {needsRetune
                   ? `Retune ${tineCount(tuningChanges.length)}`
-                  : "Standard C tuning"}
+                  : "Standard tuning"}
               </Text>
             </View>
 
