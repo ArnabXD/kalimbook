@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { detectPitch, nearestNote, trackNote } from '../pitch';
+import { detectPitch, nearestNote, noteName, sayNote, trackNote } from '../pitch';
 import { KALIMBA_TINES, pitchesOf } from '../songs';
 import { kalimba } from './fixture';
 
@@ -68,6 +68,10 @@ test('names the nearest note', () => {
   // Either side of the midpoint between A4 and A#4.
   assert.deepEqual(nearestNote(440 * 2 ** (0.49 / 12)), { name: 'A', octave: 4, cents: 49 });
   assert.deepEqual(nearestNote(440 * 2 ** (0.51 / 12)), { name: 'A♯', octave: 4, cents: -49 });
+  assert.equal(noteName(-2), 'A♯');
+  assert.equal(noteName(-2, true), 'B♭');
+  assert.equal(nearestNote(466.164, true).name, 'B♭');
+  assert.equal(sayNote('A♯ or B♭', 3), 'A sharp or B flat 3');
 });
 
 test('maps notes to tines', () => {

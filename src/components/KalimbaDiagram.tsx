@@ -2,7 +2,7 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 
-import { noteName } from "../pitch";
+import { noteName, saySigns } from "../pitch";
 import {
   GUIDE_TINES,
   type Kalimba,
@@ -11,6 +11,7 @@ import {
   tineHeight,
   semitone,
   tinesOf,
+  usesFlats,
 } from "../songs";
 import { FONTS, type Palette } from "../theme";
 import { Text } from "./Text";
@@ -73,6 +74,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
   lit,
 }: Props) {
   const { keyCount, longest, tineOne } = kalimba;
+  const flats = usesFlats(tineOne);
   const tuningByLabel = new Map(tuning.map((t) => [t.label, t]));
   const maxHeight = compact ? 52 : short ? 64 : 96;
   const minHeight = compact ? 22 : short ? 34 : 44;
@@ -90,8 +92,8 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
       accessibilityRole="image"
       accessibilityLabel={
         tuning.length
-          ? `${keyCount}-key ${chromatic ? "chromatic " : ""}kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${t.from} to ${t.to}`).join(", ")}.`
-          : `${keyCount}-key ${chromatic ? "chromatic" : "standard"} kalimba diagram. Tine 1 is ${noteName(tineOne).replace("♯", " sharp")}.`
+          ? `${keyCount}-key ${chromatic ? "chromatic " : ""}kalimba diagram. Retune ${tuning.map((t) => `${t.label} from ${saySigns(t.from)} to ${saySigns(t.to)}`).join(", ")}.`
+          : `${keyCount}-key ${chromatic ? "chromatic" : "standard"} kalimba diagram. Tine 1 is ${saySigns(noteName(tineOne, flats))}.`
       }
       style={[
         styles.board,
@@ -233,7 +235,7 @@ export const KalimbaDiagram = memo(function KalimbaDiagram({
                     },
                   ]}
                 >
-                  {change ? change.to : noteName(semitone(label) + tineOne)}
+                  {change ? change.to : noteName(semitone(label) + tineOne, flats)}
                 </Text>
               )}
             </View>

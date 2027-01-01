@@ -56,6 +56,10 @@ export const isChromatic = (keyCount: KeyCount) => keyCount > 21;
 /** `longest`: the number on the longest tine. `tineOne`: what tine 1 plays, in half steps above middle C. */
 export type Kalimba = { keyCount: KeyCount; longest: string; tineOne: number };
 
+/** Whether the key of a kalimba is written with flats: in F, tine 4 is B♭ and not A♯. */
+export const usesFlats = (tineOne: number) =>
+  ["F", "B♭", "E♭", "A♭", "D♭"].includes(noteName(tineOne, true));
+
 /** What the longest tine can be. The rest of the row follows from it. */
 export const LONGEST = SCALE.slice(0, 6);
 export const standardLongest = (keyCount: KeyCount) =>
@@ -110,7 +114,7 @@ export type TuningChange = {
   semitones: number;
 };
 
-/** The half steps of a note name such as "F♯", above C. */
+/** The half steps of a note name such as "F♯", above C: a letter's place in the string is its half steps. */
 const halfSteps = (name: string) =>
   "C D EF G A B".indexOf(name[0]) + (name[1] === "♯" ? 1 : name[1] === "♭" ? -1 : 0);
 
@@ -156,6 +160,7 @@ export function keysUsedOf(song: Song): readonly string[] {
 export const semitone = (key: string) => {
   const base = baseOf(key);
   const octave = base.endsWith("\u0323") ? -1 : base.length - 1;
+  // A digit's place in the string is its half steps above tine 1.
   return "1 2 34 5 6 7".indexOf(key[0]) + (key.endsWith(SHARP) ? 1 : 0) + 12 * octave;
 };
 
@@ -176,7 +181,7 @@ const tuningIn = (tuning: string[], tineOne: number) =>
   tineOne === 0 || tuning.length === 0
     ? tuning
     : parseTuning(tuning).map(({ label, from, to }) => {
-        const [was, is] = [from, to].map((name) => noteName(halfSteps(name) + tineOne));
+        const [was, is] = [from, to].map((name) => noteName(halfSteps(name) + tineOne, usesFlats(tineOne)));
         return `${label}: ${was} → ${is}`;
       });
 

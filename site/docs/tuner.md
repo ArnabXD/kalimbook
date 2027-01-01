@@ -28,7 +28,7 @@ To retune a tine for a song, leave the row on **Any** and stop when the tuner sh
 Kalimbook expects tine 1 to be C4. If yours is in another key, such as E or G:
 
 1. Pluck the tine marked 1. The big note the tuner shows, such as E4, is right for any kalimba.
-2. Choose that note under **Settings → My kalimba → Tine 1 plays**.
+2. Choose that note under **Settings → My kalimba → Tine 1 plays**. Sharps and flats share a button: B♭3 is **A♯/B♭3**.
 
 The tuner, the note names and the Play along melody then match your kalimba. The numbers in the songs stay the same. The tines must follow the usual major scale, only higher or lower.
 

@@ -40,6 +40,14 @@ test('a kalimba in E names the notes to retune in E', () => {
   assert.equal(songFor(plain, kalimba(21, { tineOne: 4 })), plain);
 });
 
+test('a kalimba in F names the notes to retune with flats', () => {
+  const song = { id: '1', title: 'T', skipped: 0, tuning: ['4: F → F♯', '7°: B → B♭'], lines: [{ text: '4 7°', notes: true }] } as Song;
+  const inF = ['4: B♭ → B', '7°: E → E♭'];
+  assert.deepEqual(songFor(song, kalimba(21, { tineOne: 5 })).tuning, inF);
+  assert.deepEqual(songFor(song, kalimba(21, { tineOne: -7 })).tuning, inF);
+  assert.deepEqual(parseTuning(inF).map((t) => t.semitones), [1, -1]);
+});
+
 test('a tuning says how far the tine moves', () => {
   const [half] = parseTuning(['4: F → F♯']);
   assert.equal(half.semitones, 1);

@@ -6,13 +6,17 @@ const MIN_TONALITY = 0.02;
 const MIN_PEAK = 0.1;
 
 const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const FLAT_NAMES = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
 
 /** The name of a note, in half steps above any C. */
-export const noteName = (steps: number) => NAMES[((steps % 12) + 12) % 12];
+export const noteName = (steps: number, flats = false) =>
+  (flats ? FLAT_NAMES : NAMES)[((steps % 12) + 12) % 12];
+
+/** Text with note names, for a screen reader. */
+export const saySigns = (text: string) => text.replaceAll("♯", " sharp").replaceAll("♭", " flat");
 
 /** A note for a screen reader. */
-export const sayNote = (name: string, octave: number) =>
-  `${name.replace("♯", " sharp")} ${octave}`;
+export const sayNote = (name: string, octave: number) => `${saySigns(name)} ${octave}`;
 
 /**
  * Frequency in Hz of the plucked tine, or null for silence and noise.
@@ -119,11 +123,11 @@ export function trackNote() {
 }
 
 /** Nearest equal-tempered note (A4 = 440 Hz) and how far off it is, in cents. */
-export function nearestNote(freq: number) {
+export function nearestNote(freq: number, flats = false) {
   const exact = 69 + 12 * Math.log2(freq / 440);
   const midi = Math.round(exact);
   return {
-    name: noteName(midi),
+    name: noteName(midi, flats),
     octave: Math.floor(midi / 12) - 1,
     cents: Math.round((exact - midi) * 100),
   };

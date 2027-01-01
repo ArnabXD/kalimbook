@@ -13,8 +13,8 @@ import { AudioManager, AudioRecorder } from "react-native-audio-api";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLayout } from "../layout";
-import { detectPitch, loudness, nearestNote, sayNote, trackNote } from "../pitch";
-import { type Kalimba, isChromatic, pitchesOf, sayTine, standardLongest } from "../songs";
+import { detectPitch, loudness, nearestNote, sayNote, saySigns, trackNote } from "../pitch";
+import { type Kalimba, isChromatic, pitchesOf, sayTine, standardLongest, usesFlats } from "../songs";
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
@@ -36,7 +36,7 @@ const tunerTines = (kalimba: Kalimba) =>
     .sort(([a], [b]) => a - b)
     .map(([pitch, label]) => {
       const freq = 440 * 2 ** ((pitch + kalimba.tineOne - 9) / 12);
-      const { name, octave } = nearestNote(freq);
+      const { name, octave } = nearestNote(freq, usesFlats(kalimba.tineOne));
       return { name, octave, freq, label };
     });
 
@@ -236,7 +236,7 @@ export default function TunerScreen() {
   }, []);
 
   const target = tines.find((t) => t.label === picked);
-  const heard = reading ? nearestNote(reading.freq) : null;
+  const heard = reading ? nearestNote(reading.freq, usesFlats(kalimba.tineOne)) : null;
   const shown = target ?? heard;
   const tine = shown && tines.find((t) => t.name === shown.name && t.octave === shown.octave)?.label;
   const cents =
@@ -301,7 +301,7 @@ export default function TunerScreen() {
   const spokenNote = shown
     ? `${sayNote(shown.name, shown.octave)}${tine ? `, tab ${sayTine(tine)}` : ""}`
     : "No note yet";
-  const spoken = reading?.live ? `${spokenNote}, ${verdict}${tap}` : "";
+  const spoken = reading?.live ? `${spokenNote}, ${saySigns(verdict)}${tap}` : "";
 
   // Speaks only when the note or its state changes, not on every reading.
   useEffect(() => {
@@ -426,10 +426,9 @@ export default function TunerScreen() {
 
         <View
           accessible
-          accessibilityLabel={[verdict, detail, hint.replace(/^[↑↓] /, "")]
-            .filter(Boolean)
-            .join(". ")
-            .replaceAll("♯", " sharp")}
+          accessibilityLabel={saySigns(
+            [verdict, detail, hint.replace(/^[↑↓] /, "")].filter(Boolean).join(". "),
+          )}
           style={[styles.advice, wide && styles.column]}
         >
           <Text

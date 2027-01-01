@@ -24,6 +24,9 @@ const CHOICES: { keys: KeyCount; name: string; detail: string }[] = [
   },
 ];
 
+// Both names of a black key, so the owner of a B♭ kalimba finds it under A♯/B♭.
+const namesOf = (steps: number) => [...new Set([noteName(steps), noteName(steps, true)])];
+
 function Choices<T extends string | number>({ label, options, chosen, show, say, onChoose, notes }: {
   label: string;
   options: readonly T[];
@@ -87,8 +90,12 @@ export default function KalimbaScreen() {
       style={{ backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[page, styles.content]}
+      stickyHeaderIndices={[0]}
     >
-      <KalimbaDiagram c={c} kalimba={kalimba} steady />
+      {/* Stays in view, to show what a tap below changes. */}
+      <View style={[styles.pinned, { backgroundColor: c.bg }]}>
+        <KalimbaDiagram c={c} kalimba={kalimba} steady />
+      </View>
       <View accessibilityRole="radiogroup" accessibilityLabel="My kalimba">
         <RowGroup>
           {CHOICES.map(({ keys, name, detail }) => {
@@ -135,8 +142,8 @@ export default function KalimbaScreen() {
         label="Tine 1 plays"
         options={TINE_ONES}
         chosen={tineOne}
-        show={(steps) => `${noteName(steps)}${steps < 0 ? 3 : 4}`}
-        say={(steps) => sayNote(noteName(steps), steps < 0 ? 3 : 4)}
+        show={(steps) => `${namesOf(steps).join("/")}${steps < 0 ? 3 : 4}`}
+        say={(steps) => sayNote(namesOf(steps).join(" or "), steps < 0 ? 3 : 4)}
         onChoose={(steps) => setKalimba({ ...kalimba, tineOne: steps })}
       />
     </ScrollView>
@@ -144,7 +151,9 @@ export default function KalimbaScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16 },
+  // The top space is the pinned diagram's, so nothing scrolls through above it.
+  content: { gap: 16, paddingTop: 0 },
+  pinned: { paddingTop: 12, paddingBottom: 8 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -164,7 +173,7 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6 },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   choice: {
-    minWidth: 56,
+    minWidth: 48,
     minHeight: 48,
     alignItems: "center",
     justifyContent: "center",

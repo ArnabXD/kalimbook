@@ -379,8 +379,11 @@ export default function SongScreen({
         {missing.length > 0 && (
           <Warning c={c}>
             Your kalimba has no{" "}
-            <Text style={{ fontFamily: FONTS.notes }}>{missing.join(" ")}</Text>. Skip or hum{" "}
-            {missing.length > 1 ? "these notes" : "this note"}.
+            <Text style={{ fontFamily: FONTS.notes }}>{missing.join(" ")}</Text>.{" "}
+            {/* A lowered song only uses tines this kalimba has. */}
+            {lower
+              ? "Tap Lower below to play the song on the tines you have."
+              : `Skip or hum ${missing.length > 1 ? "these notes" : "this note"}.`}
           </Warning>
         )}
 

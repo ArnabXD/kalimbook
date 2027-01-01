@@ -24,7 +24,7 @@ const SYMBOLS: SymbolRow[] = [
   {
     token: "1 – 7",
     title: "Lower octave tines",
-    detail: "1 is in the middle, with 2, 4, 6 to its left and 3, 5, 7 to its right.",
+    detail: "No dot. The picture above shows where each one is on your kalimba.",
   },
   {
     token: "1° – 7°",
