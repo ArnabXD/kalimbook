@@ -4,8 +4,8 @@ import { KalimbaDiagram } from "../components/KalimbaDiagram";
 import { Hint, SectionTitle, usePageStyle } from "../components/Page";
 import { RowGroup } from "../components/Row";
 import { Text } from "../components/Text";
-import { noteName } from "../pitch";
-import { type KeyCount, LONGEST, TINE_ONES, standardLongest } from "../songs";
+import { noteName, sayNote } from "../pitch";
+import { type KeyCount, LONGEST, TINE_ONES, sayTine, standardLongest } from "../songs";
 import { setKalimba, useLibraryState } from "../storage";
 import { FONTS, usePalette } from "../theme";
 
@@ -123,7 +123,7 @@ export default function KalimbaScreen() {
         options={LONGEST}
         chosen={longest}
         show={(tine) => tine}
-        say={(tine) => (tine === "1" ? "1" : `low ${tine[0]}`)}
+        say={sayTine}
         onChoose={(tine) => setKalimba({ ...kalimba, longest: tine })}
         notes
       />
@@ -136,7 +136,7 @@ export default function KalimbaScreen() {
         options={TINE_ONES}
         chosen={tineOne}
         show={(steps) => `${noteName(steps)}${steps < 0 ? 3 : 4}`}
-        say={(steps) => `${noteName(steps).replace("♯", " sharp")} ${steps < 0 ? 3 : 4}`}
+        say={(steps) => sayNote(noteName(steps), steps < 0 ? 3 : 4)}
         onChoose={(steps) => setKalimba({ ...kalimba, tineOne: steps })}
       />
     </ScrollView>

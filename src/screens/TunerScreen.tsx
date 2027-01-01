@@ -13,8 +13,8 @@ import { AudioManager, AudioRecorder } from "react-native-audio-api";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLayout } from "../layout";
-import { detectPitch, loudness, nearestNote, trackNote } from "../pitch";
-import { type Kalimba, baseOf, isChromatic, pitchesOf, standardLongest } from "../songs";
+import { detectPitch, loudness, nearestNote, sayNote, trackNote } from "../pitch";
+import { type Kalimba, isChromatic, pitchesOf, sayTine, standardLongest } from "../songs";
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
@@ -39,15 +39,6 @@ const tunerTines = (kalimba: Kalimba) =>
       const { name, octave } = nearestNote(freq);
       return { name, octave, freq, label };
     });
-
-const sayNote = (name: string, octave: number) =>
-  `${name.replace("♯", " sharp")} ${octave}`;
-
-const sayTine = (label: string) => {
-  const base = baseOf(label);
-  const tine = base.includes("\u0323") ? `low ${base[0]}` : `${base[0]}${" dot".repeat(base.length - 1)}`;
-  return base === label ? tine : `${tine} sharp`;
-};
 
 type Reading = { freq: number; live: boolean };
 type Problem = "denied" | "failed";

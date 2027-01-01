@@ -10,6 +10,10 @@ const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A�
 /** The name of a note, in half steps above any C. */
 export const noteName = (steps: number) => NAMES[((steps % 12) + 12) % 12];
 
+/** A note for a screen reader. */
+export const sayNote = (name: string, octave: number) =>
+  `${name.replace("♯", " sharp")} ${octave}`;
+
 /**
  * Frequency in Hz of the plucked tine, or null for silence and noise.
  * `lowest` and `highest` are the kalimba's own tines: they widen the range, and never narrow it.

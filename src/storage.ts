@@ -18,7 +18,7 @@ import {
 } from "./database";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
 import { SITE, fileUrl, siteName } from "./links";
-import { type Kalimba, type KeyCount, LONGEST, type SongSummary, TINE_ONES, songCount, standardLongest } from "./songs";
+import { type Kalimba, LONGEST, type SongSummary, TINE_ONES, songCount, standardLongest } from "./songs";
 import starter from "./starter.json";
 
 const KEYS = {
@@ -175,13 +175,9 @@ type Library = {
   songs: SongSummary[];
 };
 
-const readKeyCount = (): KeyCount => {
-  const stored = Number(readSync(KEYS.keyCount));
-  return stored === 17 || stored === 34 || stored === 42 ? stored : 21;
-};
-
 function readKalimba(): Kalimba {
-  const keyCount = readKeyCount();
+  const stored = Number(readSync(KEYS.keyCount));
+  const keyCount = stored === 17 || stored === 34 || stored === 42 ? stored : 21;
   const longest = readSync(KEYS.longest) ?? "";
   const tineOne = Number(readSync(KEYS.tineOne));
   return {
@@ -340,9 +336,11 @@ export function toggleFavorite(id: string): boolean {
 }
 
 export function setKalimba(kalimba: Kalimba): void {
-  writeSync(KEYS.keyCount, String(kalimba.keyCount));
-  writeSync(KEYS.longest, kalimba.longest);
-  writeSync(KEYS.tineOne, String(kalimba.tineOne));
+  const now = getLibrary().kalimba;
+  const changed = (["keyCount", "longest", "tineOne"] as const).filter((k) => kalimba[k] !== now[k]);
+  // A new object would redraw the lists on Home.
+  if (changed.length === 0) return;
+  for (const k of changed) writeSync(KEYS[k], String(kalimba[k]));
   updateLibrary({ kalimba });
 }
 

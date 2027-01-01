@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { KALIMBA_TINES, LONGEST, type Song, countInOf, keysUsedOf, lineAt, lowerOf, noteRuns, parseTuning, searchSongs, searchTextOf, songFor, summaryFor, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
+import { LONGEST, type Song, countInOf, keysUsedOf, lineAt, lowerOf, noteRuns, parseTuning, searchSongs, searchTextOf, songFor, summaryFor, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
 import { parseLibrary } from '../library';
 import starter from '../starter.json';
 import { kalimba, songs } from './fixture';
@@ -77,8 +77,8 @@ test('a 21-key kalimba has its low tines around the middle', () => {
   assert.equal(tinesOf(kalimba(21)).join(' '), `2°° 7° 5° 3° 1° 6 4 2 7${LOW} 5${LOW} 4${LOW} 6${LOW} 1 3 5 7 2° 4° 6° 1°° 3°°`);
 });
 
-test('a standard 17-key kalimba is the one on the website', () => {
-  assert.deepEqual(tinesOf(kalimba(17)), KALIMBA_TINES);
+test('a 17-key kalimba has 1 in the middle', () => {
+  assert.equal(tinesOf(kalimba(17)).join(' '), '2°° 7° 5° 3° 1° 6 4 2 1 3 5 7 2° 4° 6° 1°° 3°°');
 });
 
 test('the longest tine decides the side of every other one', () => {

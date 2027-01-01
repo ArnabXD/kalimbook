@@ -25,37 +25,6 @@ export const summaryOf = (s: Song): SongSummary => ({
 export const songCount = (n: number) => `${n} song${n === 1 ? "" : "s"}`;
 export const tineCount = (n: number) => `${n} tine${n === 1 ? "" : "s"}`;
 
-/** Standard 17-key C kalimba tines laid out physically from left to right. */
-export const KALIMBA_TINES = [
-  "2°°",
-  "7°",
-  "5°",
-  "3°",
-  "1°",
-  "6",
-  "4",
-  "2",
-  "1",
-  "3",
-  "5",
-  "7",
-  "2°",
-  "4°",
-  "6°",
-  "1°°",
-  "3°°",
-] as const;
-
-const TINE_LETTER: Record<string, string> = {
-  "1": "C",
-  "2": "D",
-  "3": "E",
-  "4": "F",
-  "5": "G",
-  "6": "A",
-  "7": "B",
-};
-
 /** Traditional painted/marked guide tines on a 17-key kalimba. */
 export const GUIDE_TINES = new Set(["2°°", "5°", "6", "1", "7", "6°", "3°°"]);
 
@@ -63,9 +32,12 @@ const SHARP = "♯";
 /** The main tine under a key: "4♯" of a chromatic kalimba is above "4". */
 export const baseOf = (key: string) => key.replace(SHARP, "");
 
-function tineLetter(label: string): string {
-  return (TINE_LETTER[label[0]] ?? "") + (label.endsWith(SHARP) ? SHARP : "");
-}
+/** A tine's name for a screen reader. */
+export const sayTine = (label: string) => {
+  const base = baseOf(label);
+  const tine = base.includes("\u0323") ? `low ${base[0]}` : `${base[0]}${" dot".repeat(base.length - 1)}`;
+  return base === label ? tine : `${tine} sharp`;
+};
 
 /** Every main tine a kalimba can have, from low to high. A dot below is an octave down. */
 const SCALE = [
@@ -98,6 +70,9 @@ export function tinesOf({ keyCount, longest }: Kalimba): readonly string[] {
   );
   return row;
 }
+
+/** A standard 17-key kalimba, from left to right. */
+export const KALIMBA_TINES = tinesOf({ keyCount: 17, longest: "1", tineOne: 0 });
 
 const pitchesCache = new WeakMap<Kalimba, Map<number, string>>();
 /**
@@ -180,7 +155,8 @@ export function keysUsedOf(song: Song): readonly string[] {
 /** Half steps above middle C, on a kalimba in C. */
 export const semitone = (key: string) => {
   const base = baseOf(key);
-  return halfSteps(tineLetter(key)) + 12 * (base.endsWith("\u0323") ? -1 : base.length - 1);
+  const octave = base.endsWith("\u0323") ? -1 : base.length - 1;
+  return "1 2 34 5 6 7".indexOf(key[0]) + (key.endsWith(SHARP) ? 1 : 0) + 12 * octave;
 };
 
 const renameNotes = (lines: Song["lines"], rename: (key: string) => string) =>
@@ -195,10 +171,19 @@ const renameNotes = (lines: Song["lines"], rename: (key: string) => string) =>
       : line,
   );
 
-/** `moved`: the key that plays a retuned tine's notes instead. `left`: what still needs retuning. */
+/** Names the notes of a retuning as they sound on a kalimba in another key. */
+const tuningIn = (tuning: string[], tineOne: number) =>
+  tineOne === 0 || tuning.length === 0
+    ? tuning
+    : parseTuning(tuning).map(({ label, from, to }) => {
+        const [was, is] = [from, to].map((name) => noteName(halfSteps(name) + tineOne));
+        return `${label}: ${was} → ${is}`;
+      });
+
+/** `moved`: the key that plays a retuned tine's notes instead. `left`: what still needs retuning, named in the kalimba's key. */
 function retune(tuning: string[], kalimba: Kalimba) {
   const moved = new Map<string, string>();
-  if (!isChromatic(kalimba.keyCount) || tuning.length === 0) return { moved, left: tuning };
+  if (!isChromatic(kalimba.keyCount) || tuning.length === 0) return { moved, left: tuningIn(tuning, kalimba.tineOne) };
   const pitches = pitchesOf(kalimba);
   const changes = parseTuning(tuning);
   for (const { label, semitones } of changes) {
@@ -212,17 +197,9 @@ function retune(tuning: string[], kalimba: Kalimba) {
       if (key !== label && taken(key)) again = moved.delete(label);
     }
   }
-  return { moved, left: tuning.filter((_, i) => !moved.has(changes[i].label)) };
+  const left = tuning.filter((_, i) => !moved.has(changes[i].label));
+  return { moved, left: tuningIn(left, kalimba.tineOne) };
 }
-
-/** Names the notes of a retuning as they sound on a kalimba in another key. */
-const tuningIn = (tuning: string[], tineOne: number) =>
-  tineOne === 0 || tuning.length === 0
-    ? tuning
-    : parseTuning(tuning).map(({ label, from, to }) => {
-        const [was, is] = [from, to].map((name) => noteName(halfSteps(name) + tineOne));
-        return `${label}: ${was} → ${is}`;
-      });
 
 /**
  * The song as played on a kalimba: the same object unless its upper row saves retuning, or the
@@ -230,18 +207,16 @@ const tuningIn = (tuning: string[], tineOne: number) =>
  */
 export function songFor(song: Song, kalimba: Kalimba): Song {
   const { moved, left } = retune(song.tuning, kalimba);
-  const tuning = tuningIn(left, kalimba.tineOne);
-  if (moved.size === 0) return tuning === song.tuning ? song : { ...song, tuning };
-  return { ...song, tuning, lines: renameNotes(song.lines, (k) => moved.get(k) ?? k) };
+  if (moved.size === 0) return left === song.tuning ? song : { ...song, tuning: left };
+  return { ...song, tuning: left, lines: renameNotes(song.lines, (k) => moved.get(k) ?? k) };
 }
 
 /** `songFor` for the lists, which only have the summary. */
 export function summaryFor(s: SongSummary, kalimba: Kalimba): SongSummary {
   const { moved, left } = retune(s.tuning, kalimba);
-  const tuning = tuningIn(left, kalimba.tineOne);
-  if (moved.size === 0) return tuning === s.tuning ? s : { ...s, tuning };
+  if (moved.size === 0) return left === s.tuning ? s : { ...s, tuning: left };
   const keys = new Set(s.keys.map((k) => moved.get(k) ?? k));
-  return { ...s, tuning, keys: PITCH_ORDER.filter((k) => keys.has(k)) };
+  return { ...s, tuning: left, keys: PITCH_ORDER.filter((k) => keys.has(k)) };
 }
 
 /** The song moved down as far as the tines allow without extra retuning, or null if it can't move. */

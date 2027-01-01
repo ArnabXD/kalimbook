@@ -223,7 +223,7 @@ function play(song: Song, notes: Heard[], button: HTMLElement) {
     const { mark, tine, ms } = notes[i++];
     mark.classList.add("on");
     keepInView(mark);
-    const place = tine ? (KALIMBA_TINES as readonly string[]).indexOf(tine) : -1;
+    const place = tine ? KALIMBA_TINES.indexOf(tine) : -1;
     if (tine) ring(semitone(tine) + (tuned.get(tine) ?? 0), 0.8, place < 0 ? 0 : (place - 8) / 14);
     // From the planned time, so small delays do not add up.
     at += ms;
