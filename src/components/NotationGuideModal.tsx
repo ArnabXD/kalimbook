@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 
-import { isChromatic } from "../songs";
+import { isChromatic, tinesOf } from "../songs";
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette } from "../theme";
 import { KalimbaDiagram } from "./KalimbaDiagram";
@@ -15,12 +15,14 @@ type Props = {
 
 type SymbolRow = { token: string; title: string; detail: string; tone?: "warn" | "accent" | "muted" };
 
+// The token starts from the lowest tine of the kalimba: low 3 on some, low 4 on most.
+const lowRow = (lowest = "4\u0323"): SymbolRow => ({
+  token: `${lowest} – 7\u0323`,
+  title: "Low tines",
+  detail: "A dot below means one octave down. Mostly 21 and 42-key kalimbas have these.",
+});
+
 const SYMBOLS: SymbolRow[] = [
-  {
-    token: "4\u0323 – 7\u0323",
-    title: "Low tines",
-    detail: "A dot below means one octave down. Mostly 21 and 42-key kalimbas have these.",
-  },
   {
     token: "1 – 7",
     title: "Lower octave tines",
@@ -66,6 +68,7 @@ const SHARP_ROW: SymbolRow = {
 export function NotationGuideModal({ visible, onClose, c }: Props) {
   const { kalimba } = useLibraryState();
   const { keyCount } = kalimba;
+  const low = lowRow(tinesOf(kalimba).filter((t) => t.endsWith("\u0323")).sort()[0]);
   return (
     <Sheet title="How to read tabs" visible={visible} onClose={onClose} c={c}>
       <Text style={[styles.lead, { color: c.muted }]}>
@@ -87,7 +90,7 @@ export function NotationGuideModal({ visible, onClose, c }: Props) {
           { backgroundColor: c.card, borderColor: c.border },
         ]}
       >
-        {(isChromatic(keyCount) ? [SHARP_ROW, ...SYMBOLS] : SYMBOLS).map((item, idx) => {
+        {[...(isChromatic(keyCount) ? [SHARP_ROW] : []), low, ...SYMBOLS].map((item, idx) => {
           const badgeBg =
             item.tone === "warn"
               ? c.warnSoft
