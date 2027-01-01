@@ -43,7 +43,7 @@ export default function LibraryScreen({
   const c = usePalette();
   const page = usePageStyle();
   const titleLines = useTitleLines();
-  const { sources, songs, favorites, keyCount } = useLibraryState();
+  const { sources, songs, favorites, kalimba } = useLibraryState();
   const { busy, notice, say, run } = useTasks();
   const source = sources.find((s) => s.url === url);
   const name = source?.name;
@@ -53,8 +53,8 @@ export default function LibraryScreen({
   }, [navigation, name]);
 
   const inIt = useMemo(
-    () => songsOf(songs, sources, url).map((s) => summaryFor(s, keyCount)),
-    [songs, sources, url, keyCount],
+    () => songsOf(songs, sources, url).map((s) => summaryFor(s, kalimba)),
+    [songs, sources, url, kalimba],
   );
   const openSong = useCallback(
     (id: string) => navigation.navigate("Song", { id }),

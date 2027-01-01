@@ -15,7 +15,7 @@ export default function SettingsScreen() {
   const navigation = useNavigation();
   const c = usePalette();
   const page = usePageStyle();
-  const { keyCount, sources, songs } = useLibraryState();
+  const { kalimba: { keyCount }, sources, songs } = useLibraryState();
   const [guideOpen, setGuideOpen] = useState(false);
   return (
     <ScrollView

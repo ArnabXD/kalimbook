@@ -1,9 +1,9 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { type Song, countInOf, keysUsedOf, lineAt, lowerOf, noteRuns, parseTuning, searchSongs, searchTextOf, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
+import { KALIMBA_TINES, LONGEST, type Song, countInOf, keysUsedOf, lineAt, lowerOf, noteRuns, parseTuning, searchSongs, searchTextOf, songFor, summaryFor, summaryOf, timelineOf, tinesOf, tokenizeNoteLine } from '../songs';
 import { parseLibrary } from '../library';
 import starter from '../starter.json';
-import { songs } from './fixture';
+import { kalimba, songs } from './fixture';
 
 const search = (list: Song[], query: string) =>
   searchSongs(list.map(summaryOf), query, (phrase) => new Set(list.filter((s) => searchTextOf(s).includes(phrase)).map((s) => s.id)));
@@ -25,6 +25,19 @@ test('lyrics and credits match on the exact phrase only', () => {
   assert.deepEqual(titles('star up'), [TWINKLE]);
   assert.deepEqual(titles('up star'), []);
   assert.deepEqual(titles('nobody known'), [TWINKLE]);
+});
+
+test('a kalimba in E names the notes to retune in E', () => {
+  const song = { id: '1', title: 'T', skipped: 0, tuning: ['4: F → F♯', '7°: B → B♭'], lines: [{ text: '4 7°', notes: true }] } as Song;
+  const inE = ['4: A → A♯', '7°: D♯ → D'];
+  assert.deepEqual(songFor(song, kalimba(21, { tineOne: 4 })).tuning, inE);
+  assert.deepEqual(songFor(song, kalimba(21, { tineOne: -8 })).tuning, inE);
+  assert.deepEqual(summaryFor(summaryOf(song), kalimba(21, { tineOne: 4 })).tuning, inE);
+  assert.deepEqual(parseTuning(inE).map((t) => t.semitones), [1, -1]);
+  // The upper row still saves the retuning, and the numbers do not change with the key.
+  assert.deepEqual(songFor(song, kalimba(42, { tineOne: 4 })), songFor(song, kalimba(42)));
+  const plain = { ...song, tuning: [] };
+  assert.equal(songFor(plain, kalimba(21, { tineOne: 4 })), plain);
 });
 
 test('a tuning says how far the tine moves', () => {
@@ -61,7 +74,28 @@ test('noteRuns joins neighboring notes and never changes the text', () => {
 const LOW = '\u0323';
 
 test('a 21-key kalimba has its low tines around the middle', () => {
-  assert.equal(tinesOf(21).join(' '), `2°° 7° 5° 3° 1° 6 4 2 7${LOW} 5${LOW} 4${LOW} 6${LOW} 1 3 5 7 2° 4° 6° 1°° 3°°`);
+  assert.equal(tinesOf(kalimba(21)).join(' '), `2°° 7° 5° 3° 1° 6 4 2 7${LOW} 5${LOW} 4${LOW} 6${LOW} 1 3 5 7 2° 4° 6° 1°° 3°°`);
+});
+
+test('a standard 17-key kalimba is the one on the website', () => {
+  assert.deepEqual(tinesOf(kalimba(17)), KALIMBA_TINES);
+});
+
+test('the longest tine decides the side of every other one', () => {
+  // A 42-key LingTing, from a photo.
+  const low3 = kalimba(42, { longest: `3${LOW}` });
+  assert.equal(tinesOf(low3).join(' '), `1°° 6° 4° 2° 7 5 3 1 6${LOW} 4${LOW} 3${LOW} 5${LOW} 7${LOW} 2 4 6 1° 3° 5° 7° 2°°`);
+  // It has no 3°°, so a song that needs it can be played lower.
+  const song = { id: '1', title: 'T', skipped: 0, tuning: [], lines: [{ text: '3°° 1°', notes: true }] } as Song;
+  assert.equal(lowerOf(song, low3)!.song.lines[0].text, '3° 1');
+  // Every choice gives a full row with no tine twice.
+  for (const keyCount of [17, 21] as const) {
+    for (const longest of LONGEST) {
+      const tines = tinesOf(kalimba(keyCount, { longest }));
+      assert.equal(new Set(tines).size, keyCount);
+      assert.equal(tines[Math.floor(keyCount / 2)], longest);
+    }
+  }
 });
 
 for (const keyCount of [17, 21] as const) {
@@ -81,11 +115,11 @@ for (const keyCount of [17, 21] as const) {
     let count = 0;
     let octaves = 0;
     for (const song of songs) {
-      const lower = lowerOf(song, keyCount);
+      const lower = lowerOf(song, kalimba(keyCount));
       if (!lower) continue;
       count++;
       if (lower.octave) octaves++;
-      assert.ok(keysUsedOf(lower.song).every((k) => tinesOf(keyCount).includes(k)), song.title);
+      assert.ok(keysUsedOf(lower.song).every((k) => tinesOf(kalimba(keyCount)).includes(k)), song.title);
       const drops = new Set<number>();
       song.lines.forEach((line, i) => {
         const moved = lower.song.lines[i];
@@ -129,7 +163,7 @@ test('puts timed notes on a timeline, through a lowered song too', () => {
   });
   assert.deepEqual([-24, 120, 167, 168, 999].map((at) => lineAt(timeline.lines, at)), [0, 0, 0, 1, 1]);
   assert.deepEqual([0, 1].map((line) => countInOf(timeline.lines, line, 144)), [-24, 72]);
-  const lowered = timelineOf(lowerOf(song, 17)!.song)!;
+  const lowered = timelineOf(lowerOf(song, kalimba(17))!.song)!;
   assert.deepEqual(lowered.notes.map((n) => [n.at, n.tine]), [[120, '1'], [156, '2'], [168, '3']]);
   assert.equal(timelineOf({ ...song, timing: undefined }), null);
   assert.equal(timelineOf({ ...song, lines: [{ text: '×', notes: true, ticks: [24] }] }), null);

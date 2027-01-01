@@ -21,7 +21,7 @@ import { Text } from "../components/Text";
 import { useLayout } from "../layout";
 import { TICKS_PER_BEAT } from "../library";
 import {
-  type KeyCount,
+  type Kalimba,
   baseOf,
   countInOf,
   lineAt,
@@ -56,16 +56,16 @@ type Timeline = NonNullable<ReturnType<typeof timelineOf>>;
 const Score = memo(function Score({
   c,
   timeline,
-  keyCount,
+  kalimba,
   scale,
 }: {
   c: Palette;
   timeline: Timeline;
-  keyCount: KeyCount;
+  kalimba: Kalimba;
   scale: number;
 }) {
   const { notes, skips, end, timing, cycleTicks } = timeline;
-  const tines = tinesOf(keyCount);
+  const tines = tinesOf(kalimba);
   const lines: { at: number; strong: boolean }[] = [];
   for (let bar = 0; bar < end; bar += cycleTicks) {
     let at = bar;
@@ -153,13 +153,13 @@ export default function PlayScreen({
   useKeepAwake();
   const c = usePalette();
   const { wide, short, insets } = useLayout();
-  const { keyCount } = useLibraryState();
+  const { kalimba } = useLibraryState();
   const { id, lower } = route.params;
   const song = useMemo(() => {
     const original = getSong(id);
-    const chosen = (lower && original && lowerOf(original, keyCount)?.song) || original;
-    return chosen && songFor(chosen, keyCount);
-  }, [id, lower, keyCount]);
+    const chosen = (lower && original && lowerOf(original, kalimba)?.song) || original;
+    return chosen && songFor(chosen, kalimba);
+  }, [id, lower, kalimba]);
   const timeline = useMemo(() => song && timelineOf(song), [song]);
   const tuning = useMemo(() => parseTuning(song?.tuning ?? []), [song]);
   const navigation = useNavigation();
@@ -232,13 +232,13 @@ export default function PlayScreen({
     let left = false;
     const bends = new Map(tuning.map((t) => [t.label, t.semitones]));
     const used = [...new Set(timeline?.notes.map((n) => n.tine))];
-    Promise.all(used.map(async (t) => [t, await pluckOf(t, bends.get(t) ?? 0)] as const))
+    Promise.all(used.map(async (t) => [t, await pluckOf(t, (bends.get(t) ?? 0) + kalimba.tineOne)] as const))
       .then((made) => !left && setSounds(new Map(made)))
       .catch((e) => !left && fail(e));
     return () => {
       left = true;
     };
-  }, [timeline, tuning, failed, fail]);
+  }, [timeline, tuning, kalimba, failed, fail]);
 
   useEffect(() => {
     if (!playing || !timeline || !sounds) return;
@@ -337,7 +337,7 @@ export default function PlayScreen({
   }, []);
 
   const plucks = useMemo(() => {
-    const tines = tinesOf(keyCount);
+    const tines = tinesOf(kalimba);
     return (timeline?.notes ?? []).map((n) => {
       const base = baseOf(n.tine);
       const index = tines.indexOf(base);
@@ -348,7 +348,7 @@ export default function PlayScreen({
         index: base === n.tine || index < 0 ? index : index + tines.length,
       };
     });
-  }, [timeline, keyCount]);
+  }, [timeline, kalimba]);
   const lit = useDerivedValue(() => {
     const t = tick.get();
     return plucks.find((p) => p.from >= begin && p.from <= t && t < p.to)?.index ?? -1;
@@ -444,7 +444,7 @@ export default function PlayScreen({
           <View accessible accessibilityLabel="Notes falling onto the tines" style={StyleSheet.absoluteFill}>
             {stage > 0 && (
               <Animated.View style={[styles.score, { height: timeline.end * scale }, falling]}>
-                <Score c={c} timeline={timeline} keyCount={keyCount} scale={scale} />
+                <Score c={c} timeline={timeline} kalimba={kalimba} scale={scale} />
                 {/* Notes before the line it starts from are not played. */}
                 {begin > first && (
                   <View style={[styles.cover, { height: begin * scale - 1, backgroundColor: c.bg }]} />
@@ -470,7 +470,7 @@ export default function PlayScreen({
             )}
           </View>
         </View>
-        <KalimbaDiagram c={c} keyCount={keyCount} tuning={tuning} lit={lit} short={short} />
+        <KalimbaDiagram c={c} kalimba={kalimba} tuning={tuning} lit={lit} short={short} />
       </View>
       <View style={wide && styles.side}>
         {wide && words}

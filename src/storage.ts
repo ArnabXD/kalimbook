@@ -18,7 +18,7 @@ import {
 } from "./database";
 import { type LibraryFile, type Song, parseLibrary } from "./library";
 import { SITE, fileUrl, siteName } from "./links";
-import { type KeyCount, type SongSummary, songCount } from "./songs";
+import { type Kalimba, type KeyCount, LONGEST, type SongSummary, TINE_ONES, songCount, standardLongest } from "./songs";
 import starter from "./starter.json";
 
 const KEYS = {
@@ -27,6 +27,8 @@ const KEYS = {
   noteSizeIdx: "kalimba:noteSizeIdx",
   notesOnly: "kalimba:notesOnly",
   keyCount: "kalimba:keyCount",
+  longest: "kalimba:longest",
+  tineOne: "kalimba:tineOne",
   sources: "kalimba:sources",
 } as const;
 
@@ -168,7 +170,7 @@ export function findSongs(phrase: string): Set<string> {
 type Library = {
   favorites: string[];
   lastSongId: string | null;
-  keyCount: KeyCount;
+  kalimba: Kalimba;
   sources: Source[];
   songs: SongSummary[];
 };
@@ -177,6 +179,17 @@ const readKeyCount = (): KeyCount => {
   const stored = Number(readSync(KEYS.keyCount));
   return stored === 17 || stored === 34 || stored === 42 ? stored : 21;
 };
+
+function readKalimba(): Kalimba {
+  const keyCount = readKeyCount();
+  const longest = readSync(KEYS.longest) ?? "";
+  const tineOne = Number(readSync(KEYS.tineOne));
+  return {
+    keyCount,
+    longest: LONGEST.includes(longest) ? longest : standardLongest(keyCount),
+    tineOne: TINE_ONES.includes(tineOne) ? tineOne : 0,
+  };
+}
 
 // Kept in memory so an update skips the disk reads and unchanged fields keep their identity.
 let library: Library | null = null;
@@ -192,7 +205,7 @@ const getLibrary = (): Library => {
     library = {
       favorites: getFavorites(),
       lastSongId: getLastSongId(),
-      keyCount: readKeyCount(),
+      kalimba: readKalimba(),
       ...libraries,
     };
   }
@@ -326,9 +339,11 @@ export function toggleFavorite(id: string): boolean {
   return !exists;
 }
 
-export function setKeyCount(keyCount: KeyCount): void {
-  writeSync(KEYS.keyCount, String(keyCount));
-  updateLibrary({ keyCount });
+export function setKalimba(kalimba: Kalimba): void {
+  writeSync(KEYS.keyCount, String(kalimba.keyCount));
+  writeSync(KEYS.longest, kalimba.longest);
+  writeSync(KEYS.tineOne, String(kalimba.tineOne));
+  updateLibrary({ kalimba });
 }
 
 export function recordLastSong(id: string): void {
@@ -338,7 +353,7 @@ export function recordLastSong(id: string): void {
 }
 
 export function useLibraryState() {
-  const [{ favorites, lastSongId, keyCount, sources, songs }, setLibrary] = useState(getLibrary);
+  const [{ favorites, lastSongId, kalimba, sources, songs }, setLibrary] = useState(getLibrary);
 
   useEffect(() => {
     const sync = () => setLibrary(getLibrary());
@@ -355,5 +370,5 @@ export function useLibraryState() {
     [favorites],
   );
 
-  return { favorites, lastSongId, keyCount, sources, songs, toggleFavorite, isFavorite };
+  return { favorites, lastSongId, kalimba, sources, songs, toggleFavorite, isFavorite };
 }

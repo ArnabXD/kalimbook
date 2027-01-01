@@ -25,7 +25,8 @@ const plucks = new Map<number, Promise<AudioBuffer>>();
 
 /**
  * The sound of a tine, made once and kept: making it live for each note takes most of a slow
- * phone's processor and the sound breaks up. `bend` is how many half steps a retuned tine is off.
+ * phone's processor and the sound breaks up. `bend` is how many half steps the tine is off from
+ * a kalimba in C.
  */
 export function pluckOf(tine: string, bend: number): Promise<AudioBuffer> {
   const steps = semitone(tine) + bend;

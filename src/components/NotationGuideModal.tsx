@@ -19,12 +19,12 @@ const SYMBOLS: SymbolRow[] = [
   {
     token: "4\u0323 – 7\u0323",
     title: "Low tines",
-    detail: "A dot below means one octave down. Only 21 and 42-key kalimbas have these.",
+    detail: "A dot below means one octave down. Mostly 21 and 42-key kalimbas have these.",
   },
   {
     token: "1 – 7",
     title: "Lower octave tines",
-    detail: "1 is middle C, with 2, 4, 6 to its left and 3, 5, 7 to its right.",
+    detail: "1 is in the middle, with 2, 4, 6 to its left and 3, 5, 7 to its right.",
   },
   {
     token: "1° – 7°",
@@ -64,17 +64,18 @@ const SHARP_ROW: SymbolRow = {
 };
 
 export function NotationGuideModal({ visible, onClose, c }: Props) {
-  const { keyCount } = useLibraryState();
+  const { kalimba } = useLibraryState();
+  const { keyCount } = kalimba;
   return (
     <Sheet title="How to read tabs" visible={visible} onClose={onClose} c={c}>
       <Text style={[styles.lead, { color: c.muted }]}>
-        Songs are written for a standard C kalimba.{" "}
+        Songs are written for a standard C kalimba. In another key, follow the same numbers.{" "}
         {isChromatic(keyCount)
           ? "Your upper row plays most notes that others retune for."
           : "Some need a few tines retuned first."}
       </Text>
 
-      <KalimbaDiagram c={c} keyCount={keyCount} />
+      <KalimbaDiagram c={c} kalimba={kalimba} />
 
       <Text style={[styles.sectionTitle, { color: c.text }]}>
         Symbol key

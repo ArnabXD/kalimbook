@@ -7,13 +7,19 @@ const MIN_PEAK = 0.1;
 
 const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
+/** The name of a note, in half steps above any C. */
+export const noteName = (steps: number) => NAMES[((steps % 12) + 12) % 12];
+
 /**
  * Frequency in Hz of the plucked tine, or null for silence and noise.
+ * `lowest` and `highest` are the kalimba's own tines: they widen the range, and never narrow it.
  * Uses the spectrum because tine overtones are not whole multiples of the note, which breaks autocorrelation.
  */
 export function detectPitch(
   samples: Float32Array,
   sampleRate: number,
+  lowest = Infinity,
+  highest = 0,
 ): number | null {
   const n = samples.length;
   const windowed = new Float32Array(n);
@@ -25,8 +31,8 @@ export function detectPitch(
   if (!(Math.sqrt(energy / n) >= MIN_RMS)) return null;
 
   // Goertzel: the power of each frequency bin in range.
-  const firstBin = Math.floor((MIN_HZ * n) / sampleRate);
-  const lastBin = Math.ceil((MAX_HZ * n) / sampleRate);
+  const firstBin = Math.floor((Math.min(MIN_HZ, lowest * 0.92) * n) / sampleRate);
+  const lastBin = Math.ceil((Math.max(MAX_HZ, highest * 1.09) * n) / sampleRate);
   const power: number[] = [];
   let max = 0;
   for (let bin = firstBin; bin <= lastBin; bin++) {
@@ -113,7 +119,7 @@ export function nearestNote(freq: number) {
   const exact = 69 + 12 * Math.log2(freq / 440);
   const midi = Math.round(exact);
   return {
-    name: NAMES[midi % 12],
+    name: noteName(midi),
     octave: Math.floor(midi / 12) - 1,
     cents: Math.round((exact - midi) * 100),
   };

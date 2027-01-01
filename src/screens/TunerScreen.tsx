@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLayout } from "../layout";
 import { detectPitch, loudness, nearestNote, trackNote } from "../pitch";
-import { type KeyCount, baseOf, isChromatic, pitchesOf } from "../songs";
+import { type Kalimba, baseOf, isChromatic, pitchesOf, standardLongest } from "../songs";
 import { useLibraryState } from "../storage";
 import { FONTS, type Palette, usePalette } from "../theme";
 import { Text } from "../components/Text";
@@ -26,12 +26,16 @@ const OTHER_TINE_CENTS = 300;
 // On a chromatic kalimba, a tine this far off may belong to the next key.
 const UNSURE_CENTS = 25;
 
-// Every tine from low to high, F3 to F6. A 17-key kalimba is offered the low ones of a 21-key too.
-const tunerTines = (keyCount: KeyCount) =>
-  [...pitchesOf(isChromatic(keyCount) ? keyCount : 21)]
+// Every tine from low to high. A standard 17-key kalimba is offered the low ones of a 21-key too.
+const tunerTines = (kalimba: Kalimba) =>
+  [...pitchesOf(
+    kalimba.keyCount === 17 && kalimba.longest === standardLongest(17)
+      ? { ...kalimba, keyCount: 21, longest: standardLongest(21) }
+      : kalimba,
+  )]
     .sort(([a], [b]) => a - b)
     .map(([pitch, label]) => {
-      const freq = 440 * 2 ** ((pitch - 9) / 12);
+      const freq = 440 * 2 ** ((pitch + kalimba.tineOne - 9) / 12);
       const { name, octave } = nearestNote(freq);
       return { name, octave, freq, label };
     });
@@ -52,6 +56,7 @@ type Problem = "denied" | "failed";
 let queue: Promise<void> = Promise.resolve();
 
 function listen(
+  tines: ReturnType<typeof tunerTines>,
   onPitch: (freq: number | null, level: number) => void,
   onProblem: (problem: Problem | null) => void,
 ) {
@@ -78,7 +83,7 @@ function listen(
       { sampleRate: 16000, bufferLength: 2048, channelCount: 1 },
       ({ buffer }) => {
         const samples = buffer.getChannelData(0);
-        onPitch(detectPitch(samples, buffer.sampleRate), loudness(samples));
+        onPitch(detectPitch(samples, buffer.sampleRate, tines[0].freq, tines[tines.length - 1].freq), loudness(samples));
       },
     );
     if (ready.status === "error") throw new Error(ready.message);
@@ -214,14 +219,14 @@ export default function TunerScreen() {
   const [reading, setReading] = useState<Reading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const { keyCount } = useLibraryState();
-  const tines = useMemo(() => tunerTines(keyCount), [keyCount]);
+  const { kalimba } = useLibraryState();
+  const tines = useMemo(() => tunerTines(kalimba), [kalimba]);
   // The tine being tuned; null follows whatever note is nearest.
   const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
     const track = trackNote();
-    return listen((freq, level) => {
+    return listen(tines, (freq, level) => {
       const settled = track(freq, level);
       // Keep the last note on screen, marked as such, once the tine fades.
       setReading((last) =>
@@ -232,7 +237,7 @@ export default function TunerScreen() {
             : last,
       );
     }, setProblem);
-  }, [attempt]);
+  }, [attempt, tines]);
 
   const pick = useCallback((label: string | null) => {
     setPicked(label);
@@ -261,7 +266,7 @@ export default function TunerScreen() {
     const below = tines.findLast((t) => t.freq < reading!.freq);
     const above = tines.find((t) => t.freq > reading!.freq);
     const unsure =
-      !target && isChromatic(keyCount) && Math.abs(cents) > UNSURE_CENTS && below && above;
+      !target && isChromatic(kalimba.keyCount) && Math.abs(cents) > UNSURE_CENTS && below && above;
     detail =
       cents === 0
         ? `Exactly ${shown.name}`
@@ -275,7 +280,7 @@ export default function TunerScreen() {
       hint =
         below && above
           ? `Between ${below.label} (${below.name}) and ${above.label} (${above.name}). Choose the tine you plucked below, unless a song asks for ${shown.name}.`
-          : "This is outside the range of a C kalimba.";
+          : "This is outside your kalimba's range. Is it set up right under Settings → My kalimba?";
     } else if (Math.abs(cents) <= IN_TUNE_CENTS) {
       verdict = "In tune";
       hint = "Leave this tine as it is.";
