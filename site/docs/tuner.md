@@ -23,6 +23,15 @@ The tuner follows the nearest note. If a tine is far off, choose it in the row a
 
 To retune a tine for a song, leave the row on **Any** and stop when the tuner shows the note the song asks for, such as F♯.
 
+## A kalimba in another key
+
+Kalimbook expects tine 1 to be C4. If yours is in another key, such as E or G:
+
+1. Pluck the tine marked 1. The big note the tuner shows, such as E4, is right for any kalimba.
+2. Choose that note under **Settings → My kalimba → Tine 1 plays**.
+
+The tuner, the note names and the Play along melody then match your kalimba. The numbers in the songs stay the same. The tines must follow the usual major scale, only higher or lower.
+
 ## If it doesn't work
 
 - **Microphone is off:** tap **Open Settings** and allow the microphone.

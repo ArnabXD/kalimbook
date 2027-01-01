@@ -18,7 +18,7 @@ You need a phone with Android 7 or newer. Have an iPhone? [Go to the iPhone step
 
 ## First steps
 
-1. Open **Settings → My kalimba** and choose 17, 21, 34 or 42 keys. 34 and 42 are chromatic kalimbas.
+1. Open **Settings → My kalimba** and choose 17, 21, 34 or 42 keys. 34 and 42 are chromatic kalimbas. Does the picture there not match yours? Change the [longest tine](/docs/reading-tabs/#if-your-kalimba-looks-different). If yours is not in C, also choose [the note tine 1 plays](/docs/tuner/#a-kalimba-in-another-key).
 2. [Tune your kalimba](/docs/tuner/).
 3. Pick a song and [learn to read the tabs](/docs/reading-tabs/).
 
